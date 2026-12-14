@@ -1,0 +1,271 @@
+{
+  "generated_at": "2026-11-03T19:35:32Z",
+  "source": "kalshi-public-rest via market_poller.py",
+  "markets": [
+    {
+      "ticker": "KXBTC15M-26OCT250100-00",
+      "series_ticker": "KXBTC15M",
+      "event_ticker": "KXBTC15M-26OCT250100",
+      "title": "BTC price up in next 15 mins?",
+      "status": "active",
+      "close_time": "2026-10-25T05:00:00Z",
+      "yes_bid_cents": 72,
+      "yes_ask_cents": 73,
+      "no_bid_cents": 27,
+      "no_ask_cents": 28,
+      "last_price_cents": 72,
+      "volume": 831648.82,
+      "open_interest": 286902.38,
+      "orderbook": {
+        "yes": [
+          [
+            72,
+            484
+          ],
+          [
+            71,
+            1013
+          ],
+          [
+            70,
+            1240
+          ],
+          [
+            69,
+            1294
+          ],
+          [
+            68,
+            1236
+          ]
+        ],
+        "no": [
+          [
+            27,
+            3934
+          ],
+          [
+            26,
+            1626
+          ],
+          [
+            25,
+            2293
+          ],
+          [
+            24,
+            1351
+          ],
+          [
+            23,
+            1640
+          ]
+        ]
+      }
+    },
+    {
+      "ticker": "KXETH15M-26OCT250100-00",
+      "series_ticker": "KXETH15M",
+      "event_ticker": "KXETH15M-26OCT250100",
+      "title": "ETH price up in next 15 mins?",
+      "status": "active",
+      "close_time": "2026-10-25T05:00:00Z",
+      "yes_bid_cents": 56,
+      "yes_ask_cents": 58,
+      "no_bid_cents": 42,
+      "no_ask_cents": 44,
+      "last_price_cents": 57,
+      "volume": 51238.94,
+      "open_interest": 22028.68,
+      "orderbook": {
+        "yes": [
+          [
+            53,
+            30
+          ],
+          [
+            52,
+            509
+          ],
+          [
+            51,
+            500
+          ],
+          [
+            50,
+            500
+          ],
+          [
+            49,
+            509
+          ]
+        ],
+        "no": [
+          [
+            46,
+            466
+          ],
+          [
+            45,
+            946
+          ],
+          [
+            44,
+            988
+          ],
+          [
+            43,
+            983
+          ],
+          [
+            42,
+            517
+          ]
+        ]
+      }
+    },
+    {
+      "ticker": "KXSOL15M-26OCT250100-00",
+      "series_ticker": "KXSOL15M",
+      "event_ticker": "KXSOL15M-26OCT250100",
+      "title": "SOL price up in next 15 mins?",
+      "status": "active",
+      "close_time": "2026-10-25T05:00:00Z",
+      "yes_bid_cents": 76,
+      "yes_ask_cents": 77,
+      "no_bid_cents": 23,
+      "no_ask_cents": 24,
+      "last_price_cents": 76,
+      "volume": 25595.3,
+      "open_interest": 9863.21,
+      "orderbook": {
+        "yes": [
+          [
+            73,
+            18
+          ],
+          [
+            72,
+            390
+          ],
+          [
+            71,
+            402
+          ],
+          [
+            70,
+            915
+          ],
+          [
+            69,
+            396
+          ]
+        ],
+        "no": [
+          [
+            26,
+            26
+          ],
+          [
+            25,
+            358
+          ],
+          [
+            24,
+            476
+          ],
+          [
+            23,
+            331
+          ],
+          [
+            22,
+            360
+          ]
+        ]
+      }
+    },
+    {
+      "ticker": "KXDOGE15M-26OCT250100-00",
+      "series_ticker": "KXDOGE15M",
+      "event_ticker": "KXDOGE15M-26OCT250100",
+      "title": "DOGE price up in next 15 mins?",
+      "status": "active",
+      "close_time": "2026-10-25T05:00:00Z",
+      "yes_bid_cents": 81,
+      "yes_ask_cents": 82,
+      "no_bid_cents": 18,
+      "no_ask_cents": 19,
+      "last_price_cents": 81,
+      "volume": 14107.39,
+      "open_interest": 4068.32,
+      "orderbook": {
+        "yes": [
+          [
+            90,
+            73
+          ],
+          [
+            89,
+            548
+          ],
+          [
+            88,
+            326
+          ],
+          [
+            87,
+            206
+          ]
+        ],
+        "no": [
+          [
+            10,
+            187
+          ],
+          [
+            9,
+            46
+          ]
+        ]
+      }
+    },
+    {
+      "ticker": "KXXRP15M-26OCT250100-00",
+      "series_ticker": "KXXRP15M",
+      "event_ticker": "KXXRP15M-26OCT250100",
+      "title": "XRP price up in next 15 mins?",
+      "status": "active",
+      "close_time": "2026-10-25T05:00:00Z",
+      "yes_bid_cents": 93,
+      "yes_ask_cents": 93,
+      "no_bid_cents": 7,
+      "no_ask_cents": 7,
+      "last_price_cents": 93,
+      "volume": 49243.78,
+      "open_interest": 23563.29,
+      "orderbook": {
+        "yes": [
+          [
+            93,
+            76
+          ],
+          [
+            92,
+            40
+          ]
+        ],
+        "no": [
+          [
+            6,
+            446
+          ],
+          [
+            5,
+            7
+          ]
+        ]
+      }
+    }
+  ]
+}

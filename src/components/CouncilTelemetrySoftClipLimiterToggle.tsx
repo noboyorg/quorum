@@ -1,0 +1,420 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  resolveCouncilLimiterGrLedConfig,
+  resolveCouncilSoftClipLimiterState,
+  stepCouncilLimiterGrLedFrame,
+  type CouncilTelemetryMasterVolumeState,
+} from '../utils/councilPersonaSlaPulse';
+
+export interface CouncilTelemetrySoftClipLimiterToggleProps {
+  personaId: string;
+  volumeState: CouncilTelemetryMasterVolumeState;
+  isLimiterEnabled: boolean;
+  thresholdPct?: number;
+  severity: 'nominal' | 'warning' | 'critical';
+  overshootIntensity: number;
+  hasActiveSpeech: boolean;
+  jitterDeltaMs?: number;
+  ordersPerSec?: number;
+  prefersReducedMotion: boolean;
+  onToggleLimiter: () => void;
+}
+
+/**
+ * Compact institutional soft-clipping audio gain limiter toggle (`LIM`) rendered
+ * directly alongside the telemetry master volume slider inside
+ * `[data-testid^="council-3d-hud-pill-"]`.
+ *
+ * Includes a real-time peak-reactive Gain-Reduction (GR) LED lamp + radial LED
+ * flare + micro bottom GR hairline meter driven via throttled requestAnimationFrame
+ * refs (zero React re-renders per frame) that lights up dynamically whenever
+ * telemetry signal peaks exceed the clipping ceiling.
+ */
+export function CouncilTelemetrySoftClipLimiterToggle({
+  personaId,
+  volumeState,
+  isLimiterEnabled,
+  thresholdPct,
+  severity,
+  overshootIntensity,
+  hasActiveSpeech,
+  jitterDeltaMs = 0,
+  ordersPerSec = 0,
+  prefersReducedMotion,
+  onToggleLimiter,
+}: CouncilTelemetrySoftClipLimiterToggleProps) {
+  const state = resolveCouncilSoftClipLimiterState({
+    personaId,
+    volumeState,
+    isLimiterEnabled,
+    thresholdPct,
+    prefersReducedMotion,
+  });
+
+  const ledConfig = useMemo(
+    () =>
+      resolveCouncilLimiterGrLedConfig({
+        personaId,
+        volumeState,
+        isLimiterEnabled,
+        thresholdPct,
+        severity,
+        overshootIntensity,
+        hasActiveSpeech,
+        jitterDeltaMs,
+        ordersPerSec,
+        prefersReducedMotion,
+      }),
+    [
+      personaId,
+      volumeState.effectiveVolumePct,
+      volumeState.effectiveLinearGain,
+      volumeState.isEffectivelyMuted,
+      isLimiterEnabled,
+      thresholdPct,
+      severity,
+      overshootIntensity,
+      hasActiveSpeech,
+      jitterDeltaMs,
+      ordersPerSec,
+      prefersReducedMotion,
+    ]
+  );
+
+  const ledConfigRef = useRef(ledConfig);
+  ledConfigRef.current = ledConfig;
+
+  const ledShellRef = useRef<HTMLSpanElement | null>(null);
+  const ledCoreRef = useRef<HTMLSpanElement | null>(null);
+  const ledFlareRef = useRef<HTMLSpanElement | null>(null);
+  const ledOuterRingRef = useRef<HTMLSpanElement | null>(null);
+  const grBarRef = useRef<HTMLSpanElement | null>(null);
+  const grHoldPipRef = useRef<HTMLSpanElement | null>(null);
+  const grDepthRef = useRef<number>(ledConfig.staticGrDepth);
+  const peakHoldDepthRef = useRef<number>(ledConfig.staticGrDepth);
+  const peakHoldRemainingMsRef = useRef<number>(
+    ledConfig.staticExceedsCeiling ? 300 : 0
+  );
+  const peakHoldAgeMsRef = useRef<number>(0);
+  const peakImpulseRef = useRef<number>(0);
+  const prevGainPctRef = useRef<number>(ledConfig.gainPct);
+
+  const applyFrameToDom = (
+    frame: ReturnType<typeof stepCouncilLimiterGrLedFrame>
+  ) => {
+    const shell = ledShellRef.current;
+    const core = ledCoreRef.current;
+    const flare = ledFlareRef.current;
+    const outerRing = ledOuterRingRef.current;
+    const bar = grBarRef.current;
+    const holdPip = grHoldPipRef.current;
+
+    if (shell) {
+      shell.dataset.grLedState = frame.ledMode;
+      shell.dataset.grLedLit = String(frame.isLit);
+      shell.dataset.grPeakExceeded = String(frame.exceedsCeiling);
+      shell.dataset.grDepth = String(frame.grDepth);
+      shell.dataset.grInstantDb = String(frame.instantGrDb);
+      shell.dataset.grFlareStage = frame.peakFlareStage;
+      shell.dataset.grPeakHoldMs = String(frame.peakHoldRemainingMs);
+      shell.dataset.grPeakHoldDepth = String(frame.peakHoldDepth);
+      shell.dataset.grPeakHoldActive = String(frame.isPeakHoldActive);
+    }
+
+    const displayDepth = Math.max(frame.grDepth, frame.peakHoldDepth);
+
+    if (core) {
+      if (frame.ledMode === 'gr-active') {
+        const isAttack = frame.peakFlareStage === 'attack-flash';
+        const isDecay = frame.peakFlareStage === 'afterglow-decay';
+        const hot = displayDepth > 0.55;
+        if (isAttack && frame.coreFlashBoost > 0.45) {
+          core.style.backgroundColor = '#FFF7ED';
+          core.style.boxShadow = `0 0 ${Math.round(6 + displayDepth * 6)}px #FF6B2B, 0 0 3px #FFF7ED`;
+          core.style.opacity = '1';
+        } else if (isDecay) {
+          core.style.backgroundColor = '#F59E0B';
+          core.style.boxShadow = `0 0 ${Math.round(3 + displayDepth * 3)}px rgba(245, 158, 11, 0.85)`;
+          core.style.opacity = String(
+            Number(Math.max(0.55, Math.min(0.92, 0.45 + displayDepth * 0.65)).toFixed(2))
+          );
+        } else {
+          core.style.backgroundColor = hot ? '#FF7A18' : '#FBBF24';
+          core.style.boxShadow = hot
+            ? `0 0 ${Math.round(5 + displayDepth * 5)}px #FF5E3A, 0 0 2px #FFF7ED`
+            : `0 0 ${Math.round(4 + displayDepth * 4)}px #FBBF24, 0 0 1.5px #FEF3C7`;
+          core.style.opacity = String(Math.max(0.75, frame.brightness));
+        }
+      } else if (frame.ledMode === 'clip-overload') {
+        const isAttack =
+          frame.peakFlareStage === 'attack-flash' && frame.coreFlashBoost > 0.45;
+        core.style.backgroundColor = isAttack ? '#FFE4E8' : '#FF2E55';
+        core.style.boxShadow = isAttack
+          ? `0 0 ${Math.round(7 + displayDepth * 6)}px #FF2E55, 0 0 3px #FFF1F2`
+          : `0 0 ${Math.round(5 + displayDepth * 5)}px #FF2E55, 0 0 2px #FFE4E8`;
+        core.style.opacity = String(isAttack ? 1 : Math.max(0.72, frame.brightness));
+      } else if (frame.ledMode === 'standby') {
+        core.style.backgroundColor = '#10B981';
+        core.style.boxShadow = '0 0 2.5px rgba(16, 185, 129, 0.55)';
+        core.style.opacity = '0.78';
+      } else {
+        core.style.backgroundColor = 'rgba(100, 116, 139, 0.52)';
+        core.style.boxShadow = 'none';
+        core.style.opacity = '0.55';
+      }
+    }
+
+    if (flare) {
+      if (frame.isLit) {
+        const isClip = frame.ledMode === 'clip-overload';
+        const isAttack = frame.peakFlareStage === 'attack-flash';
+        const rgb = isClip
+          ? '255, 46, 85'
+          : isAttack || displayDepth > 0.55
+            ? '255, 107, 43'
+            : '251, 191, 36';
+        const stageBoost = isAttack ? 0.2 : frame.peakFlareStage === 'peak-hold' ? 0.08 : -0.1;
+        flare.style.opacity = String(
+          Number(
+            Math.max(0.18, Math.min(0.98, 0.35 + displayDepth * 0.58 + stageBoost)).toFixed(2)
+          )
+        );
+        flare.style.transform = `scale(${frame.flareScale})`;
+        flare.style.background = `radial-gradient(circle, rgba(${rgb}, 0.9) 0%, rgba(${rgb}, 0) 72%)`;
+      } else {
+        flare.style.opacity = '0';
+        flare.style.transform = 'scale(0.8)';
+      }
+    }
+
+    if (outerRing) {
+      if (frame.isLit && frame.outerRingOpacity > 0.02) {
+        const isClip = frame.ledMode === 'clip-overload';
+        const ringColor = isClip
+          ? '#FF3B5C'
+          : frame.peakFlareStage === 'attack-flash'
+            ? '#FFF7ED'
+            : displayDepth > 0.55
+              ? '#FF7A18'
+              : '#FBBF24';
+        const glowColor = isClip ? 'rgba(255, 46, 85, 0.8)' : 'rgba(251, 191, 36, 0.78)';
+        outerRing.style.opacity = String(frame.outerRingOpacity);
+        outerRing.style.transform = `scale(${frame.outerRingScale})`;
+        outerRing.style.borderColor = ringColor;
+        outerRing.style.boxShadow = `0 0 3px ${glowColor}`;
+      } else {
+        outerRing.style.opacity = '0';
+        outerRing.style.transform = 'scale(1)';
+      }
+    }
+
+    if (bar) {
+      if (frame.isLit && frame.grDepth > 0.04) {
+        const isClip = frame.ledMode === 'clip-overload';
+        bar.style.opacity = String(
+          Number(Math.min(1, 0.5 + frame.grDepth * 0.5).toFixed(2))
+        );
+        bar.style.transform = `scaleX(${Math.max(0.12, frame.grDepth)})`;
+        bar.style.background = isClip
+          ? 'linear-gradient(90deg, #FF3B5C 0%, #FFE4E8 100%)'
+          : 'linear-gradient(90deg, #F59E0B 0%, #FF6B2B 65%, #FEF3C7 100%)';
+      } else {
+        bar.style.opacity = '0';
+        bar.style.transform = 'scaleX(0)';
+      }
+    }
+
+    if (holdPip) {
+      if (frame.isLit && frame.peakHoldDepth >= 0.08) {
+        const isClip = frame.ledMode === 'clip-overload';
+        const pct = Math.max(8, Math.min(100, Math.round(frame.peakHoldDepth * 100)));
+        const isDecay = frame.peakFlareStage === 'afterglow-decay';
+        holdPip.style.opacity = isDecay
+          ? String(Number(Math.max(0.25, Math.min(0.8, frame.peakHoldDepth * 1.4)).toFixed(2)))
+          : '1';
+        holdPip.style.left = `calc(${pct}% - 2px)`;
+        holdPip.style.backgroundColor = isClip ? '#FFE4E8' : '#FFF7ED';
+        holdPip.style.boxShadow = isClip
+          ? '0 0 3.5px #FF2E55'
+          : '0 0 3.5px #FF7A18';
+      } else {
+        holdPip.style.opacity = '0';
+      }
+    }
+  };
+
+  // Inject an immediate peak impulse on upward gain jumps & sync static state immediately
+  // without wiping an active 300ms peak-hold latch when gain drops below ceiling.
+  useEffect(() => {
+    const prevPct = prevGainPctRef.current;
+    const nextPct = ledConfig.gainPct;
+    if (nextPct !== prevPct) {
+      if (nextPct > prevPct && !ledConfig.isMuted) {
+        peakImpulseRef.current = Math.min(1, 0.45 + (nextPct - prevPct) / 42);
+      } else if (ledConfig.isMuted) {
+        peakImpulseRef.current = 0;
+        grDepthRef.current = 0;
+        peakHoldDepthRef.current = 0;
+        peakHoldRemainingMsRef.current = 0;
+        peakHoldAgeMsRef.current = 0;
+      }
+      prevGainPctRef.current = nextPct;
+    } else if (ledConfig.isMuted) {
+      peakImpulseRef.current = 0;
+      grDepthRef.current = 0;
+      peakHoldDepthRef.current = 0;
+      peakHoldRemainingMsRef.current = 0;
+      peakHoldAgeMsRef.current = 0;
+    }
+
+    const immediate = stepCouncilLimiterGrLedFrame({
+      config: ledConfig,
+      timeSec: performance.now() / 1000,
+      dtSec: 0.033,
+      prevGrDepth: grDepthRef.current,
+      prevPeakHoldDepth: peakHoldDepthRef.current,
+      prevPeakHoldRemainingMs: peakHoldRemainingMsRef.current,
+      prevPeakHoldAgeMs: peakHoldAgeMsRef.current,
+      peakImpulse: peakImpulseRef.current,
+    });
+    grDepthRef.current = immediate.grDepth;
+    peakHoldDepthRef.current = immediate.peakHoldDepth;
+    peakHoldRemainingMsRef.current = immediate.peakHoldRemainingMs;
+    peakHoldAgeMsRef.current = immediate.peakHoldAgeMs;
+    applyFrameToDom(immediate);
+  }, [ledConfig]);
+
+  // Throttled (~30fps) rAF loop driving the live peak-reactive GR LED lamp & 300ms peak-hold decay timer
+  useEffect(() => {
+    if (!ledConfig.isRealtimeAnimated) {
+      return undefined;
+    }
+    let rafId = 0;
+    let lastMs = performance.now();
+
+    const tick = (nowMs: number) => {
+      const elapsed = nowMs - lastMs;
+      if (elapsed >= 32) {
+        lastMs = nowMs;
+        const frame = stepCouncilLimiterGrLedFrame({
+          config: ledConfigRef.current,
+          timeSec: nowMs / 1000,
+          dtSec: elapsed / 1000,
+          prevGrDepth: grDepthRef.current,
+          prevPeakHoldDepth: peakHoldDepthRef.current,
+          prevPeakHoldRemainingMs: peakHoldRemainingMsRef.current,
+          prevPeakHoldAgeMs: peakHoldAgeMsRef.current,
+          peakImpulse: peakImpulseRef.current,
+        });
+        grDepthRef.current = frame.grDepth;
+        peakHoldDepthRef.current = frame.peakHoldDepth;
+        peakHoldRemainingMsRef.current = frame.peakHoldRemainingMs;
+        peakHoldAgeMsRef.current = frame.peakHoldAgeMs;
+        peakImpulseRef.current = frame.nextPeakImpulse;
+        applyFrameToDom(frame);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [ledConfig.isRealtimeAnimated]);
+
+  const modeClass =
+    state.mode === 'limiting'
+      ? state.isAnimated
+        ? 'council-sla-limiter-btn-limiting council-sla-limiter-btn-limiting-pulse'
+        : 'council-sla-limiter-btn-limiting'
+      : state.mode === 'armed'
+        ? 'council-sla-limiter-btn-armed'
+        : state.mode === 'clip-risk'
+          ? state.isAnimated
+            ? 'council-sla-limiter-btn-clip-risk council-sla-limiter-btn-clip-risk-pulse'
+            : 'council-sla-limiter-btn-clip-risk'
+          : 'council-sla-limiter-btn-bypass';
+
+  return (
+    <button
+      type="button"
+      data-testid={`council-3d-hud-sla-soft-clip-limiter-${personaId}`}
+      data-limiter-enabled={String(state.isEnabled)}
+      data-limiter-mode={state.mode}
+      data-limiter-active={String(state.isActivelyLimiting)}
+      data-limiter-clip-risk={String(state.isClipRisk)}
+      data-limiter-gr-db={state.gainReductionDb}
+      data-limiter-gr-label={state.gainReductionLabel}
+      data-limiter-ceiling-gain={state.ceilingGain}
+      aria-pressed={state.isEnabled}
+      aria-label={state.ariaLabel}
+      title={state.tooltipSummary}
+      style={state.cssVars as React.CSSProperties}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggleLimiter();
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.stopPropagation();
+        }
+      }}
+      className={`council-sla-limiter-btn relative shrink-0 inline-flex items-center justify-center gap-[2.5px] h-[14px] px-[3.5px] rounded-[3px] border text-[6.5px] leading-none font-bold font-mono tracking-tight uppercase cursor-pointer select-none [text-shadow:none] overflow-visible focus:outline-none focus-visible:ring-1 focus-visible:ring-white/90 ${modeClass}`}
+    >
+      {/* Recessed hardware Gain-Reduction (GR) Peak LED Indicator with 3-stage peak flare & 300ms hold */}
+      <span
+        ref={ledShellRef}
+        aria-hidden="true"
+        data-testid={`council-3d-hud-sla-limiter-gr-led-${personaId}`}
+        data-gr-led-state={ledConfig.staticLedMode}
+        data-gr-led-lit={String(
+          ledConfig.staticLedMode === 'gr-active' ||
+            ledConfig.staticLedMode === 'clip-overload'
+        )}
+        data-gr-peak-exceeded={String(ledConfig.staticExceedsCeiling)}
+        data-gr-depth={ledConfig.staticGrDepth}
+        data-gr-instant-db={0}
+        data-gr-flare-stage={ledConfig.staticExceedsCeiling ? 'peak-hold' : 'idle'}
+        data-gr-peak-hold-ms={ledConfig.staticExceedsCeiling ? 300 : 0}
+        data-gr-peak-hold-depth={ledConfig.staticGrDepth}
+        data-gr-peak-hold-active={String(ledConfig.staticExceedsCeiling)}
+        className="council-sla-limiter-gr-led-bezel relative inline-flex items-center justify-center w-[6px] h-[6px] rounded-full bg-[#060912] border border-white/25 shrink-0 overflow-visible"
+      >
+        <span
+          ref={ledOuterRingRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-led-ring-${personaId}`}
+          className="council-sla-limiter-gr-led-ring pointer-events-none absolute -inset-[1px] rounded-full border border-amber-300 opacity-0"
+        />
+        <span
+          ref={ledFlareRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-led-flare-${personaId}`}
+          className="council-sla-limiter-gr-led-flare pointer-events-none absolute -inset-[3.5px] rounded-full opacity-0"
+        />
+        <span
+          ref={ledCoreRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-led-core-${personaId}`}
+          className="council-sla-limiter-gr-led-core relative z-10 block w-[4px] h-[4px] rounded-full"
+        />
+      </span>
+      <span className="relative z-10">{state.badgeLabel}</span>
+      {/* Micro bottom hairline GR depth meter + 300ms latched peak-hold marker pip */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[1.5px] right-[1.5px] bottom-[0.5px] h-[1.5px] overflow-visible"
+      >
+        <span
+          ref={grBarRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-bar-${personaId}`}
+          className="council-sla-limiter-gr-hairline block w-full h-full rounded-full opacity-0"
+        />
+        <span
+          ref={grHoldPipRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-hold-pip-${personaId}`}
+          className="council-sla-limiter-gr-hold-pip absolute top-[-0.25px] w-[2px] h-[2px] rounded-full opacity-0"
+        />
+      </span>
+    </button>
+  );
+}

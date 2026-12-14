@@ -1,0 +1,601 @@
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Copy, CreditCard, ExternalLink, Shield, Sparkles, X, Zap } from 'lucide-react';
+import { useSaaS } from '../context/SaaSContext';
+import { useAsyncAction } from '../lib/botctlClient';
+import {
+  AI_CREDIT_TOPUP_PACKS,
+  type BillingCycle,
+  computeBillingCyclePrice,
+  formatTierDisplayName,
+} from '../utils/pricingMath';
+
+export interface PricingModalProps {
+  themeMode?: 'dark' | 'light';
+}
+
+export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
+  const {
+    pricingModalOpen,
+    pricingModalReason,
+    pricingHighlightedPlan,
+    closePricingModal,
+    pricingTiers,
+    effectiveRole,
+    isActualOwner,
+    aiCreditsBadgeText,
+    kalshiPromoCode,
+    claimKalshiReferralBonus,
+    startStripeCheckout,
+    openStripeBillingPortal,
+    topUpAiCredits,
+  } = useSaaS();
+
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [receiptBanner, setReceiptBanner] = useState<string | null>(null);
+
+  const isLightMode =
+    themeMode === 'light' ||
+    (themeMode === undefined &&
+      typeof document !== 'undefined' &&
+      (document.documentElement.dataset.theme === 'light' ||
+        document.documentElement.classList.contains('light')));
+
+  const { execute: runBillingAction, isSubmitting: billingSubmitting } = useAsyncAction(
+    async (actionFn: () => Promise<void>) => {
+      await actionFn();
+    }
+  );
+
+  useEffect(() => {
+    if (!pricingModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePricingModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pricingModalOpen, closePricingModal]);
+
+  if (!pricingModalOpen) return null;
+
+  const handleCheckout = (
+    planId: 'pro' | 'autopilot' | 'lifetime',
+    adminInstantTestUnlock = false
+  ) => {
+    void runBillingAction(async () => {
+      setBusyPlan(adminInstantTestUnlock ? `${planId}_admin` : planId);
+      setReceiptBanner(null);
+      try {
+        const res = await startStripeCheckout(planId, {
+          adminInstantTestUnlock,
+          billingCycle,
+        });
+        if (res.message) {
+          setReceiptBanner(res.message);
+        }
+      } finally {
+        setBusyPlan(null);
+      }
+    });
+  };
+
+  const handleTopUpCredits = (packId: 'credits_500' | 'credits_2000') => {
+    void runBillingAction(async () => {
+      setBusyPlan(packId);
+      setReceiptBanner(null);
+      try {
+        const res = await topUpAiCredits(packId);
+        setReceiptBanner(
+          res.message ||
+            (packId === 'credits_2000'
+              ? 'Added +2,000 AI Compute Credits ($29 pack).'
+              : 'Added +500 AI Compute Credits ($9 pack).')
+        );
+      } finally {
+        setBusyPlan(null);
+      }
+    });
+  };
+
+  const handleBillingPortal = () => {
+    void runBillingAction(async () => {
+      setBusyPlan('portal');
+      try {
+        const res = await openStripeBillingPortal();
+        if (res.message) {
+          setReceiptBanner(res.message);
+        }
+      } finally {
+        setBusyPlan(null);
+      }
+    });
+  };
+
+  const handleClaimReferral = () => {
+    void runBillingAction(async () => {
+      const res = await claimKalshiReferralBonus('pricing_modal');
+      setReceiptBanner(res.toastMessage);
+    });
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="QUORUM Subscription Plans and Billing"
+      data-testid="saas-pricing-modal"
+      data-theme-mode={isLightMode ? 'light' : 'dark'}
+      onClick={closePricingModal}
+      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-3 md:p-6 overflow-y-auto font-mono-num"
+    >
+      <div
+        data-testid="saas-pricing-modal-container"
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-5xl rounded-2xl border p-4 md:p-6 space-y-4 text-xs my-auto ${
+          isLightMode
+            ? 'bg-white text-zinc-900 border-zinc-200 shadow-2xl'
+            : 'border-[#A855F7]/65 bg-[#0B061A] text-[#E2E8F0] shadow-[0_0_48px_rgba(168,85,247,0.35)]'
+        }`}
+      >
+        {/* Header */}
+        <div
+          className={`flex flex-wrap items-start justify-between gap-3 border-b pb-3 ${
+            isLightMode ? 'border-zinc-200' : 'border-[#8B5CF6]/25'
+          }`}
+        >
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Sparkles
+                className={`w-4 h-4 ${isLightMode ? 'text-emerald-600' : 'text-[#00F59B]'}`}
+              />
+              <h2
+                className={`text-base md:text-lg font-bold uppercase tracking-wide ${
+                  isLightMode ? 'text-zinc-900' : 'text-white'
+                }`}
+              >
+                QUORUM · Subscription Tiers &amp; Live Execution Access
+              </h2>
+              <span
+                className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
+                  isLightMode
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-[#00F59B]/15 border-[#00F59B]/50 text-[#00F59B]'
+                }`}
+              >
+                Current Tier: {formatTierDisplayName(effectiveRole).toUpperCase()} (
+                {aiCreditsBadgeText})
+              </span>
+            </div>
+            <p className={`text-[11px] mt-1 ${isLightMode ? 'text-zinc-600' : 'text-[#C4B5FD]'}`}>
+              Non-custodial analytics &amp; BYOK execution terminal. 14-day refund guarantee · 1-click cancellation anytime in Stripe Billing Portal.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Monthly <-> Annual (-20%) Billing Cycle Toggle */}
+            <div
+              role="group"
+              aria-label="Billing cycle"
+              data-testid="pricing-billing-cycle-toggle"
+              data-billing-cycle={billingCycle}
+              className={`inline-flex items-center p-0.5 rounded-lg border text-[11px] font-bold ${
+                isLightMode
+                  ? 'bg-zinc-100 border-zinc-300'
+                  : 'bg-[#120926] border-[#8B5CF6]/40'
+              }`}
+            >
+              <button
+                type="button"
+                data-testid="pricing-billing-cycle-monthly"
+                aria-pressed={billingCycle === 'monthly'}
+                onClick={() => setBillingCycle('monthly')}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  billingCycle === 'monthly'
+                    ? isLightMode
+                      ? 'bg-white text-zinc-900 shadow-xs'
+                      : 'bg-[#00F59B] text-[#04120a]'
+                    : isLightMode
+                      ? 'text-zinc-600 hover:text-zinc-900'
+                      : 'text-[#C4B5FD] hover:text-white'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                data-testid="pricing-billing-cycle-annual"
+                aria-pressed={billingCycle === 'annual'}
+                onClick={() => setBillingCycle('annual')}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                  billingCycle === 'annual'
+                    ? isLightMode
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-[#00F59B] text-[#04120a]'
+                    : isLightMode
+                      ? 'text-zinc-600 hover:text-zinc-900'
+                      : 'text-[#C4B5FD] hover:text-white'
+                }`}
+              >
+                <span>Annual</span>
+                <span
+                  className={`px-1 py-0.2 rounded text-[9px] font-extrabold ${
+                    billingCycle === 'annual'
+                      ? isLightMode
+                        ? 'bg-emerald-800/40 text-white'
+                        : 'bg-[#04120a]/20 text-[#04120a]'
+                      : isLightMode
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-[#00F59B]/20 text-[#00F59B]'
+                  }`}
+                >
+                  -20%
+                </span>
+              </button>
+            </div>
+            <button
+              type="button"
+              data-testid="pricing-modal-close-btn"
+              onClick={closePricingModal}
+              className={`px-2.5 py-1 rounded-lg border cursor-pointer flex items-center gap-1 ${
+                isLightMode
+                  ? 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+                  : 'border-[#8B5CF6]/40 text-[#C4B5FD] hover:text-white'
+              }`}
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Close</span>
+            </button>
+          </div>
+        </div>
+
+        {pricingModalReason && (
+          <div
+            data-testid="pricing-modal-paywall-reason"
+            className={`p-3 rounded-xl border font-bold flex items-center justify-between gap-2 ${
+              isLightMode
+                ? 'bg-amber-50 border-amber-300 text-amber-900'
+                : 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#FDE68A]'
+            }`}
+          >
+            <span>🔒 {pricingModalReason}</span>
+            <span
+              className={`text-[10px] uppercase px-2 py-0.5 rounded ${
+                isLightMode
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-[#080512] text-[#00F59B]'
+              }`}
+            >
+              Stripe Checkout Ready
+            </span>
+          </div>
+        )}
+
+        {receiptBanner && (
+          <div
+            role="status"
+            data-testid="pricing-modal-receipt-banner"
+            className={`p-3 rounded-xl border font-bold flex items-center justify-between gap-2 ${
+              isLightMode
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                : 'bg-[#00F59B]/15 border-[#00F59B] text-[#00F59B]'
+            }`}
+          >
+            <span>✔ {receiptBanner}</span>
+            <button
+              type="button"
+              onClick={closePricingModal}
+              className="px-2.5 py-1 rounded bg-[#00F59B] text-[#04120a] text-[10px] font-bold cursor-pointer"
+            >
+              Continue Trading →
+            </button>
+          </div>
+        )}
+
+        {/* 4-Tier Pricing Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {pricingTiers.map((tier) => {
+            const isCurrent = effectiveRole === tier.id;
+            const isHighlighted = pricingHighlightedPlan === tier.id || tier.id === 'autopilot';
+            const computedPrice = computeBillingCyclePrice(tier.priceAmountUsd, billingCycle);
+            return (
+              <div
+                key={tier.id}
+                data-testid={`pricing-tier-card-${tier.id}`}
+                data-billing-cycle={billingCycle}
+                className={`rounded-xl p-4 flex flex-col justify-between space-y-3 border transition-all ${
+                  isLightMode
+                    ? isHighlighted
+                      ? 'bg-emerald-50/50 border-emerald-500 shadow-sm'
+                      : 'bg-zinc-50 border-zinc-200'
+                    : isHighlighted
+                      ? 'bg-[#150B2E] border-[#00F59B] shadow-[0_0_24px_rgba(0,245,155,0.18)]'
+                      : 'bg-[#110824] border-[#8B5CF6]/35'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-sm font-bold uppercase ${
+                        isLightMode ? 'text-zinc-900' : 'text-white'
+                      }`}
+                    >
+                      {tier.name}
+                    </span>
+                    {tier.badgeText && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] leading-tight font-bold ${
+                          isLightMode
+                            ? 'bg-white border-zinc-300 text-zinc-800'
+                            : 'bg-[#080512] border-[#8B5CF6]/50 text-[#E2E8F0]'
+                        }`}
+                      >
+                        {tier.badgeText}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <div
+                      data-testid={`pricing-tier-price-${tier.id}`}
+                      className={`text-2xl font-extrabold ${
+                        isLightMode ? 'text-zinc-900' : 'text-white'
+                      }`}
+                    >
+                      {computedPrice.priceDisplay}
+                    </div>
+                    {billingCycle === 'annual' && tier.priceAmountUsd > 0 && (
+                      <span
+                        className={`text-xs line-through ${
+                          isLightMode ? 'text-zinc-400' : 'text-[#8B5CF6]/75'
+                        }`}
+                      >
+                        ${tier.priceAmountUsd}/mo
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    data-testid={`pricing-tier-sublabel-${tier.id}`}
+                    className={`text-[10px] font-semibold uppercase tracking-wider ${
+                      billingCycle === 'annual' && tier.priceAmountUsd > 0
+                        ? isLightMode
+                          ? 'text-emerald-700'
+                          : 'text-[#00F59B]'
+                        : isLightMode
+                          ? 'text-zinc-500'
+                          : 'text-[#C4B5FD]'
+                    }`}
+                  >
+                    {computedPrice.subLabel}
+                  </div>
+                  <p
+                    className={`text-[11px] leading-snug ${
+                      isLightMode ? 'text-zinc-600' : 'text-[#A78BFA]'
+                    }`}
+                  >
+                    {tier.tagline}
+                  </p>
+                  <ul
+                    className={`space-y-1.5 pt-2 border-t text-[11px] ${
+                      isLightMode
+                        ? 'border-zinc-200 text-zinc-800'
+                        : 'border-[#8B5CF6]/20 text-[#E2E8F0]'
+                    }`}
+                  >
+                    {tier.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-1.5">
+                        <CheckCircle2
+                          className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                            isLightMode ? 'text-emerald-600' : 'text-[#00F59B]'
+                          }`}
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-2 space-y-1.5">
+                  {tier.id === 'explorer' ? (
+                    <button
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={closePricingModal}
+                      className={`w-full py-2 px-3 rounded-lg border font-bold cursor-pointer disabled:opacity-60 ${
+                        isLightMode
+                          ? 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100'
+                          : 'border-[#8B5CF6]/40 bg-[#160D2E] text-[#C4B5FD]'
+                      }`}
+                    >
+                      {isCurrent ? 'Current Free Tier' : 'Included Free'}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        data-testid={`pricing-checkout-btn-${tier.id}`}
+                        disabled={billingSubmitting || busyPlan === tier.id}
+                        onClick={() =>
+                          handleCheckout(tier.id as 'pro' | 'autopilot' | 'lifetime', false)
+                        }
+                        className={`w-full py-2.5 px-3 rounded-lg font-bold uppercase tracking-wide cursor-pointer transition-colors disabled:opacity-50 ${
+                          tier.id === 'autopilot'
+                            ? isLightMode
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-[#00F59B] hover:bg-[#10B981] text-[#04120a]'
+                            : tier.id === 'lifetime'
+                              ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#080512]'
+                              : isLightMode
+                                ? 'bg-cyan-50 hover:bg-cyan-100 border border-cyan-600 text-cyan-800'
+                                : 'bg-[#22D3EE]/20 hover:bg-[#22D3EE]/30 border border-[#22D3EE] text-[#22D3EE]'
+                        }`}
+                      >
+                        {busyPlan === tier.id
+                          ? 'Opening Stripe Checkout...'
+                          : isCurrent
+                            ? `Active · ${tier.name}`
+                            : `Upgrade to ${tier.name}`}
+                      </button>
+
+                      {isActualOwner && (
+                        <button
+                          type="button"
+                          data-testid={`pricing-admin-instant-unlock-${tier.id}`}
+                          disabled={billingSubmitting || busyPlan === `${tier.id}_admin`}
+                          onClick={() =>
+                            handleCheckout(tier.id as 'pro' | 'autopilot' | 'lifetime', true)
+                          }
+                          className={`w-full py-1 px-2 rounded border text-[10px] font-bold cursor-pointer transition-colors ${
+                            isLightMode
+                              ? 'border-zinc-300 bg-white text-zinc-700 hover:border-emerald-600 hover:text-zinc-900'
+                              : 'border-[#A855F7]/45 bg-[#080512] text-[#C4B5FD] hover:text-white hover:border-[#00F59B]'
+                          }`}
+                        >
+                          [Admin Instant Test Unlock]
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bottom Bar: AI Compute Credit Top-Up + Stripe Billing Portal + Kalshi Affiliate Link */}
+        <div
+          className={`grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t ${
+            isLightMode ? 'border-zinc-200' : 'border-[#8B5CF6]/25'
+          }`}
+        >
+          <div
+            className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 ${
+              isLightMode
+                ? 'bg-zinc-50 border-zinc-200'
+                : 'bg-[#120926] border-[#8B5CF6]/35'
+            }`}
+          >
+            <div>
+              <div
+                className={`font-bold flex items-center gap-1.5 ${
+                  isLightMode ? 'text-zinc-900' : 'text-white'
+                }`}
+              >
+                <Zap className={`w-3.5 h-3.5 ${isLightMode ? 'text-emerald-600' : 'text-[#00F59B]'}`} />
+                <span>Top Up AI Compute Credits</span>
+              </div>
+              <p className={`text-[10px] mt-0.5 ${isLightMode ? 'text-zinc-600' : 'text-[#A78BFA]'}`}>
+                Instant one-time AI Chat &amp; Search Grounding credit packs
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {AI_CREDIT_TOPUP_PACKS.map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  data-testid={
+                    pack.id === 'credits_500'
+                      ? 'pricing-topup-credits-btn'
+                      : 'pricing-topup-credits-2000-btn'
+                  }
+                  disabled={billingSubmitting || busyPlan === pack.id}
+                  onClick={() => handleTopUpCredits(pack.id)}
+                  className={`w-full px-2.5 py-1.5 rounded-lg border font-bold text-[11px] cursor-pointer disabled:opacity-50 transition-colors ${
+                    pack.id === 'credits_2000'
+                      ? isLightMode
+                        ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700'
+                        : 'bg-[#00F59B] border-[#00F59B] text-[#04120a] hover:bg-[#10B981]'
+                      : isLightMode
+                        ? 'bg-emerald-50 border-emerald-600 text-emerald-800 hover:bg-emerald-100'
+                        : 'bg-[#00F59B]/20 border-[#00F59B] text-[#00F59B] hover:bg-[#00F59B]/30'
+                  }`}
+                >
+                  {busyPlan === pack.id ? 'Submitting...' : pack.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 ${
+              isLightMode
+                ? 'bg-zinc-50 border-zinc-200'
+                : 'bg-[#120926] border-[#8B5CF6]/35'
+            }`}
+          >
+            <div>
+              <div
+                className={`font-bold flex items-center gap-1.5 ${
+                  isLightMode ? 'text-zinc-900' : 'text-white'
+                }`}
+              >
+                <CreditCard
+                  className={`w-3.5 h-3.5 ${isLightMode ? 'text-violet-600' : 'text-[#A855F7]'}`}
+                />
+                <span>Manage Subscription</span>
+              </div>
+              <p className={`text-[10px] mt-0.5 ${isLightMode ? 'text-zinc-600' : 'text-[#A78BFA]'}`}>
+                1-click cancel, downgrade, or download invoices
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="pricing-billing-portal-btn"
+              disabled={billingSubmitting || busyPlan === 'portal'}
+              onClick={handleBillingPortal}
+              className={`w-full px-3 py-1.5 rounded-lg border font-bold cursor-pointer disabled:opacity-50 ${
+                isLightMode
+                  ? 'bg-white border-zinc-300 text-zinc-900 hover:bg-zinc-100'
+                  : 'bg-[#160D2E] border-[#A855F7] text-white hover:bg-[#A855F7]/25'
+              }`}
+            >
+              {busyPlan === 'portal' ? 'Opening...' : 'Billing Portal'}
+            </button>
+          </div>
+
+          <div
+            className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 overflow-hidden ${
+              isLightMode
+                ? 'bg-zinc-50 border-emerald-300'
+                : 'bg-[#120926] border-[#00F59B]/35'
+            }`}
+          >
+            <div>
+              <div
+                className={`font-bold flex items-center gap-1.5 ${
+                  isLightMode ? 'text-zinc-900' : 'text-white'
+                }`}
+              >
+                <Shield
+                  className={`w-3.5 h-3.5 ${isLightMode ? 'text-emerald-600' : 'text-[#00F59B]'}`}
+                />
+                <span>Need a Kalshi Account?</span>
+              </div>
+              <p className={`text-[10px] mt-0.5 ${isLightMode ? 'text-zinc-600' : 'text-[#A78BFA]'}`}>
+                Auto-copies code{' '}
+                <strong className={isLightMode ? 'text-emerald-700' : 'text-[#00F59B]'}>
+                  {kalshiPromoCode}
+                </strong>{' '}
+                &amp; opens Kalshi sign-up
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClaimReferral}
+              data-testid="pricing-kalshi-referral-link"
+              className={`w-full px-3 py-1.5 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                isLightMode
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-[#00F59B] text-[#04120a] hover:bg-[#10B981]'
+              }`}
+            >
+              <Copy className="w-3 h-3 shrink-0" />
+              <span className="truncate">Claim Kalshi Referral Bonus →</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,8 @@
+{
+  "name": "Remix KRYPT TRADER",
+  "description": "Autonomous prediction-market and crypto trading bot with interactive 3D WebGL \u0026 physics simulation hub.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>QUORUM – Autonomous Kalshi 15m Quant Terminal</title>
+    <meta name="description" content="Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time post-fee edge telemetry, RSA-PSS execution, and 3D Council quorum simulation." />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0D0D0C" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="QUORUM" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="canonical" href="https://quorums.ai.studio/" id="canonical-link" />
+    <link rel="icon" type="image/svg+xml" href="/quorum-icon.svg?v=2" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:site_name" content="QUORUM" />
+    <meta property="og:title" content="QUORUM – Autonomous Kalshi 15m Quant Terminal" />
+    <meta property="og:description" content="Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time post-fee edge telemetry, RSA-PSS execution, and 3D Council quorum simulation." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://quorums.ai.studio/" />
+    <meta property="og:image" content="https://quorums.ai.studio/pwa-512x512.png" />
+    <meta property="og:image:alt" content="QUORUM – Autonomous Kalshi 15m Quant Terminal" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://quorums.ai.studio/" />
+    <meta name="twitter:title" content="QUORUM – Autonomous Kalshi 15m Quant Terminal" />
+    <meta name="twitter:description" content="Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time post-fee edge telemetry, RSA-PSS execution, and 3D Council quorum simulation." />
+    <meta name="twitter:image" content="https://quorums.ai.studio/pwa-512x512.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://prod.spline.design" crossorigin />
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" />
+    <script type="application/ld+json" id="schema-org-jsonld">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "QUORUM",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web",
+            "url": "https://quorums.ai.studio/",
+            "description": "Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time post-fee edge telemetry and 3D Council quorum simulation.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "QUORUM Quantitative Systems",
+              "url": "https://quorums.ai.studio/",
+              "email": "support@quorums.ai.studio"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does QUORUM calculate post-fee expected value on Kalshi 15m crypto contracts?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "QUORUM computes Claimed Edge in cents as Model Fair Probability minus Current Ask Price, subtracts the parabolic Kalshi exchange fee (0.07 * P * (1 - P)), and enforces a minimum +3.5 cent post-fee net edge inside the 25c-68c entry band."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Are Kalshi RSA-PSS private keys ever exposed to the browser?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. All authenticated Kalshi Trade API v2 REST and WebSocket requests are signed server-side via the local Node proxy (/api/kalshi/*) using RSA-PSS SHA-256 or Ed25519."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does The Council quorum approve or reject a signal?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Six specialized instincts (DOUBT, PANIC, GREED, FOMO, THE QUANT, and RISK) evaluate every signal in parallel. A weighted 4-of-6 YES quorum is required before Chair Moggy stamps APPROVED."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="bg-[#0D0D0C] text-[#F5F5F3] antialiased selection:bg-[#10B981]/25 selection:text-[#F5F5F3] overflow-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

@@ -1,0 +1,842 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 & Phase 4.1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isSelfUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOwnerRoleUser() {
+      return isSignedIn()
+        && (
+          (request.auth.token.email_verified == true && request.auth.token.email == 'nasivemm@gmail.com')
+          || (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner'
+          )
+        );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // =========================================================================
+    // 1. /users/{uid} — User Account, Subscription Tier & AI Compute Credits
+    // =========================================================================
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'aiCredits',
+          'stripeCustomerId',
+          'subscriptionStatus',
+          'utmSource',
+          'utmMedium',
+          'utmCampaign',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'aiCredits',
+          'stripeCustomerId',
+          'subscriptionStatus',
+          'utmSource',
+          'utmMedium',
+          'utmCampaign',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && data.role is string
+        && (data.role == 'owner' || data.role == 'explorer' || data.role == 'pro' || data.role == 'autopilot' || data.role == 'lifetime')
+        && (data.aiCredits is int || data.aiCredits is float)
+        && data.aiCredits >= 0
+        && data.aiCredits <= 1000000
+        && data.stripeCustomerId is string
+        && data.stripeCustomerId.size() <= 128
+        && data.subscriptionStatus is string
+        && (data.subscriptionStatus == 'free' || data.subscriptionStatus == 'active' || data.subscriptionStatus == 'canceled' || data.subscriptionStatus == 'lifetime')
+        && data.utmSource is string
+        && data.utmSource.size() <= 64
+        && data.utmMedium is string
+        && data.utmMedium.size() <= 64
+        && data.utmCampaign is string
+        && data.utmCampaign.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow get: if isSelfUser(uid) && isValidId(uid);
+      allow list: if isSelfUser(uid) && resource.data.uid == request.auth.uid;
+
+      // On first login, allow creating explorer profile (25 credits) or owner profile if matching owner email
+      allow create: if isSelfUser(uid)
+        && isValidId(uid)
+        && isValidUserAccount(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role == 'explorer' && incoming().aiCredits == 25 && incoming().subscriptionStatus == 'free')
+          || (
+            incoming().role == 'owner'
+            && request.auth.token.email_verified == true
+            && request.auth.token.email == 'nasivemm@gmail.com'
+            && request.auth.token.email == incoming().email
+          )
+        );
+
+      // Block client-side writes from modifying protected billing/role fields (role, aiCredits, stripeCustomerId, subscriptionStatus)
+      allow update: if isSelfUser(uid)
+        && isValidId(uid)
+        && isValidUserAccount(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().aiCredits == existing().aiCredits
+        && incoming().stripeCustomerId == existing().stripeCustomerId
+        && incoming().subscriptionStatus == existing().subscriptionStatus
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'utmSource',
+          'utmMedium',
+          'utmCampaign',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSelfUser(uid) && isValidId(uid);
+    }
+
+    // =========================================================================
+    // 2. /user_secrets/{uid} — Isolated BYOK API Key Vault
+    // =========================================================================
+    function isValidUserSecretVault(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'kalshiKeyIdMasked',
+          'encryptedKalshiPem',
+          'generalAiKeyMasked',
+          'anthropicKeyMasked',
+          'deepseekKeyMasked',
+          'openaiKeyMasked',
+          'discordWebhookUrl',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'kalshiKeyIdMasked',
+          'encryptedKalshiPem',
+          'generalAiKeyMasked',
+          'anthropicKeyMasked',
+          'deepseekKeyMasked',
+          'openaiKeyMasked',
+          'discordWebhookUrl',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.kalshiKeyIdMasked is string
+        && data.kalshiKeyIdMasked.size() <= 64
+        && data.encryptedKalshiPem is string
+        && data.encryptedKalshiPem.size() <= 4096
+        && data.generalAiKeyMasked is string
+        && data.generalAiKeyMasked.size() <= 64
+        && data.anthropicKeyMasked is string
+        && data.anthropicKeyMasked.size() <= 64
+        && data.deepseekKeyMasked is string
+        && data.deepseekKeyMasked.size() <= 64
+        && data.openaiKeyMasked is string
+        && data.openaiKeyMasked.size() <= 64
+        && data.discordWebhookUrl is string
+        && data.discordWebhookUrl.size() <= 256
+        && data.updatedAt is timestamp;
+    }
+
+    match /user_secrets/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if isOwner(uid) && resource.data.uid == request.auth.uid;
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserSecretVault(incoming(), uid)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserSecretVault(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isOwner(uid) && isValidId(uid);
+    }
+
+    // =========================================================================
+    // 3. /bot_config/{configId} — Live Bot & Council Feature Toggles (runtime_flags) & 24/7 Oracle Node (remote_node)
+    // Readable by authenticated users; writable only by owner
+    // =========================================================================
+    function isValidBotRuntimeConfig(data) {
+      return data.keys().hasAll([
+          'council_enabled',
+          'auto_trade_enabled',
+          'auto_take_profit_82c',
+          'price_band_25_68',
+          'stop_floor_dollars',
+          'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'council_enabled',
+          'auto_trade_enabled',
+          'auto_take_profit_82c',
+          'price_band_25_68',
+          'stop_floor_dollars',
+          'updated_at'
+        ])
+        && data.council_enabled is bool
+        && data.auto_trade_enabled is bool
+        && data.auto_take_profit_82c is bool
+        && data.price_band_25_68 is bool
+        && (data.stop_floor_dollars is int || data.stop_floor_dollars is float)
+        && data.stop_floor_dollars >= 0.5
+        && data.stop_floor_dollars <= 100000
+        && data.updated_at is string
+        && data.updated_at.size() >= 1
+        && data.updated_at.size() <= 64;
+    }
+
+    function isValidBotRemoteNodeConfig(data) {
+      return data.keys().hasAll([
+          'remoteBotNodeUrl',
+          'botctlApiTokenMasked',
+          'regionLabel',
+          'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'remoteBotNodeUrl',
+          'botctlApiTokenMasked',
+          'regionLabel',
+          'updated_at'
+        ])
+        && data.remoteBotNodeUrl is string
+        && data.remoteBotNodeUrl.size() <= 256
+        && data.botctlApiTokenMasked is string
+        && data.botctlApiTokenMasked.size() <= 64
+        && data.regionLabel is string
+        && data.regionLabel.size() <= 128
+        && data.updated_at is string
+        && data.updated_at.size() >= 1
+        && data.updated_at.size() <= 64;
+    }
+
+    match /bot_config/{configId} {
+      allow get: if (configId == 'remote_node' && isOwnerRoleUser()) || (configId != 'remote_node' && isSignedIn());
+      allow create, update: if isOwnerRoleUser()
+        && isValidId(configId)
+        && (isValidBotRuntimeConfig(incoming()) || isValidBotRemoteNodeConfig(incoming()));
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 4. /manual_orders/{orderId} — Manual Trade Ticket & Whale Bet Queue
+    // Users can only read and create orders where request.resource.data.uid == request.auth.uid
+    // =========================================================================
+    function isValidManualOrderLog(data, orderId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'market',
+          'leg',
+          'limit_price_cents',
+          'count',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'market',
+          'leg',
+          'limit_price_cents',
+          'count',
+          'status',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == orderId
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.market is string
+        && data.market.size() >= 2
+        && data.market.size() <= 64
+        && data.market.matches('^[A-Z0-9_\\-]+$')
+        && data.leg is string
+        && (data.leg == 'yes' || data.leg == 'no')
+        && data.limit_price_cents is int
+        && data.limit_price_cents >= 1
+        && data.limit_price_cents <= 99
+        && data.count is int
+        && data.count >= 1
+        && data.count <= 25
+        && data.status is string
+        && (data.status == 'queued' || data.status == 'submitted' || data.status == 'filled' || data.status == 'cancelled')
+        && data.createdAt is timestamp;
+    }
+
+    match /manual_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (resource == null || existing().uid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidManualOrderLog(incoming(), orderId)
+        && incoming().status == 'queued'
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // 5. /live_chat_messages/{msgId} — Real-Time Live Trader Floor Chat
+    // Publicly readable; signed-in create with strict schema & timestamp;
+    // immutable updates; author or owner moderation delete.
+    // =========================================================================
+    function isValidLiveChatMessage(data, msgId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'displayName',
+          'channel',
+          'text',
+          'tradeSlip',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'displayName',
+          'channel',
+          'text',
+          'tradeSlip',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.id == msgId
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && data.channel is string
+        && data.channel.size() >= 3
+        && data.channel.size() <= 4
+        && (
+          data.channel == 'ALL'
+          || data.channel == 'BTC'
+          || data.channel == 'ETH'
+          || data.channel == 'SOL'
+          || data.channel == 'DOGE'
+          || data.channel == 'XRP'
+        )
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 280
+        && data.tradeSlip is string
+        && data.tradeSlip.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    match /live_chat_messages/{msgId} {
+      allow get, list: if true;
+
+      allow create: if isSignedIn()
+        && isValidId(msgId)
+        && isValidLiveChatMessage(incoming(), msgId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(msgId)
+        && (isSelfUser(existing().uid) || isOwnerRoleUser());
+    }
+
+    // =========================================================================
+    // Existing /operators/{operatorId} & Subcollections (Preserved)
+    // =========================================================================
+    function isValidOperatorProfile(data, operatorId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'councilEnabled',
+          'autoTradeEnabled',
+          'whaleAlertsEnabled',
+          'slaTargetMs',
+          'themeMode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'councilEnabled',
+          'autoTradeEnabled',
+          'whaleAlertsEnabled',
+          'slaTargetMs',
+          'themeMode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.uid == operatorId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && data.councilEnabled is bool
+        && data.autoTradeEnabled is bool
+        && data.whaleAlertsEnabled is bool
+        && (data.slaTargetMs is int || data.slaTargetMs is float)
+        && data.slaTargetMs >= 250
+        && data.slaTargetMs <= 2500
+        && data.themeMode is string
+        && data.themeMode.size() >= 4
+        && data.themeMode.size() <= 5
+        && (data.themeMode == 'dark' || data.themeMode == 'light')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioSnapshot(data, operatorId) {
+      return data.keys().hasAll([
+          'operatorId',
+          'label',
+          'balance',
+          'sessionPnl',
+          'winRatePct',
+          'councilEnabled',
+          'autoTradeEnabled',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'operatorId',
+          'label',
+          'balance',
+          'sessionPnl',
+          'winRatePct',
+          'councilEnabled',
+          'autoTradeEnabled',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.operatorId is string
+        && data.operatorId.size() >= 1
+        && data.operatorId.size() <= 128
+        && data.operatorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.operatorId == request.auth.uid
+        && data.operatorId == operatorId
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && (data.balance is int || data.balance is float)
+        && data.balance >= -1000000
+        && data.balance <= 10000000
+        && (data.sessionPnl is int || data.sessionPnl is float)
+        && data.sessionPnl >= -1000000
+        && data.sessionPnl <= 10000000
+        && (data.winRatePct is int || data.winRatePct is float)
+        && data.winRatePct >= 0
+        && data.winRatePct <= 100
+        && data.councilEnabled is bool
+        && data.autoTradeEnabled is bool
+        && data.status is string
+        && data.status.size() >= 6
+        && data.status.size() <= 8
+        && (data.status == 'active' || data.status == 'pinned' || data.status == 'archived')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOpenPosition(data, operatorId, positionId) {
+      return data.keys().hasAll([
+          'operatorId',
+          'id',
+          'ticker',
+          'side',
+          'qty',
+          'avgEntryCents',
+          'currentMarkCents',
+          'expirySeconds',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'operatorId',
+          'id',
+          'ticker',
+          'side',
+          'qty',
+          'avgEntryCents',
+          'currentMarkCents',
+          'expirySeconds',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.operatorId is string
+        && data.operatorId.size() >= 1
+        && data.operatorId.size() <= 128
+        && data.operatorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.operatorId == request.auth.uid
+        && data.operatorId == operatorId
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.id == positionId
+        && data.ticker is string
+        && data.ticker.size() >= 2
+        && data.ticker.size() <= 64
+        && data.ticker.matches('^[A-Z0-9_\\-]+$')
+        && data.side is string
+        && data.side.size() >= 2
+        && data.side.size() <= 3
+        && (data.side == 'YES' || data.side == 'NO')
+        && (data.qty is int || data.qty is float)
+        && data.qty >= 1
+        && data.qty <= 10000
+        && (data.avgEntryCents is int || data.avgEntryCents is float)
+        && data.avgEntryCents >= 1
+        && data.avgEntryCents <= 99
+        && (data.currentMarkCents is int || data.currentMarkCents is float)
+        && data.currentMarkCents >= 1
+        && data.currentMarkCents <= 99
+        && (data.expirySeconds is int || data.expirySeconds is float)
+        && data.expirySeconds >= 0
+        && data.expirySeconds <= 86400
+        && data.status is string
+        && data.status.size() >= 4
+        && data.status.size() <= 6
+        && (data.status == 'open' || data.status == 'closed')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRestingOrder(data, operatorId, orderId) {
+      return data.keys().hasAll([
+          'operatorId',
+          'id',
+          'ticker',
+          'side',
+          'qty',
+          'limitPriceCents',
+          'orderCreatedAt',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'operatorId',
+          'id',
+          'ticker',
+          'side',
+          'qty',
+          'limitPriceCents',
+          'orderCreatedAt',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.operatorId is string
+        && data.operatorId.size() >= 1
+        && data.operatorId.size() <= 128
+        && data.operatorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.operatorId == request.auth.uid
+        && data.operatorId == operatorId
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.id == orderId
+        && data.ticker is string
+        && data.ticker.size() >= 2
+        && data.ticker.size() <= 64
+        && data.ticker.matches('^[A-Z0-9_\\-]+$')
+        && data.side is string
+        && data.side.size() >= 2
+        && data.side.size() <= 3
+        && (data.side == 'YES' || data.side == 'NO')
+        && (data.qty is int || data.qty is float)
+        && data.qty >= 1
+        && data.qty <= 10000
+        && (data.limitPriceCents is int || data.limitPriceCents is float)
+        && data.limitPriceCents >= 1
+        && data.limitPriceCents <= 99
+        && data.orderCreatedAt is string
+        && data.orderCreatedAt.size() >= 1
+        && data.orderCreatedAt.size() <= 32
+        && data.status is string
+        && data.status.size() >= 6
+        && data.status.size() <= 9
+        && (data.status == 'resting' || data.status == 'filled' || data.status == 'cancelled')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidParentOperator(operatorId) {
+      return exists(/databases/$(database)/documents/operators/$(operatorId))
+        && get(/databases/$(database)/documents/operators/$(operatorId)).data.uid == request.auth.uid;
+    }
+
+    match /operators/{operatorId} {
+      allow get: if isOwner(operatorId) && isValidId(operatorId);
+      allow list: if isOwner(operatorId) && resource.data.uid == request.auth.uid;
+
+      allow create: if isOwner(operatorId)
+        && isValidId(operatorId)
+        && isValidOperatorProfile(incoming(), operatorId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(operatorId)
+        && isValidId(operatorId)
+        && isValidOperatorProfile(incoming(), operatorId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'councilEnabled',
+            'autoTradeEnabled',
+            'whaleAlertsEnabled',
+            'slaTargetMs',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'themeMode',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'councilEnabled',
+            'autoTradeEnabled',
+            'whaleAlertsEnabled',
+            'slaTargetMs',
+            'themeMode',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(operatorId) && isValidId(operatorId);
+
+      match /snapshots/{snapshotId} {
+        allow get: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(snapshotId)
+          && (resource == null || existing().operatorId == request.auth.uid)
+          && hasValidParentOperator(operatorId);
+
+        allow list: if isOwner(operatorId)
+          && resource.data.operatorId == request.auth.uid;
+
+        allow create: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(snapshotId)
+          && isValidPortfolioSnapshot(incoming(), operatorId)
+          && incoming().status != 'archived'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentOperator(operatorId);
+
+        allow update: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(snapshotId)
+          && isValidPortfolioSnapshot(incoming(), operatorId)
+          && existing().status != 'archived'
+          && incoming().operatorId == existing().operatorId
+          && incoming().balance == existing().balance
+          && incoming().sessionPnl == existing().sessionPnl
+          && incoming().winRatePct == existing().winRatePct
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'label',
+              'status',
+              'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+          && hasValidParentOperator(operatorId);
+
+        allow delete: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(snapshotId)
+          && existing().status != 'archived'
+          && hasValidParentOperator(operatorId);
+      }
+
+      match /openPositions/{positionId} {
+        allow get: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(positionId)
+          && (resource == null || existing().operatorId == request.auth.uid)
+          && hasValidParentOperator(operatorId);
+
+        allow list: if isOwner(operatorId)
+          && resource.data.operatorId == request.auth.uid;
+
+        allow create: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(positionId)
+          && isValidOpenPosition(incoming(), operatorId, positionId)
+          && incoming().status == 'open'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentOperator(operatorId);
+
+        allow update: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(positionId)
+          && isValidOpenPosition(incoming(), operatorId, positionId)
+          && existing().status != 'closed'
+          && incoming().operatorId == existing().operatorId
+          && incoming().id == existing().id
+          && incoming().ticker == existing().ticker
+          && incoming().side == existing().side
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'qty',
+              'avgEntryCents',
+              'currentMarkCents',
+              'expirySeconds',
+              'status',
+              'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentMarkCents',
+              'status',
+              'updatedAt'
+            ])
+          )
+          && hasValidParentOperator(operatorId);
+
+        allow delete: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(positionId)
+          && hasValidParentOperator(operatorId);
+      }
+
+      match /restingOrders/{orderId} {
+        allow get: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(orderId)
+          && (resource == null || existing().operatorId == request.auth.uid)
+          && hasValidParentOperator(operatorId);
+
+        allow list: if isOwner(operatorId)
+          && resource.data.operatorId == request.auth.uid;
+
+        allow create: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(orderId)
+          && isValidRestingOrder(incoming(), operatorId, orderId)
+          && incoming().status == 'resting'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentOperator(operatorId);
+
+        allow update: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(orderId)
+          && isValidRestingOrder(incoming(), operatorId, orderId)
+          && existing().status == 'resting'
+          && incoming().operatorId == existing().operatorId
+          && incoming().id == existing().id
+          && incoming().ticker == existing().ticker
+          && incoming().side == existing().side
+          && incoming().orderCreatedAt == existing().orderCreatedAt
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'qty',
+              'limitPriceCents',
+              'status',
+              'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+          && hasValidParentOperator(operatorId);
+
+        allow delete: if isOwner(operatorId)
+          && isValidId(operatorId)
+          && isValidId(orderId)
+          && hasValidParentOperator(operatorId);
+      }
+    }
+  }
+}

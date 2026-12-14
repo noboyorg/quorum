@@ -1,0 +1,140 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import path from 'path';
+import {defineConfig} from 'vite';
+import {
+  resolveViteApiProxyTarget,
+  writeViteProxyOfflineFallbackResponse,
+} from './server/kalshiProxyFallback';
+
+const FIREBASE_CDN_URLS: Record<string, string> = {
+  'firebase/app': 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js',
+  'firebase/auth': 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js',
+  'firebase/firestore': 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js',
+};
+
+const FIREBASE_CDN_URL_LIST = Object.values(FIREBASE_CDN_URLS);
+
+export default defineConfig(() => {
+  const apiProxyTarget = resolveViteApiProxyTarget(process.env.PORT);
+
+  const createApiProxyEntry = () => ({
+    target: apiProxyTarget,
+    changeOrigin: true,
+    timeout: 10_000,
+    proxyTimeout: 10_000,
+    configure(proxy: {
+      on: (
+        event: string,
+        listener: (
+          err: unknown,
+          req: { url?: string },
+          res: {
+            headersSent: boolean;
+            writableEnded: boolean;
+            writeHead: (status: number, headers: Record<string, string>) => void;
+            end: (body?: string) => void;
+          }
+        ) => void
+      ) => void;
+    }) {
+      proxy.on('error', (err, req, res) => {
+        if (res && typeof res.writeHead === 'function' && typeof res.end === 'function') {
+          writeViteProxyOfflineFallbackResponse(req, res, err);
+        }
+      });
+    },
+  });
+
+  return {
+    plugins: [
+      {
+        name: 'firebase-cdn-external',
+        enforce: 'pre',
+        resolveId(id) {
+          const cdnUrl = FIREBASE_CDN_URLS[id];
+          if (cdnUrl) {
+            return {id: cdnUrl, external: true};
+          }
+          if (FIREBASE_CDN_URL_LIST.includes(id)) {
+            return {id, external: true};
+          }
+          return null;
+        },
+      },
+      react(),
+      tailwindcss(),
+    ],
+    resolve: {
+      alias: {
+        '@': path.resolve(import.meta.dirname, '.'),
+        'lucide-react': path.resolve(import.meta.dirname, 'src/components/LucideIcons.tsx'),
+      },
+    },
+    optimizeDeps: {
+      exclude: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+    },
+    build: {
+      sourcemap: false,
+      chunkSizeWarningLimit: 3500,
+      rollupOptions: {
+        external: [
+          'firebase/app',
+          'firebase/auth',
+          'firebase/firestore',
+          ...FIREBASE_CDN_URL_LIST,
+        ],
+        output: {
+          manualChunks(id: string): string | undefined {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/three/') || id.includes('/cannon-es/')) {
+              return 'vendor-3d';
+            }
+            if (
+              id.includes('/recharts/') ||
+              id.includes('/d3-') ||
+              id.includes('/d3/') ||
+              id.includes('/victory-vendor/')
+            ) {
+              return 'vendor-charts';
+            }
+            if (id.includes('/firebase/') || id.includes('/@firebase/')) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('/framer-motion/') ||
+              id.includes('/motion-dom/') ||
+              id.includes('/motion-utils/')
+            ) {
+              return 'vendor-motion';
+            }
+            if (
+              id.includes('/react-dom/') ||
+              id.includes('/react/') ||
+              id.includes('/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('/react-grid-layout/') || id.includes('/react-resizable/')) {
+              return 'vendor-layout';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
+    server: {
+      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      hmr: process.env.DISABLE_HMR !== 'true',
+      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Proxy /api/kalshi/* and /api/* to Express when Vite runs standalone;
+      // when mounted via Express middlewareMode in server.ts, Express handles /api/* first.
+      proxy: {
+        '/api/kalshi': createApiProxyEntry(),
+        '/api': createApiProxyEntry(),
+      },
+    },
+  };
+});

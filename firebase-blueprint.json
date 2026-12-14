@@ -1,0 +1,682 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Multi-tenant KRYPT TRADER SaaS user profile, subscription tier, and AI compute credit ledger.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified email address of the user.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name or operator callsign.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "description": "Subscription role tier.",
+          "enum": ["owner", "explorer", "pro", "autopilot", "lifetime"],
+          "minLength": 3,
+          "maxLength": 9
+        },
+        "aiCredits": {
+          "type": "number",
+          "description": "Remaining monthly AI compute credits (0 to 1000000)."
+        },
+        "stripeCustomerId": {
+          "type": "string",
+          "description": "Stripe Customer ID or empty string.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "description": "Subscription lifecycle status.",
+          "enum": ["free", "active", "canceled", "lifetime"],
+          "minLength": 4,
+          "maxLength": 8
+        },
+        "utmSource": {
+          "type": "string",
+          "description": "Captured utm_source parameter.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "utmMedium": {
+          "type": "string",
+          "description": "Captured utm_medium parameter.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "utmCampaign": {
+          "type": "string",
+          "description": "Captured utm_campaign parameter.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user account was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user account was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "aiCredits",
+        "stripeCustomerId",
+        "subscriptionStatus",
+        "utmSource",
+        "utmMedium",
+        "utmCampaign",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSecretVault": {
+      "title": "UserSecretVault",
+      "description": "Isolated per-user BYOK API key metadata and encrypted secret references.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kalshiKeyIdMasked": {
+          "type": "string",
+          "description": "Masked Kalshi Key ID preview.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "encryptedKalshiPem": {
+          "type": "string",
+          "description": "Server-encrypted AES-256-GCM Kalshi PEM ciphertext reference.",
+          "minLength": 0,
+          "maxLength": 4096
+        },
+        "generalAiKeyMasked": {
+          "type": "string",
+          "description": "Masked General Universal AI key preview.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "anthropicKeyMasked": {
+          "type": "string",
+          "description": "Masked Anthropic API key preview.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "deepseekKeyMasked": {
+          "type": "string",
+          "description": "Masked DeepSeek API key preview.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "openaiKeyMasked": {
+          "type": "string",
+          "description": "Masked OpenAI API key preview.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "discordWebhookUrl": {
+          "type": "string",
+          "description": "Masked or configured Discord Webhook URL for trade/whale alerts.",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when secret vault was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "kalshiKeyIdMasked",
+        "encryptedKalshiPem",
+        "generalAiKeyMasked",
+        "anthropicKeyMasked",
+        "deepseekKeyMasked",
+        "openaiKeyMasked",
+        "discordWebhookUrl",
+        "updatedAt"
+      ]
+    },
+    "BotRuntimeConfig": {
+      "title": "BotRuntimeConfig",
+      "description": "Live Bot & Council Feature Toggles synced with runtime_flags.json.",
+      "type": "object",
+      "properties": {
+        "council_enabled": {
+          "type": "boolean",
+          "description": "Whether the 6-agent AI Council veto gate is active."
+        },
+        "auto_trade_enabled": {
+          "type": "boolean",
+          "description": "Whether automated bot entries are enabled."
+        },
+        "auto_take_profit_82c": {
+          "type": "boolean",
+          "description": "Whether automatic early take-profit at >=82c is enabled."
+        },
+        "price_band_25_68": {
+          "type": "boolean",
+          "description": "Whether the 25c-68c price band filter is enabled."
+        },
+        "stop_floor_dollars": {
+          "type": "number",
+          "description": "Hard cash stop floor in USD (0 to 100000)."
+        },
+        "updated_at": {
+          "type": "string",
+          "description": "ISO timestamp string when flags were last updated.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "council_enabled",
+        "auto_trade_enabled",
+        "auto_take_profit_82c",
+        "price_band_25_68",
+        "stop_floor_dollars",
+        "updated_at"
+      ]
+    },
+    "ManualOrderLog": {
+      "title": "ManualOrderLog",
+      "description": "Manual Trade Ticket and BET WITH WHALE order queue record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Order document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Authenticated user UID who placed the manual order.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "market": {
+          "type": "string",
+          "description": "Kalshi 15m crypto market ticker.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "leg": {
+          "type": "string",
+          "description": "Contract leg side.",
+          "enum": ["yes", "no"],
+          "minLength": 2,
+          "maxLength": 3
+        },
+        "limit_price_cents": {
+          "type": "number",
+          "description": "Limit price in cents (1 to 99)."
+        },
+        "count": {
+          "type": "number",
+          "description": "Contract count (1 to 1000)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Execution queue status.",
+          "enum": ["queued", "submitted", "filled", "cancelled"],
+          "minLength": 6,
+          "maxLength": 9
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was queued."
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "market",
+        "leg",
+        "limit_price_cents",
+        "count",
+        "status",
+        "createdAt"
+      ]
+    },
+    "OperatorProfile": {
+      "title": "OperatorProfile",
+      "description": "Authenticated KRYPT TRADER operator preferences and runtime feature toggle state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID of the operator owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public operator callsign or handle (non-PII).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "councilEnabled": {
+          "type": "boolean",
+          "description": "Whether the 6-agent AI Council veto gate is enabled."
+        },
+        "autoTradeEnabled": {
+          "type": "boolean",
+          "description": "Whether automated strategy execution is enabled."
+        },
+        "whaleAlertsEnabled": {
+          "type": "boolean",
+          "description": "Whether whale print alerts are enabled."
+        },
+        "slaTargetMs": {
+          "type": "number",
+          "description": "User-defined Council fleet latency SLA target in milliseconds (250 to 2500)."
+        },
+        "themeMode": {
+          "type": "string",
+          "description": "UI theme mode preference.",
+          "enum": ["dark", "light"],
+          "minLength": 4,
+          "maxLength": 5
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "councilEnabled",
+        "autoTradeEnabled",
+        "whaleAlertsEnabled",
+        "slaTargetMs",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortfolioSnapshot": {
+      "title": "PortfolioSnapshot",
+      "description": "Immutable or archivable cloud snapshot of the operator's Kalshi portfolio and bot telemetry.",
+      "type": "object",
+      "properties": {
+        "operatorId": {
+          "type": "string",
+          "description": "UID of the parent operator document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Short descriptive label for the telemetry snapshot.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "balance": {
+          "type": "number",
+          "description": "Total portfolio balance in USD at snapshot time."
+        },
+        "sessionPnl": {
+          "type": "number",
+          "description": "Session PnL in USD at snapshot time."
+        },
+        "winRatePct": {
+          "type": "number",
+          "description": "Settled trade win rate percentage (0 to 100)."
+        },
+        "councilEnabled": {
+          "type": "boolean",
+          "description": "Whether the Council was active at snapshot time."
+        },
+        "autoTradeEnabled": {
+          "type": "boolean",
+          "description": "Whether Auto-Trade was active at snapshot time."
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the snapshot; 'archived' is a locked terminal state.",
+          "enum": ["active", "pinned", "archived"],
+          "minLength": 6,
+          "maxLength": 8
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the snapshot was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the snapshot was last updated."
+        }
+      },
+      "required": [
+        "operatorId",
+        "label",
+        "balance",
+        "sessionPnl",
+        "winRatePct",
+        "councilEnabled",
+        "autoTradeEnabled",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OpenPosition": {
+      "title": "OpenPosition",
+      "description": "Persisted OpenPositionItem representing an active or closed Kalshi prediction market position.",
+      "type": "object",
+      "properties": {
+        "operatorId": {
+          "type": "string",
+          "description": "UID of the parent operator document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique position identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticker": {
+          "type": "string",
+          "description": "Kalshi contract ticker (e.g., KXBTC15M-26OCT21-T1530).",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "side": {
+          "type": "string",
+          "description": "Contract leg side.",
+          "enum": ["YES", "NO"],
+          "minLength": 2,
+          "maxLength": 3
+        },
+        "qty": {
+          "type": "number",
+          "description": "Number of contracts held (1 to 10000)."
+        },
+        "avgEntryCents": {
+          "type": "number",
+          "description": "Average entry price in cents (1 to 99)."
+        },
+        "currentMarkCents": {
+          "type": "number",
+          "description": "Current mark price in cents (1 to 99)."
+        },
+        "expirySeconds": {
+          "type": "number",
+          "description": "Remaining time to contract settlement in seconds (0 to 86400)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the position; 'closed' is a locked terminal state.",
+          "enum": ["open", "closed"],
+          "minLength": 4,
+          "maxLength": 6
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the position record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the position record was last updated."
+        }
+      },
+      "required": [
+        "operatorId",
+        "id",
+        "ticker",
+        "side",
+        "qty",
+        "avgEntryCents",
+        "currentMarkCents",
+        "expirySeconds",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RestingOrder": {
+      "title": "RestingOrder",
+      "description": "Persisted RestingOrderItem representing an active, filled, or cancelled resting limit order.",
+      "type": "object",
+      "properties": {
+        "operatorId": {
+          "type": "string",
+          "description": "UID of the parent operator document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique resting order identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticker": {
+          "type": "string",
+          "description": "Kalshi market ticker (e.g., KXBTC15M).",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "side": {
+          "type": "string",
+          "description": "Order leg side.",
+          "enum": ["YES", "NO"],
+          "minLength": 2,
+          "maxLength": 3
+        },
+        "qty": {
+          "type": "number",
+          "description": "Order contract quantity (1 to 10000)."
+        },
+        "limitPriceCents": {
+          "type": "number",
+          "description": "Limit price in cents (1 to 99)."
+        },
+        "orderCreatedAt": {
+          "type": "string",
+          "description": "Display timestamp label when the resting order was placed (e.g., 14:21:08 ET).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "description": "Order lifecycle state; 'filled' and 'cancelled' are locked terminal states.",
+          "enum": ["resting", "filled", "cancelled"],
+          "minLength": 6,
+          "maxLength": 9
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the resting order record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the resting order record was last updated."
+        }
+      },
+      "required": [
+        "operatorId",
+        "id",
+        "ticker",
+        "side",
+        "qty",
+        "limitPriceCents",
+        "orderCreatedAt",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveChatMessage": {
+      "title": "LiveChatMessage",
+      "description": "Real-time Live Floor message posted by an authenticated trader with optional verified trade slip summary.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique message identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Authenticated author Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public trader handle displayed in Live Floor chat.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "channel": {
+          "type": "string",
+          "description": "Asset channel tag for filtering.",
+          "enum": ["ALL", "BTC", "ETH", "SOL", "DOGE", "XRP"],
+          "minLength": 3,
+          "maxLength": 4
+        },
+        "text": {
+          "type": "string",
+          "description": "Plain-text trader floor message (1 to 280 characters).",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "tradeSlip": {
+          "type": "string",
+          "description": "Optional verified trade slip summary string (empty string if omitted).",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the Live Floor message was posted."
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "displayName",
+        "channel",
+        "text",
+        "tradeSlip",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Stores SaaS user accounts, roles (owner, explorer, pro, autopilot, lifetime), AI credits, and subscription status."
+    },
+    "/user_secrets/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserSecretVault"
+      },
+      "description": "Stores isolated per-user BYOK API key metadata and encrypted Kalshi PEM / AI keys."
+    },
+    "/bot_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/BotRuntimeConfig"
+      },
+      "description": "Stores live bot & Council runtime feature toggles (bot_config/runtime_flags)."
+    },
+    "/manual_orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/ManualOrderLog"
+      },
+      "description": "Stores manual trade ticket and whale copy-trade orders queued by authenticated users."
+    },
+    "/live_chat_messages/{msgId}": {
+      "schema": {
+        "$ref": "#/entities/LiveChatMessage"
+      },
+      "description": "Stores real-time Live Trader Floor messages posted by authenticated users in Live Mode."
+    },
+    "/operators/{operatorId}": {
+      "schema": {
+        "$ref": "#/entities/OperatorProfile"
+      },
+      "description": "Stores per-operator trading terminal preferences and runtime feature flags, isolated per authenticated operator UID."
+    },
+    "/operators/{operatorId}/snapshots/{snapshotId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioSnapshot"
+      },
+      "description": "Stores cloud-persisted portfolio and equity snapshots belonging to the parent operator."
+    },
+    "/operators/{operatorId}/openPositions/{positionId}": {
+      "schema": {
+        "$ref": "#/entities/OpenPosition"
+      },
+      "description": "Stores cloud-persisted OpenPositionItem records synced across sessions for the parent operator."
+    },
+    "/operators/{operatorId}/restingOrders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/RestingOrder"
+      },
+      "description": "Stores cloud-persisted RestingOrderItem records synced across sessions for the parent operator."
+    }
+  }
+}

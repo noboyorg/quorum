@@ -1,0 +1,3031 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  :root,
+  :root[data-theme="dark"],
+  html.dark {
+    /* Semantic contrast-checked token pairs — Dark Mode ("A ledger, not a nightclub") */
+    --bg-canvas: #0D0D0C;
+    --bg-surface: #141413;
+    --bg-card: #141413;
+    --bg-input: #0D0D0C;
+    --bg-elevated: #1C1C1A;
+    --border-hairline: #242422;
+    --border-subtle: #242422;
+    --radial-track: #242422;
+    --text-primary: #F5F5F3;
+    --text-secondary: #A1A09A;
+    --text-muted: #8E8D86;
+    --accent-money: #10B981;
+    --accent-positive: #10B981;
+    --accent-loss: #EF4444;
+    --accent-negative: #EF4444;
+    --visual-viewport-kb-offset: 0px;
+  }
+
+  /* Complete contrast-checked token pairs — Light Mode (>= 4.5:1 WCAG AA) */
+  :root[data-theme="light"],
+  html.light {
+    --bg-canvas: #FAF9F5;
+    --bg-surface: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-input: #F3F3F0;
+    --bg-elevated: #F3F2EE;
+    --border-hairline: #E5E4DF;
+    --border-subtle: #E5E4DF;
+    --radial-track: #E5E4DF;
+    --text-primary: #141413;
+    --text-secondary: #575652;
+    --text-muted: #575652;
+    --accent-money: #047857;
+    --accent-positive: #047857;
+    --accent-loss: #B91C1C;
+    --accent-negative: #B91C1C;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-width: 100vw;
+    overflow: hidden;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Requirement #3: Prevent iOS Safari forced page zoom on tap by enforcing >= 16px on mobile inputs */
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Mobile virtual keyboard safe-area bottom offset container support */
+.kb-safe-scroll-container {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--visual-viewport-kb-offset, 0px));
+}
+
+/* Light-mode surface & text contrast overrides so zero text becomes unreadable */
+:root[data-theme="light"] body,
+:root[data-theme="light"] #root,
+html.light body,
+html.light #root {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] .krypt-card,
+html.light .krypt-card {
+  background: var(--bg-card);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] .krypt-card-hi,
+html.light .krypt-card-hi {
+  background: var(--bg-card);
+  border-color: #B8B8B0;
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] [class*="bg-[#0D0D0C]"],
+:root[data-theme="light"] [class*="bg-[#080512]"],
+:root[data-theme="light"] [class*="bg-[#090514]"],
+:root[data-theme="light"] [class*="bg-[#0C071A]"],
+:root[data-theme="light"] [class*="bg-[#06030E]"],
+html.light [class*="bg-[#0D0D0C]"],
+html.light [class*="bg-[#080512]"],
+html.light [class*="bg-[#090514]"],
+html.light [class*="bg-[#0C071A]"],
+html.light [class*="bg-[#06030E]"] {
+  background-color: var(--bg-canvas) !important;
+}
+
+:root[data-theme="light"] [class*="bg-[#141413]"],
+:root[data-theme="light"] [class*="bg-[#120926]"],
+:root[data-theme="light"] [class*="bg-[#140B29]"],
+:root[data-theme="light"] [class*="bg-[#0D071E]"],
+:root[data-theme="light"] [class*="bg-[#0D071C]"],
+html.light [class*="bg-[#141413]"],
+html.light [class*="bg-[#120926]"],
+html.light [class*="bg-[#140B29]"],
+html.light [class*="bg-[#0D071E]"],
+html.light [class*="bg-[#0D071C]"] {
+  background-color: var(--bg-card) !important;
+}
+
+:root[data-theme="light"] [class*="bg-[#1C1C1A]"],
+:root[data-theme="light"] [class*="bg-[#160D2E]"],
+:root[data-theme="light"] [class*="bg-[#1A1033]"],
+:root[data-theme="light"] [class*="bg-[#150c2c]"],
+html.light [class*="bg-[#1C1C1A]"],
+html.light [class*="bg-[#160D2E]"],
+html.light [class*="bg-[#1A1033]"],
+html.light [class*="bg-[#150c2c]"] {
+  background-color: var(--bg-elevated) !important;
+}
+
+:root[data-theme="light"] [class*="border-[#242422]"],
+:root[data-theme="light"] [class*="border-[#333330]"],
+:root[data-theme="light"] [class*="border-[#8B5CF6]"],
+:root[data-theme="light"] [class*="border-[#A855F7]"],
+html.light [class*="border-[#242422]"],
+html.light [class*="border-[#333330]"],
+html.light [class*="border-[#8B5CF6]"],
+html.light [class*="border-[#A855F7]"] {
+  border-color: var(--border-subtle) !important;
+}
+
+:root[data-theme="light"] .text-white,
+:root[data-theme="light"] [class*="text-[#F5F5F3]"],
+:root[data-theme="light"] [class*="text-[#F8FAFC]"],
+:root[data-theme="light"] [class*="text-[#E2E8F0]"],
+:root[data-theme="light"] [class*="text-[#E9D5FF]"],
+html.light .text-white,
+html.light [class*="text-[#F5F5F3]"],
+html.light [class*="text-[#F8FAFC]"],
+html.light [class*="text-[#E2E8F0]"],
+html.light [class*="text-[#E9D5FF]"] {
+  color: var(--text-primary) !important;
+}
+
+:root[data-theme="light"] [class*="text-[#A1A09A]"],
+:root[data-theme="light"] [class*="text-[#A78BFA]"],
+:root[data-theme="light"] [class*="text-[#C4B5FD]"],
+:root[data-theme="light"] [class*="text-[#CBD5E1]"],
+html.light [class*="text-[#A1A09A]"],
+html.light [class*="text-[#A78BFA]"],
+html.light [class*="text-[#C4B5FD]"],
+html.light [class*="text-[#CBD5E1]"] {
+  color: var(--text-secondary) !important;
+}
+
+:root[data-theme="light"] [class*="text-[#6E6D68]"],
+:root[data-theme="light"] [class*="text-[#6D5B97]"],
+:root[data-theme="light"] [class*="text-[#94A3B8]"],
+html.light [class*="text-[#6E6D68]"],
+html.light [class*="text-[#6D5B97]"],
+html.light [class*="text-[#94A3B8]"] {
+  color: var(--text-muted) !important;
+}
+
+:root[data-theme="light"] [class*="text-[#10B981]"],
+:root[data-theme="light"] [class*="text-[#00F59B]"],
+html.light [class*="text-[#10B981]"],
+html.light [class*="text-[#00F59B]"] {
+  color: var(--accent-positive) !important;
+}
+
+:root[data-theme="light"] [class*="text-[#EF4444]"],
+:root[data-theme="light"] [class*="text-[#FF3B5C]"],
+html.light [class*="text-[#EF4444]"],
+html.light [class*="text-[#FF3B5C]"] {
+  color: var(--accent-negative) !important;
+}
+
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder,
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rule 2: Content cards & tables are 100% solid opaque ledger surfaces with zero blur */
+.krypt-card {
+  background: #141413;
+  border: 1px solid #242422;
+  border-radius: 8px;
+  box-shadow: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.krypt-card-hi {
+  background: #141413;
+  border: 1px solid #333330;
+  border-radius: 8px;
+  box-shadow: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+:root[data-theme="light"] .krypt-card,
+html.light .krypt-card,
+:root[data-theme="light"] .krypt-card-hi,
+html.light .krypt-card-hi {
+  background: #FFFFFF !important;
+  border: 1px solid #E5E4DF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Rule 1: Real Apple Liquid Glass — ONLY for floating bars, floating buttons & menus */
+.liquid-glass {
+  backdrop-filter: url(#apple-liquid-glass-refraction) blur(8px) saturate(185%);
+  -webkit-backdrop-filter: blur(8px) saturate(185%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(255, 255, 255, 0.10) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.12),
+    0 10px 30px -6px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* Rule 3: Never stack glass on glass — child buttons & badges inside Liquid Glass use solid fills */
+.liquid-glass button,
+.liquid-glass [data-liquid-child] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+
+/* Sidebar navigation anti-overlap & vertical spacing guard (guarantees clean separation across all views & modes) */
+[data-testid="primary-sidebar"] nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem; /* gap-0.5 */
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 2rem !important;
+  scroll-padding-bottom: 2rem;
+}
+
+[data-testid="primary-sidebar"] [data-testid^="sidebar-section-"]:not([data-testid^="sidebar-section-toggle-"]):not([data-testid^="sidebar-section-collapsed-"]) {
+  position: static !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0.625rem;
+  padding-bottom: 0.25rem;
+  flex-shrink: 0;
+}
+
+[data-testid="primary-sidebar"] [data-testid^="sidebar-section-"]:not([data-testid^="sidebar-section-toggle-"]):not([data-testid^="sidebar-section-collapsed-"]):first-child {
+  padding-top: 0;
+}
+
+[data-testid="primary-sidebar"] [data-testid^="sidebar-section-"] > div {
+  position: static !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+[data-testid="primary-sidebar"] [data-testid^="sidebar-section-toggle-"] {
+  position: static !important;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+  line-height: 1.25;
+  transform: none !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  flex-shrink: 0;
+  min-height: 30px;
+}
+
+[data-testid="primary-sidebar"] [data-testid^="sidebar-nav-item-"] {
+  position: static !important;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  line-height: 1.25;
+  transform: none !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  flex-shrink: 0;
+  min-height: 34px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes otpPop {
+  0% { transform: scale(0.85); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tcZoomSlideIn {
+  0% {
+    opacity: 0.42;
+    transform: translateX(-6px) scaleX(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes tcZoomSlideOut {
+  0% {
+    opacity: 0.52;
+    transform: translateX(6px) scaleX(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes tcRegimeCrossfadeIn {
+  0% {
+    opacity: 0.24;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tcRegimeCrossfadeOut {
+  0% {
+    opacity: 0.34;
+    transform: translateY(-1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tcRegimeLabelEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tcAxisSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tc-zoom-slide-in {
+  transform-origin: left center;
+  animation: tcZoomSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-zoom-slide-out {
+  transform-origin: left center;
+  animation: tcZoomSlideOut 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-regime-crossfade-in {
+  transform-origin: center center;
+  animation: tcRegimeCrossfadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-regime-crossfade-out {
+  transform-origin: center center;
+  animation: tcRegimeCrossfadeOut 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-regime-label-enter {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: tcRegimeLabelEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-axis-slide-in {
+  animation: tcAxisSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-regime-legend-item {
+  position: relative;
+  transform-origin: center center;
+  will-change: transform, filter, box-shadow;
+}
+
+.tc-regime-legend-item:hover,
+.tc-regime-legend-item:focus-visible,
+.tc-regime-legend-item[data-hovered="true"] {
+  z-index: 2;
+  outline: none;
+}
+
+.tc-regime-legend-swatch {
+  transform-origin: center center;
+  will-change: transform, box-shadow;
+}
+
+@keyframes kryptHeroFloatA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px);
+  }
+  50% {
+    transform: translate3d(0px, -10px, 0px);
+  }
+}
+
+@keyframes kryptHeroFloatB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px);
+  }
+  50% {
+    transform: translate3d(0px, 10px, 0px);
+  }
+}
+
+.krypt-hero-float-a {
+  animation: kryptHeroFloatA 6.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.krypt-hero-float-b {
+  animation: kryptHeroFloatB 7.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes quorumHeroScanSweep {
+  0% {
+    transform: translate3d(0, -140px, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.58;
+  }
+  100% {
+    transform: translate3d(0, 100dvh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes quorumHeroIdleTilt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  35% {
+    transform: translate3d(0, -3px, 0) rotate(-0.65deg);
+  }
+  70% {
+    transform: translate3d(0, 2px, 0) rotate(0.65deg);
+  }
+}
+
+@keyframes quorumHeroAuraBreathe {
+  0%, 100% {
+    opacity: 0.68;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.quorum-hero-scan-sweep {
+  animation: quorumHeroScanSweep 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.quorum-hero-idle-tilt {
+  animation: quorumHeroIdleTilt 5.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.quorum-hero-aura-breathe {
+  animation: quorumHeroAuraBreathe 4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes kryptDashboardEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.krypt-dashboard-enter {
+  animation: kryptDashboardEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes kryptViewEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.krypt-view-enter {
+  animation: kryptViewEnter 180ms ease-out both;
+  will-change: transform, opacity;
+}
+
+@keyframes kryptDrawerSlideIn {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.krypt-drawer-slide-in {
+  animation: kryptDrawerSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform;
+}
+
+/* Google TV Remote / D-Pad & Keyboard High-Contrast Global Focus Ring */
+:is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [tabindex]:not([tabindex="-1"])
+):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px #0D0D0C, 0 0 0 4px #34D399 !important;
+  border-radius: 6px;
+}
+
+:root[data-theme="light"] :is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [tabindex]:not([tabindex="-1"])
+):focus-visible,
+html.light :is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [tabindex]:not([tabindex="-1"])
+):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px #FAF9F5, 0 0 0 4px #047857 !important;
+}
+
+/* Mobile (320px–639px) Touch Targets & Safe-Area Ergonomics */
+@media (max-width: 639px) {
+  [data-testid="primary-sidebar"] [data-testid^="sidebar-nav-item-"],
+  [data-testid="primary-sidebar"] [data-testid^="sidebar-section-toggle-"],
+  [data-testid="krypt-launch-bottom-dock"] button,
+  [data-testid="mobile-menu-open-btn"],
+  [data-testid="mobile-menu-close-btn"] {
+    min-height: 44px;
+  }
+
+  .quorum-mobile-touch-btn {
+    min-height: 44px;
+  }
+}
+
+/* Coarse Pointers: Car Touchscreens (Tesla), Smart Fridges, VR / Spatial Gaze-Pinch (Vision Pro, Quest) */
+@media (pointer: coarse) {
+  [data-testid="krypt-launch-bottom-dock"] button,
+  [data-testid="primary-sidebar"] [data-testid^="sidebar-nav-item-"],
+  [data-testid="mobile-menu-open-btn"],
+  [data-testid="mobile-menu-close-btn"],
+  [data-testid="topbar-compact-menu-btn"],
+  [data-testid="topbar-compact-menu-popover"] [role="menuitem"],
+  .quorum-touch-primary {
+    min-height: 48px;
+  }
+
+  [data-testid="krypt-launch-bottom-dock"] {
+    gap: 0.625rem;
+  }
+}
+
+/* Smart Fridge / Vertical Touch Kiosk Displays (Tall Portrait, e.g. 800x1280 or 1080x1920) */
+@media (orientation: portrait) and (min-height: 1100px) {
+  [data-testid="krypt-launch-spline-stage"] .krypt-launch-spline-inner {
+    max-height: 60dvh;
+    margin-top: auto;
+    margin-bottom: auto;
+    transform: scale(0.92) translateY(0) !important;
+  }
+
+  [data-testid="krypt-launch-bottom-dock"] button,
+  [data-testid="dashboard-header-segmented-mode"] button,
+  [data-testid="simulate-momentum-surge-btn"],
+  [data-testid="banner-connect-kalshi-btn"],
+  [data-testid="banner-sync-telemetry-btn"],
+  [data-testid="primary-sidebar"] [data-testid^="sidebar-nav-item-"] {
+    min-height: 48px;
+    font-size: 0.9375rem;
+  }
+
+  .krypt-kiosk-command-stack {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1.25rem !important;
+  }
+
+  [data-testid="dashboard-hero-primary-readout"] {
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Landscape Phones (Short Height <= 520px, e.g. 844x390 rotated mobile) */
+@media (max-height: 520px) {
+  [data-testid="krypt-launch-hero"] {
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  [data-testid="krypt-launch-wordmark-wrap"] {
+    padding-top: 2.25rem !important;
+  }
+
+  [data-testid="krypt-launch-metallic-title"] {
+    font-size: clamp(1.75rem, 6vh, 3rem) !important;
+  }
+
+  [data-testid="krypt-launch-spline-stage"] .krypt-launch-spline-inner {
+    max-height: 52dvh !important;
+    transform: scale(0.74) translateY(0.25rem) !important;
+  }
+
+  [data-testid="krypt-launch-bottom-scrim"] {
+    height: 5.5rem !important;
+  }
+
+  [data-testid="krypt-launch-dock-wrapper"] {
+    bottom: 0.5rem !important;
+  }
+
+  [data-testid="krypt-launch-bottom-dock"] button {
+    min-height: 36px !important;
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+  }
+
+  [role="dialog"] {
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 768px) {
+  [data-testid="krypt-launch-bottom-dock"] {
+    flex-direction: row !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    border-radius: 9999px !important;
+    padding: 0.375rem !important;
+  }
+}
+
+/* Safe-area bottom padding utility */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-zoom-slide-in,
+  .tc-zoom-slide-out,
+  .tc-regime-crossfade-in,
+  .tc-regime-crossfade-out,
+  .tc-regime-label-enter,
+  .tc-axis-slide-in,
+  .krypt-hero-float-a,
+  .krypt-hero-float-b,
+  .quorum-hero-scan-sweep,
+  .quorum-hero-idle-tilt,
+  .quorum-hero-aura-breathe,
+  .krypt-dashboard-enter,
+  .krypt-view-enter,
+  .krypt-drawer-slide-in,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  [data-testid="agent-hub-3d-canvas"],
+  [data-testid="agent-hub-3d-canvas-mount"],
+  [data-testid="agent-hub-3d-projected-labels"],
+  [data-testid="agent-hub-scene-controls"],
+  [data-testid="agent-hub-camera-hint"],
+  [data-testid="agent-hub-viewport"] canvas,
+  canvas[data-engine],
+  [data-print-role="3d-canvas"],
+  [data-print-role="3d-canvas-controls"],
+  [data-testid="council-3d-hud-batch-action-menu"],
+  [data-testid^="council-3d-hud-batch-"],
+  [data-testid="council-3d-hud-select-all-btn"],
+  [data-testid="council-3d-hud-select-none-btn"],
+  [data-testid^="council-3d-hud-select-"],
+  [data-testid="council-3d-hud-shortcut-legend"],
+  [data-testid="council-3d-hud-download-csv-btn"],
+  [data-testid="council-3d-hud-export-json-btn"],
+  [data-testid="council-3d-hud-export-notes-json-btn"],
+  [data-testid^="council-3d-hud-rolling-sigma-export-json-"],
+  [data-testid="council-latency-budget-mute-top-btn"],
+  [data-testid="council-latency-budget-restore-all-btn"],
+  [data-testid="council-distribution-mute-outliers-btn"],
+  [data-testid="council-distribution-select-outliers-btn"],
+  [data-testid="council-sigma-heatmap-select-pair-btn"],
+  [data-print-role="batch-action"],
+  [role="dialog"],
+  [aria-modal="true"],
+  [role="tooltip"],
+  button[aria-haspopup="dialog"],
+  [data-testid="cmdk-search-modal"],
+  [data-testid="terms-of-service-modal"],
+  [data-testid="legal-disclaimer-modal"],
+  [data-testid="topbar-cmdk-search-btn"],
+  [data-testid="topbar-theme-toggle-btn"],
+  [data-testid="topbar-terms-of-service-btn"],
+  [data-testid="topbar-legal-compliance-link"],
+  [data-testid="mobile-menu-open-btn"],
+  [data-testid="legal-footer-terms-btn"],
+  [data-testid="legal-footer-privacy-btn"],
+  [data-testid="legal-footer-guide-btn"],
+  [data-testid="legal-disclaimer-open-btn"],
+  [data-testid="council-3d-hud-sticky-notes-toggle"],
+  [data-testid="council-3d-hud-compare-toggle"],
+  [data-testid="council-3d-hud-compare-selected-btn"],
+  [data-testid^="council-3d-hud-1h-trend-btn-"],
+  [data-testid^="council-3d-hud-note-btn-"],
+  [data-testid^="council-3d-hud-sticky-note-delete-"],
+  [data-testid^="council-3d-hud-tooltip-"],
+  [data-testid="council-3d-hud-sticky-note-editor-container"],
+  [data-testid="simulate-momentum-surge-btn"],
+  [data-testid="market-momentum-surge-action"],
+  [data-testid="market-momentum-open-hub-btn"],
+  [data-testid="market-momentum-step-btn"],
+  [data-testid="council-latency-budget-open-hub-btn"],
+  [data-testid="risk-stress-shock-toggle"],
+  [data-testid="council-3d-hud-spike-sim-toggle"],
+  [data-testid="council-3d-hud-critical-flash-sound-group"],
+  [data-testid="council-3d-hud-name-filter-wrapper"],
+  [data-testid="council-3d-hud-filter-reset"],
+  [data-testid="manual-trade-ticket-card"],
+  [data-testid="dashboard-runtime-flag-bar"],
+  [data-testid="topbar-runtime-flag-bar"],
+  [data-print-role="modal-trigger"],
+  [data-testid="global-toast-stack"] {
+    display: none !important;
+  }
+
+  .krypt-card,
+  .krypt-card-hi,
+  [data-testid="council-3d-routing-hud"] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1px solid #D4D4CE !important;
+  }
+}
+
+/* ============================================================================
+ * REACT-GRID-LAYOUT (Dashboard Draggable & Resizable Widgets)
+ * ============================================================================ */
+.quorum-dashboard-rgl.react-grid-layout {
+  position: relative;
+  transition: height 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.quorum-dashboard-rgl .react-grid-item {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), width 180ms ease, height 180ms ease;
+}
+
+.quorum-dashboard-rgl .react-grid-item.cssTransforms {
+  transition-property: transform, width, height;
+}
+
+.quorum-dashboard-rgl .react-grid-item.resizing {
+  z-index: 25;
+  will-change: width, height;
+}
+
+.quorum-dashboard-rgl .react-grid-item.react-draggable-dragging {
+  transition: none;
+  z-index: 35;
+  will-change: transform;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(16, 185, 129, 0.55);
+  border-radius: 16px;
+}
+
+.quorum-dashboard-rgl .react-grid-item.react-grid-placeholder {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border: 1.5px dashed rgba(16, 185, 129, 0.65) !important;
+  border-radius: 16px;
+  opacity: 1 !important;
+  z-index: 2;
+  transition: transform 120ms ease, width 120ms ease, height 120ms ease;
+}
+
+.quorum-dashboard-rgl .react-resizable-handle {
+  z-index: 12;
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+
+.quorum-dashboard-rgl .react-grid-item:hover > .react-resizable-handle,
+.quorum-dashboard-rgl .react-grid-item.resizing > .react-resizable-handle {
+  opacity: 1;
+}
+
+.quorum-dashboard-rgl .react-resizable-handle-se {
+  width: 20px;
+  height: 20px;
+  right: 4px;
+  bottom: 4px;
+}
+
+.quorum-dashboard-rgl .react-resizable-handle-se::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #10B981;
+  border-bottom: 2px solid #10B981;
+  border-bottom-right-radius: 2px;
+}
+
+.quorum-dashboard-rgl .react-resizable-handle-e {
+  right: 0;
+  top: 25%;
+  height: 50%;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.quorum-dashboard-rgl .react-resizable-handle-s {
+  bottom: 0;
+  left: 25%;
+  width: 50%;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+:root[data-theme="light"] .quorum-dashboard-rgl .react-grid-item.react-draggable-dragging,
+html.light .quorum-dashboard-rgl .react-grid-item.react-draggable-dragging {
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(4, 120, 87, 0.55);
+}
+
+:root[data-theme="light"] .quorum-dashboard-rgl .react-grid-item.react-grid-placeholder,
+html.light .quorum-dashboard-rgl .react-grid-item.react-grid-placeholder {
+  background: rgba(4, 120, 87, 0.1) !important;
+  border-color: rgba(4, 120, 87, 0.55) !important;
+}
+
+:root[data-theme="light"] .quorum-dashboard-rgl .react-resizable-handle-se::after,
+html.light .quorum-dashboard-rgl .react-resizable-handle-se::after {
+  border-right-color: #047857;
+  border-bottom-color: #047857;
+}
+
+.quorum-dashboard-rgl.is-mobile-stacked {
+  height: auto !important;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.quorum-dashboard-rgl.is-mobile-stacked > .react-grid-item {
+  position: static !important;
+  transform: none !important;
+  width: 100% !important;
+  height: auto !important;
+}
+
+.quorum-dashboard-rgl.is-mobile-stacked .dashboard-rgl-widget {
+  height: auto !important;
+}
+
+.quorum-dashboard-rgl.is-mobile-stacked .dashboard-rgl-widget > div:last-child {
+  overflow: visible !important;
+}
+
+@keyframes quorumAmberGlowPulse {
+  0%, 100% {
+    opacity: 0.24;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.07);
+  }
+}
+
+.quorum-amber-glow-pulse {
+  animation: quorumAmberGlowPulse 1.75s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quorum-amber-glow-pulse {
+    animation: none;
+    opacity: 0.45;
+    transform: scale(1);
+  }
+}
+
+/* Kalshi Proxy Latency Sparkline Smooth Gradient Fade & Depth Under-Glow */
+@keyframes quorumSparklineAreaEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes quorumSparklineAreaFade {
+  0%, 100% {
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes quorumSparklineDepthSweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+.quorum-sparkline-area-enter {
+  animation: quorumSparklineAreaEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.quorum-sparkline-area-fade {
+  animation: quorumSparklineAreaFade 3.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.quorum-sparkline-area-fade-fast {
+  animation: quorumSparklineAreaFade 1.4s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.quorum-sparkline-depth-sweep {
+  transform-box: fill-box;
+  animation: quorumSparklineDepthSweep 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quorum-sparkline-area-enter,
+  .quorum-sparkline-area-fade,
+  .quorum-sparkline-area-fade-fast,
+  .quorum-sparkline-depth-sweep {
+    animation: none !important;
+    opacity: 0.85;
+    transform: none;
+  }
+}
+
+/* Scrollable Left Sidebar Subtle Bottom Gradient Fade Mask (Dark & Light theme-aware) */
+.sidebar-nav-bottom-fade {
+  background: linear-gradient(
+    to top,
+    var(--bg-canvas) 0%,
+    color-mix(in srgb, var(--bg-canvas) 84%, transparent) 42%,
+    transparent 100%
+  );
+}
+
+/* Always-visible TopBar Upgrade Pill (Contrast-checked Dark & Light modes) */
+.topbar-upgrade-pill {
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.2) 0%,
+    rgba(0, 245, 155, 0.12) 55%,
+    rgba(16, 185, 129, 0.22) 100%
+  );
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #34D399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.14);
+}
+
+.topbar-upgrade-pill:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.3) 0%,
+    rgba(0, 245, 155, 0.2) 55%,
+    rgba(16, 185, 129, 0.32) 100%
+  );
+  border-color: rgba(52, 211, 153, 0.85);
+  color: #ECFDF5;
+}
+
+:root[data-theme="light"] .topbar-upgrade-pill,
+html.light .topbar-upgrade-pill {
+  background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+  border-color: rgba(5, 150, 105, 0.55) !important;
+  color: #065F46 !important;
+  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.12);
+}
+
+:root[data-theme="light"] .topbar-upgrade-pill:hover,
+html.light .topbar-upgrade-pill:hover {
+  background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%);
+  border-color: #047857 !important;
+  color: #064E3B !important;
+}
+
+/* Council 3D HUD Persona Pill — Dynamic SLA Threshold Exceeded Pulse + Overshoot-Scaled Neon Glow */
+@keyframes councilPillSlaPulseWarning {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(var(--sla-glow-rgb, 245, 158, 11), 0.58),
+      0 0 var(--sla-glow-blur-base, 8px) rgba(var(--sla-glow-rgb, 245, 158, 11), var(--sla-glow-alpha-base, 0.24)),
+      inset 0 0 var(--sla-glow-blur-base, 8px) rgba(var(--sla-glow-rgb, 245, 158, 11), var(--sla-glow-inset-base, 0.08));
+    border-color: rgba(var(--sla-glow-rgb, 245, 158, 11), 0.78);
+  }
+  50% {
+    box-shadow:
+      0 0 0 var(--sla-glow-spread-peak, 2px) rgba(var(--sla-glow-core-rgb, 253, 224, 71), 0.92),
+      0 0 var(--sla-glow-blur-peak, 18px) rgba(var(--sla-glow-rgb, 245, 158, 11), var(--sla-glow-alpha-peak, 0.56)),
+      0 0 var(--sla-glow-outer-peak, 28px) rgba(var(--sla-glow-rgb, 245, 158, 11), var(--sla-glow-outer-alpha-peak, 0.28)),
+      inset 0 0 var(--sla-glow-blur-peak, 16px) rgba(var(--sla-glow-rgb, 245, 158, 11), var(--sla-glow-inset-peak, 0.20));
+    border-color: rgb(var(--sla-glow-core-rgb, 253, 224, 71));
+  }
+}
+
+@keyframes councilPillSlaPulseCritical {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(var(--sla-glow-rgb, 255, 59, 92), 0.68),
+      0 0 var(--sla-glow-blur-base, 10px) rgba(var(--sla-glow-rgb, 255, 59, 92), var(--sla-glow-alpha-base, 0.32)),
+      inset 0 0 var(--sla-glow-blur-base, 10px) rgba(var(--sla-glow-rgb, 255, 59, 92), var(--sla-glow-inset-base, 0.12));
+    border-color: rgba(var(--sla-glow-rgb, 255, 59, 92), 0.85);
+  }
+  50% {
+    box-shadow:
+      0 0 0 var(--sla-glow-spread-peak, 2.5px) rgba(var(--sla-glow-core-rgb, 255, 138, 165), 0.96),
+      0 0 var(--sla-glow-blur-peak, 24px) rgba(var(--sla-glow-rgb, 255, 59, 92), var(--sla-glow-alpha-peak, 0.72)),
+      0 0 var(--sla-glow-outer-peak, 40px) rgba(var(--sla-glow-rgb, 255, 59, 92), var(--sla-glow-outer-alpha-peak, 0.42)),
+      inset 0 0 var(--sla-glow-blur-peak, 18px) rgba(var(--sla-glow-rgb, 255, 59, 92), var(--sla-glow-inset-peak, 0.28));
+    border-color: rgb(var(--sla-glow-core-rgb, 255, 138, 165));
+  }
+}
+
+@keyframes councilPillSlaPulseRing {
+  0% {
+    opacity: var(--sla-ring-opacity-start, 0.72);
+    transform: scale(0.995);
+  }
+  55% {
+    opacity: calc(var(--sla-ring-opacity-start, 0.72) * 0.28);
+    transform: scale(calc((1 + var(--sla-ring-scale-peak, 1.04)) / 2));
+  }
+  100% {
+    opacity: 0;
+    transform: scale(var(--sla-ring-scale-peak, 1.04));
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] {
+  transform-origin: center center;
+}
+
+[data-testid^="council-3d-hud-pill-"].council-pill-sla-pulse-warning {
+  animation: councilPillSlaPulseWarning var(--sla-pulse-duration, 1.75s) ease-in-out infinite;
+  border-color: rgba(var(--sla-glow-rgb, 245, 158, 11), 0.85) !important;
+  will-change: transform, box-shadow, border-color;
+  transition: filter 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"].council-pill-sla-pulse-critical {
+  animation: councilPillSlaPulseCritical var(--sla-pulse-duration, 1.15s) ease-in-out infinite;
+  border-color: rgb(var(--sla-glow-rgb, 255, 59, 92)) !important;
+  will-change: transform, box-shadow, border-color;
+  transition: filter 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"].council-pill-sla-pulse-warning:hover,
+[data-testid^="council-3d-hud-pill-"].council-pill-sla-pulse-critical:hover {
+  filter: brightness(1.08) saturate(1.12)
+    drop-shadow(var(--pill-elev-x, 0px) var(--pill-elev-y, 12px) 16px rgba(3, 1, 12, 0.72));
+}
+
+[data-testid^="council-3d-hud-pill-"].council-pill-sla-breach-warning-static {
+  border-color: #F59E0B !important;
+  box-shadow:
+    0 0 0 1.5px rgba(var(--sla-glow-rgb, 245, 158, 11), 0.78),
+    0 0 var(--sla-glow-blur-peak, 14px) rgba(var(--sla-glow-rgb, 245, 158, 11), var(--sla-glow-alpha-peak, 0.42));
+}
+
+[data-testid^="council-3d-hud-pill-"].council-pill-sla-breach-critical-static {
+  border-color: #FF3B5C !important;
+  box-shadow:
+    0 0 0 2px rgba(var(--sla-glow-rgb, 255, 59, 92), 0.88),
+    0 0 var(--sla-glow-blur-peak, 20px) rgba(var(--sla-glow-rgb, 255, 59, 92), var(--sla-glow-alpha-peak, 0.58));
+}
+
+.council-pill-sla-pulse-ring {
+  pointer-events: none;
+  animation: councilPillSlaPulseRing var(--sla-pulse-duration, 1.5s) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"].council-pill-sla-pulse-warning,
+  [data-testid^="council-3d-hud-pill-"].council-pill-sla-pulse-critical,
+  .council-pill-sla-pulse-ring {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — High-Frequency Market Order Flow Animated Glowing Border Gradient */
+@property --oflow-border-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes councilPillOrderFlowSpin {
+  0% {
+    --oflow-border-angle: 0deg;
+  }
+  100% {
+    --oflow-border-angle: 360deg;
+  }
+}
+
+@keyframes councilPillOrderFlowGlowBreathe {
+  0%, 100% {
+    opacity: calc(var(--oflow-glow-opacity, 0.35) * 0.68);
+  }
+  50% {
+    opacity: var(--oflow-glow-opacity, 0.78);
+  }
+}
+
+.council-pill-orderflow-border {
+  pointer-events: none;
+  padding: var(--oflow-border-width, 1.5px);
+  opacity: var(--oflow-border-opacity, 0.65);
+  background: conic-gradient(
+    from var(--oflow-border-angle),
+    var(--oflow-gradient-stops, #00F59B 0deg, #22D3EE 120deg, #8B5CF6 240deg, #00F59B 360deg)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 260ms ease, padding 260ms ease;
+}
+
+.council-pill-orderflow-border-animated {
+  animation: councilPillOrderFlowSpin var(--oflow-rotation-duration, 3.2s) linear infinite;
+  will-change: background;
+}
+
+.council-pill-orderflow-aura {
+  pointer-events: none;
+  padding: calc(var(--oflow-border-width, 1.5px) + 1px);
+  background: conic-gradient(
+    from var(--oflow-border-angle),
+    var(--oflow-gradient-stops, #00F59B 0deg, #22D3EE 120deg, #8B5CF6 240deg, #00F59B 360deg)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: blur(var(--oflow-glow-blur, 10px));
+  opacity: var(--oflow-glow-opacity, 0.45);
+  transition: filter 260ms ease, opacity 260ms ease;
+}
+
+.council-pill-orderflow-aura-animated {
+  animation:
+    councilPillOrderFlowSpin var(--oflow-rotation-duration, 3.2s) linear infinite,
+    councilPillOrderFlowGlowBreathe calc(var(--oflow-rotation-duration, 3.2s) * 0.85) ease-in-out infinite;
+  will-change: opacity, filter;
+}
+
+[data-testid^="council-3d-hud-pill-"]:hover .council-pill-orderflow-border {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-pill-orderflow-border-animated,
+  .council-pill-orderflow-aura-animated {
+    animation: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — SLA Breach Badge Smooth Elastic Bounce Scale on Hover */
+.council-sla-breach-badge-bounce {
+  box-shadow: var(--sla-badge-rest-shadow, none);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform var(--sla-badge-bounce-duration, 340ms)
+      var(--sla-badge-bounce-easing, cubic-bezier(0.34, 1.72, 0.64, 1)),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 200ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"]:hover .council-sla-breach-badge-bounce,
+[data-testid^="council-3d-hud-pill-"]:focus-within .council-sla-breach-badge-bounce,
+.council-sla-breach-badge-bounce:hover,
+.council-sla-breach-badge-bounce:focus-visible {
+  transform: translate3d(0, var(--sla-badge-hover-y, -1px), 0)
+    scale(var(--sla-badge-hover-scale, 1.07));
+  box-shadow: var(--sla-badge-hover-shadow, var(--sla-badge-rest-shadow, none));
+  filter: brightness(1.14);
+}
+
+[data-testid^="council-3d-hud-pill-"]:hover .council-sla-breach-badge-bounce:hover {
+  transform: translate3d(0, calc(var(--sla-badge-hover-y, -1px) - 0.5px), 0)
+    scale(calc(var(--sla-badge-hover-scale, 1.07) + 0.02));
+  filter: brightness(1.22);
+}
+
+.council-sla-breach-badge-bounce:active {
+  transform: translate3d(0, 0, 0) scale(var(--sla-badge-tap-scale, 0.96));
+  transition-duration: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-sla-breach-badge-bounce,
+  [data-testid^="council-3d-hud-pill-"]:hover .council-sla-breach-badge-bounce,
+  [data-testid^="council-3d-hud-pill-"]:focus-within .council-sla-breach-badge-bounce,
+  .council-sla-breach-badge-bounce:hover,
+  .council-sla-breach-badge-bounce:focus-visible,
+  .council-sla-breach-badge-bounce:active {
+    transform: none !important;
+    transition: box-shadow 150ms ease, filter 150ms ease !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — >50 ops High-Frequency Order Flow Neon Sparkle Particle Burst */
+@keyframes councilPillOrderFlowParticleBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.25) rotate(0deg);
+    filter: brightness(1.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(
+        calc(-50% + var(--oflow-p-mid-tx, 0px) * 0.32),
+        calc(-50% + var(--oflow-p-mid-ty, -10px) * 0.32),
+        0
+      )
+      scale(var(--oflow-p-scale, 1.5))
+      rotate(calc(var(--oflow-p-rot, 90deg) * 0.25));
+    filter: brightness(1.75) saturate(1.35);
+  }
+  38% {
+    opacity: 0.92;
+    transform: translate3d(
+        calc(-50% + var(--oflow-p-mid-tx, 0px) * 0.78),
+        calc(-50% + var(--oflow-p-mid-ty, -10px) * 0.78),
+        0
+      )
+      scale(calc(var(--oflow-p-scale, 1.5) * 0.72))
+      rotate(calc(var(--oflow-p-rot, 90deg) * 0.55));
+    filter: brightness(1.25);
+  }
+  62% {
+    opacity: 0.96;
+    transform: translate3d(
+        calc(-50% + var(--oflow-p-mid-tx, 0px)),
+        calc(-50% + var(--oflow-p-mid-ty, -10px)),
+        0
+      )
+      scale(calc(var(--oflow-p-scale, 1.5) * 0.96))
+      rotate(calc(var(--oflow-p-rot, 90deg) * 0.78));
+    filter: brightness(1.8) saturate(1.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--oflow-p-tx, 0px)),
+        calc(-50% + var(--oflow-p-ty, -18px)),
+        0
+      )
+      scale(0.12)
+      rotate(var(--oflow-p-rot, 90deg));
+    filter: brightness(1);
+  }
+}
+
+.council-pill-orderflow-particle {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate3d(-50%, -50%, 0) scale(0.75);
+  opacity: 0.5;
+  will-change: transform, opacity, filter;
+}
+
+.council-pill-orderflow-particle-star {
+  border-radius: 1px;
+  clip-path: polygon(
+    50% 0%,
+    63% 37%,
+    100% 50%,
+    63% 63%,
+    50% 100%,
+    37% 63%,
+    0% 50%,
+    37% 37%
+  );
+}
+
+.council-pill-orderflow-particle-spark {
+  border-radius: 9999px;
+  transform-origin: center;
+}
+
+.council-pill-orderflow-particle-orb {
+  border-radius: 9999px;
+}
+
+.council-pill-orderflow-particle-animated {
+  opacity: 0;
+  animation: councilPillOrderFlowParticleBurst var(--oflow-p-duration, 1.1s)
+    cubic-bezier(0.12, 0.88, 0.28, 1) var(--oflow-p-delay, 0s) infinite;
+}
+
+.council-pill-orderflow-border-burst {
+  filter: brightness(1.24) saturate(1.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-pill-orderflow-particle-animated {
+    animation: none !important;
+    opacity: 0.45 !important;
+    transform: translate3d(-50%, -50%, 0) scale(0.8) !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Order-Flow Burst Audio Synthesis EQ & Firing Pulse */
+@keyframes councilOrderFlowAudioEqBar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.7;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleY(0.54);
+    opacity: 0.85;
+  }
+}
+
+@keyframes councilOrderFlowAudioFiringFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 245, 155, 0.72), 0 0 12px rgba(0, 229, 255, 0.65);
+  }
+  100% {
+    box-shadow: 0 0 0 5px rgba(0, 245, 155, 0), 0 0 10px rgba(0, 229, 255, 0.28);
+  }
+}
+
+.council-oflow-audio-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 8px;
+}
+
+.council-oflow-audio-eq-bar {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #00f59b 0%, #00e5ff 100%);
+  transform-origin: bottom center;
+  transform: scaleY(0.6);
+}
+
+.council-oflow-audio-eq-animated .council-oflow-audio-eq-bar:nth-child(1) {
+  animation: councilOrderFlowAudioEqBar 0.56s ease-in-out infinite;
+}
+
+.council-oflow-audio-eq-animated .council-oflow-audio-eq-bar:nth-child(2) {
+  animation: councilOrderFlowAudioEqBar 0.42s ease-in-out 0.14s infinite;
+}
+
+.council-oflow-audio-eq-animated .council-oflow-audio-eq-bar:nth-child(3) {
+  animation: councilOrderFlowAudioEqBar 0.64s ease-in-out 0.28s infinite;
+}
+
+.council-oflow-audio-toggle-firing {
+  animation: councilOrderFlowAudioFiringFlash 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-oflow-audio-eq-animated .council-oflow-audio-eq-bar {
+    animation: none !important;
+    transform: scaleY(0.75) !important;
+  }
+
+  .council-oflow-audio-toggle-firing {
+    animation: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — SLA Breach Badge Repeating Concentric Radar Pulse Rings */
+@keyframes councilSlaBadgeRadarBeaconRing {
+  0% {
+    opacity: var(--sla-radar-opacity, 0.85);
+    transform: scale(1);
+  }
+  70% {
+    opacity: calc(var(--sla-radar-opacity, 0.85) * 0.32);
+    transform: scale(calc(var(--sla-radar-beacon-scale, 3.1) * 0.82));
+  }
+  100% {
+    opacity: 0;
+    transform: scale(var(--sla-radar-beacon-scale, 3.1));
+  }
+}
+
+@keyframes councilSlaBadgeRadarOuterWave {
+  0% {
+    opacity: calc(var(--sla-radar-opacity, 0.85) * 0.72);
+    transform: scale(1, 1);
+  }
+  75% {
+    opacity: calc(var(--sla-radar-opacity, 0.85) * 0.2);
+    transform: scale(
+      calc(1 + (var(--sla-radar-badge-scale-x, 1.075) - 1) * 0.85),
+      calc(1 + (var(--sla-radar-badge-scale-y, 1.48) - 1) * 0.85)
+    );
+  }
+  100% {
+    opacity: 0;
+    transform: scale(
+      var(--sla-radar-badge-scale-x, 1.075),
+      var(--sla-radar-badge-scale-y, 1.48)
+    );
+  }
+}
+
+.council-sla-radar-beacon-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--sla-radar-rgb, 255, 59, 92), 0.92);
+  box-shadow: 0 0 5px rgba(var(--sla-radar-rgb, 255, 59, 92), 0.75);
+  pointer-events: none;
+  opacity: 0.45;
+  transform: scale(1.6);
+  will-change: transform, opacity;
+}
+
+.council-sla-radar-beacon-ring-animated {
+  opacity: 0;
+  animation: councilSlaBadgeRadarBeaconRing var(--sla-radar-duration, 1.15s)
+    cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.council-sla-radar-outer-wave {
+  position: absolute;
+  inset: -1px;
+  border-radius: 4px;
+  border: 1px solid rgba(var(--sla-radar-rgb, 255, 59, 92), 0.72);
+  box-shadow: 0 0 8px rgba(var(--sla-radar-rgb, 255, 59, 92), 0.38);
+  pointer-events: none;
+  opacity: 0.25;
+  transform: scale(1, 1);
+  will-change: transform, opacity;
+}
+
+.council-sla-radar-outer-wave-animated {
+  opacity: 0;
+  animation: councilSlaBadgeRadarOuterWave var(--sla-radar-duration, 1.15s)
+    cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-sla-radar-beacon-ring-animated,
+  .council-sla-radar-outer-wave-animated {
+    animation: none !important;
+    opacity: 0.35 !important;
+    transform: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — SLA Breach Badge Subtle Horizontal Shake on Critical Latency Spikes */
+@keyframes councilSlaBadgeCriticalShake {
+  0%,
+  30%,
+  100% {
+    translate: 0 0;
+  }
+  4% {
+    translate: var(--sla-shake-x-1, -2px) 0;
+  }
+  8% {
+    translate: var(--sla-shake-x-2, 2px) 0;
+  }
+  12% {
+    translate: var(--sla-shake-x-3, -1.35px) 0;
+  }
+  16% {
+    translate: var(--sla-shake-x-4, 1.35px) 0;
+  }
+  20% {
+    translate: var(--sla-shake-x-5, -0.65px) 0;
+  }
+  24% {
+    translate: var(--sla-shake-x-6, 0.65px) 0;
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-breach-badge-critical-shake {
+  will-change: transform, translate;
+  animation: councilSlaBadgeCriticalShake var(--sla-shake-duration, 1.85s)
+    cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-breach-badge-critical-shake:hover,
+[data-testid^="council-3d-hud-pill-"] .council-sla-breach-badge-critical-shake:focus-within {
+  animation-play-state: paused;
+  translate: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-breach-badge-critical-shake {
+    animation: none !important;
+    translate: 0 0 !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Inline SLA Breach Badge Audio Mute Toggle Button */
+[data-testid^="council-3d-hud-pill-"] .council-sla-breach-audio-mute-btn {
+  transition: background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-breach-audio-mute-btn:hover {
+  box-shadow: 0 0 8px rgba(var(--sla-radar-rgb, 255, 59, 92), 0.55);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-breach-audio-mute-btn[data-sla-audio-muted="true"]:hover {
+  box-shadow: 0 0 7px rgba(148, 163, 184, 0.45);
+}
+
+/* Council 3D HUD Persona Pill — SLA Breach Badge Intense Pulsing Neon Notification State */
+@keyframes councilSlaBadgeIntenseNeonPulse {
+  0%,
+  100% {
+    border-color: rgba(var(--sla-neon-rgb, 255, 42, 98), 0.78);
+    box-shadow:
+      0 0 var(--sla-neon-blur-min, 7px) rgba(var(--sla-neon-rgb, 255, 42, 98), var(--sla-neon-alpha-min, 0.48)),
+      0 0 calc(var(--sla-neon-blur-min, 7px) * 1.9) rgba(var(--sla-neon-rgb, 255, 42, 98), 0.24),
+      inset 0 0 6px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.16);
+    filter: brightness(1) saturate(1.1);
+  }
+  42% {
+    border-color: rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.98);
+    box-shadow:
+      0 0 2px 0.5px rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.92),
+      0 0 var(--sla-neon-blur-peak, 24px) 1px rgba(var(--sla-neon-rgb, 255, 42, 98), var(--sla-neon-alpha-peak, 0.94)),
+      0 0 var(--sla-neon-corona-peak, 38px) 2px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.52),
+      inset 0 0 11px rgba(var(--sla-neon-rgb, 255, 42, 98), var(--sla-neon-inset-peak, 0.42));
+    filter: brightness(1.22) saturate(1.38);
+  }
+  58% {
+    border-color: rgba(var(--sla-neon-rgb, 255, 42, 98), 0.95);
+    box-shadow:
+      0 0 1.5px 0.5px rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.72),
+      0 0 calc(var(--sla-neon-blur-peak, 24px) * 0.78) rgba(var(--sla-neon-rgb, 255, 42, 98), 0.76),
+      0 0 calc(var(--sla-neon-corona-peak, 38px) * 0.7) rgba(var(--sla-neon-rgb, 255, 42, 98), 0.36),
+      inset 0 0 8px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.28);
+    filter: brightness(1.12) saturate(1.24);
+  }
+}
+
+@keyframes councilSlaBadgeMutedNeonBreathe {
+  0%,
+  100% {
+    border-color: rgba(var(--sla-neon-rgb, 255, 59, 92), 0.45);
+    box-shadow:
+      0 0 var(--sla-neon-blur-min, 3px) rgba(var(--sla-neon-rgb, 255, 59, 92), var(--sla-neon-alpha-min, 0.16)),
+      inset 0 0 4px rgba(var(--sla-neon-rgb, 255, 59, 92), 0.06);
+  }
+  50% {
+    border-color: rgba(var(--sla-neon-rgb, 255, 59, 92), 0.72);
+    box-shadow:
+      0 0 var(--sla-neon-blur-peak, 8px) rgba(var(--sla-neon-rgb, 255, 59, 92), var(--sla-neon-alpha-peak, 0.36)),
+      0 0 var(--sla-neon-corona-peak, 12px) rgba(var(--sla-neon-rgb, 255, 59, 92), 0.18),
+      inset 0 0 6px rgba(var(--sla-neon-rgb, 255, 59, 92), var(--sla-neon-inset-peak, 0.12));
+  }
+}
+
+@keyframes councilSlaBadgeNeonSweep {
+  0% {
+    transform: translate3d(-145%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  52% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-intense {
+  text-shadow: var(--sla-neon-text-glow, 0 0 8px rgba(255, 42, 98, 0.92));
+  animation: councilSlaBadgeIntenseNeonPulse var(--sla-neon-duration, 0.95s)
+    ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-ambient {
+  text-shadow: var(--sla-neon-text-glow, 0 0 4px rgba(255, 59, 92, 0.35));
+  animation: councilSlaBadgeMutedNeonBreathe var(--sla-neon-duration, 2.35s)
+    ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-static {
+  border-color: var(--sla-neon-core-hex, #FF4D7E);
+  text-shadow: var(--sla-neon-text-glow, 0 0 6px rgba(255, 42, 98, 0.72));
+  box-shadow:
+    0 0 1px 0.5px rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.78),
+    0 0 var(--sla-neon-blur-peak, 16px) rgba(var(--sla-neon-rgb, 255, 42, 98), 0.65),
+    inset 0 0 8px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.24);
+}
+
+/* Compose neon pulse + critical spike horizontal shake cleanly without overwrite */
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-intense.council-sla-breach-badge-critical-shake {
+  animation:
+    councilSlaBadgeIntenseNeonPulse var(--sla-neon-duration, 0.95s) ease-in-out infinite,
+    councilSlaBadgeCriticalShake var(--sla-shake-duration, 1.85s) cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-ambient.council-sla-breach-badge-critical-shake {
+  animation:
+    councilSlaBadgeMutedNeonBreathe var(--sla-neon-duration, 2.35s) ease-in-out infinite,
+    councilSlaBadgeCriticalShake var(--sla-shake-duration, 1.85s) cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+
+/* On hover/focus-within, keep the neon pulse luminous while holding shake steady for effortless button clicking */
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-intense.council-sla-breach-badge-critical-shake:hover,
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-intense.council-sla-breach-badge-critical-shake:focus-within {
+  animation: councilSlaBadgeIntenseNeonPulse var(--sla-neon-duration, 0.95s) ease-in-out infinite;
+  translate: 0 0;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-ambient.council-sla-breach-badge-critical-shake:hover,
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-ambient.council-sla-breach-badge-critical-shake:focus-within {
+  animation: councilSlaBadgeMutedNeonBreathe var(--sla-neon-duration, 2.35s) ease-in-out infinite;
+  translate: 0 0;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-sweep {
+  position: absolute;
+  top: -15%;
+  bottom: -15%;
+  left: 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--sla-neon-rgb, 255, 42, 98), 0) 0%,
+    rgba(var(--sla-neon-rgb, 255, 42, 98), 0.34) 38%,
+    rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.62) 52%,
+    rgba(var(--sla-neon-rgb, 255, 42, 98), 0.28) 66%,
+    rgba(var(--sla-neon-rgb, 255, 42, 98), 0) 100%
+  );
+  will-change: transform, opacity;
+  animation: councilSlaBadgeNeonSweep var(--sla-neon-sweep-duration, 1.45s)
+    cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-intense,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-ambient,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-intense.council-sla-breach-badge-critical-shake,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-pulse-ambient.council-sla-breach-badge-critical-shake {
+    animation: none !important;
+    translate: 0 0 !important;
+    border-color: var(--sla-neon-core-hex, #FF4D7E) !important;
+    box-shadow:
+      0 0 1px 0.5px rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.75),
+      0 0 12px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.62) !important;
+  }
+
+  [data-testid^="council-3d-hud-pill-"] .council-sla-badge-neon-sweep {
+    display: none !important;
+    animation: none !important;
+  }
+
+  [data-testid^="council-3d-hud-pill-"] .council-sla-1h-counter-badge {
+    animation: none !important;
+  }
+}
+
+@keyframes councilSla1hCounterPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 3px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.25),
+      inset 0 0 3px rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.14);
+  }
+  50% {
+    box-shadow:
+      0 0 8px rgba(var(--sla-neon-rgb, 255, 42, 98), 0.65),
+      inset 0 0 5px rgba(var(--sla-neon-hot-rgb, 255, 166, 198), 0.34);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-1h-counter-badge {
+  animation: councilSla1hCounterPulse 1.65s ease-in-out infinite;
+}
+
+@keyframes councilSlaVoiceBandWave {
+  0%,
+  100% {
+    transform: scaleY(var(--wf-min, 0.2));
+    opacity: 0.72;
+  }
+  28% {
+    transform: scaleY(var(--wf-peak, 0.92));
+    opacity: 1;
+  }
+  54% {
+    transform: scaleY(var(--wf-mid, 0.48));
+    opacity: 0.86;
+  }
+  76% {
+    transform: scaleY(calc(var(--wf-peak, 0.92) * 0.88));
+    opacity: 0.96;
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-voice-spectrum-bar {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  transform-origin: bottom center;
+  background-color: var(--wf-bar-color, #FF4D7E);
+  will-change: transform, opacity;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    opacity 180ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-voice-spectrum-bar-animated {
+  box-shadow: 0 0 3px var(--wf-bar-color, #FF4D7E);
+  animation: councilSlaVoiceBandWave var(--wf-duration, 0.6s)
+    cubic-bezier(0.45, 0.05, 0.55, 0.95) var(--wf-delay, 0s) infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-voice-spectrum-bar-static {
+  transform: scaleY(var(--wf-peak, 0.65));
+  opacity: 0.9;
+  box-shadow: 0 0 2px var(--wf-bar-color, #FF4D7E);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-voice-spectrum-bar-muted {
+  transform: scaleY(0.16);
+  opacity: 0.48;
+  box-shadow: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-voice-spectrum-bar-animated {
+    animation: none !important;
+    transform: scaleY(var(--wf-peak, 0.65)) !important;
+    opacity: 0.9 !important;
+  }
+
+  [data-testid^="council-3d-hud-pill-"] .council-hud-pill-tilt-glare {
+    display: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Subtle Elevation Shadow & Smooth 3D Tilt on Hover */
+[data-testid^="council-3d-hud-pill-"].council-hud-pill-3d-tilt-card {
+  transform-style: preserve-3d;
+  transition:
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 220ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"].council-hud-pill-3d-tilt-card:hover,
+[data-testid^="council-3d-hud-pill-"].council-hud-pill-3d-tilt-card[data-tilt-elevated="true"] {
+  box-shadow: var(
+    --pill-elev-shadow,
+    0 4px 10px -2px rgba(4, 2, 12, 0.55),
+    0 12px 26px -4px rgba(3, 1, 10, 0.74),
+    0 0 18px -2px rgba(168, 85, 247, 0.24)
+  );
+  filter: drop-shadow(
+    var(--pill-elev-x, 0px) var(--pill-elev-y, 12px) 16px rgba(3, 1, 12, 0.68)
+  );
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-hud-pill-tilt-glare {
+  background: radial-gradient(
+    circle 125px at var(--pill-glare-x, 50%) var(--pill-glare-y, 50%),
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(196, 181, 253, 0.28) 38%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  opacity: var(--pill-glare-opacity, 0);
+  mix-blend-mode: screen;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Council 3D HUD Persona Pill — Smooth Master Telemetry Volume Slider & Animated Glowing Fill Track */
+@keyframes councilSlaVolumeFillShimmer {
+  0% {
+    transform: translateX(-115%) skewX(-24deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--vol-shimmer-opacity, 0.72);
+  }
+  80% {
+    opacity: var(--vol-shimmer-opacity, 0.72);
+  }
+  100% {
+    transform: translateX(175%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes councilSlaVolumeFillGlowPulse {
+  0%,
+  100% {
+    filter: brightness(0.98) saturate(1.04);
+    box-shadow:
+      0 0 calc(var(--vol-glow-blur-px, 8px) * 0.75)
+        rgba(var(--vol-glow-rgb, 34, 211, 238), calc(var(--vol-glow-alpha, 0.75) * 0.78)),
+      inset 0 0 2px rgba(var(--vol-glow-hot-rgb, 240, 253, 255), 0.65);
+  }
+  50% {
+    filter: brightness(1.16) saturate(1.22);
+    box-shadow:
+      0 0 var(--vol-glow-blur-px, 8px) var(--vol-glow-spread-px, 1px)
+        rgba(var(--vol-glow-rgb, 34, 211, 238), var(--vol-glow-alpha, 0.85)),
+      inset 0 0 3.5px rgba(var(--vol-glow-hot-rgb, 240, 253, 255), 0.92);
+  }
+}
+
+@keyframes councilSlaVolumeTrackAuraPulse {
+  0%,
+  100% {
+    opacity: calc(var(--vol-aura-alpha, 0.45) * 0.72);
+    transform: translateY(-50%) scaleY(0.95);
+  }
+  50% {
+    opacity: var(--vol-aura-alpha, 0.55);
+    transform: translateY(-50%) scaleY(1.18);
+  }
+}
+
+@keyframes councilSlaVolumeGradientShift {
+  0% {
+    background-position: 0% 50%;
+    filter: brightness(1.04) saturate(1.18);
+    box-shadow:
+      0 0 var(--vol-glow-blur-px, 11px) var(--vol-glow-spread-px, 1.5px)
+        rgba(56, 189, 248, var(--vol-glow-alpha, 0.9)),
+      inset 0 0 3px rgba(255, 255, 255, 0.85);
+  }
+  35% {
+    background-position: 52% 50%;
+    filter: brightness(1.18) saturate(1.32);
+    box-shadow:
+      0 0 calc(var(--vol-glow-blur-px, 11px) * 1.18)
+        calc(var(--vol-glow-spread-px, 1.5px) * 1.2)
+        rgba(251, 191, 36, var(--vol-glow-alpha, 0.94)),
+      inset 0 0 3.5px rgba(254, 243, 199, 0.95);
+  }
+  70% {
+    background-position: 100% 50%;
+    filter: brightness(1.22) saturate(1.38);
+    box-shadow:
+      0 0 calc(var(--vol-glow-blur-px, 11px) * 1.24)
+        calc(var(--vol-glow-spread-px, 1.5px) * 1.28)
+        rgba(255, 92, 141, var(--vol-glow-alpha, 0.96)),
+      inset 0 0 4px rgba(255, 245, 248, 0.98);
+  }
+  100% {
+    background-position: 0% 50%;
+    filter: brightness(1.04) saturate(1.18);
+    box-shadow:
+      0 0 var(--vol-glow-blur-px, 11px) var(--vol-glow-spread-px, 1.5px)
+        rgba(56, 189, 248, var(--vol-glow-alpha, 0.9)),
+      inset 0 0 3px rgba(255, 255, 255, 0.85);
+  }
+}
+
+@keyframes councilSlaVolumeAuraGradientShift {
+  0% {
+    background-position: 0% 50%;
+    opacity: calc(var(--vol-aura-alpha, 0.65) * 0.78);
+    transform: translateY(-50%) scaleY(1);
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: var(--vol-aura-alpha, 0.78);
+    transform: translateY(-50%) scaleY(1.28);
+  }
+  100% {
+    background-position: 0% 50%;
+    opacity: calc(var(--vol-aura-alpha, 0.65) * 0.78);
+    transform: translateY(-50%) scaleY(1);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-track-aura {
+  filter: blur(calc(var(--vol-glow-blur-px, 8px) * 0.52));
+  opacity: var(--vol-aura-alpha, 0.45);
+  will-change: opacity, transform, width, background-position;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-track-aura-animated {
+  animation: councilSlaVolumeTrackAuraPulse var(--vol-pulse-duration-s, 1.6s)
+    ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-aura-gradient-shift {
+  animation: councilSlaVolumeAuraGradientShift
+    var(--vol-gradient-shift-duration-s, 1.5s) ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-bar-glowing {
+  box-shadow:
+    0 0 var(--vol-glow-blur-px, 8px) var(--vol-glow-spread-px, 1px)
+      rgba(var(--vol-glow-rgb, 34, 211, 238), var(--vol-glow-alpha, 0.8)),
+    inset 0 0 2.5px rgba(var(--vol-glow-hot-rgb, 240, 253, 255), 0.78);
+  will-change: width, filter, box-shadow, background-position;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-bar-animated {
+  animation: councilSlaVolumeFillGlowPulse var(--vol-pulse-duration-s, 1.6s)
+    ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-bar-gradient-shift {
+  animation: councilSlaVolumeGradientShift
+    var(--vol-gradient-shift-duration-s, 1.5s) linear infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-bar-extinguished {
+  box-shadow: none;
+  filter: none;
+  animation: none;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(var(--vol-glow-hot-rgb, 240, 253, 255), 0.88) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  width: 55%;
+  animation: councilSlaVolumeFillShimmer var(--vol-flow-duration-s, 1.5s)
+    cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-peak-cap {
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(var(--vol-glow-hot-rgb, 240, 253, 255), 0.75) 55%,
+    rgba(var(--vol-glow-rgb, 34, 211, 238), 0) 100%
+  );
+  opacity: var(--vol-peak-cap-opacity, 0.9);
+  box-shadow: 0 0 4px rgba(var(--vol-glow-hot-rgb, 240, 253, 255), 0.9);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input {
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: none;
+  position: absolute;
+  inset: 0;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input::-webkit-slider-runnable-track {
+  height: 14px;
+  background: transparent;
+  border: none;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input::-moz-range-track {
+  height: 14px;
+  background: transparent;
+  border: none;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8.5px;
+  height: 8.5px;
+  margin-top: 2.75px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid #38bdf8;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.85),
+    0 0 7px rgba(56, 189, 248, 0.92);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input::-moz-range-thumb {
+  width: 8.5px;
+  height: 8.5px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid #38bdf8;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.85),
+    0 0 7px rgba(56, 189, 248, 0.92);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-fill-glow-profile="low"]::-webkit-slider-thumb {
+  border-color: #2dd4bf;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.85),
+    0 0 6px rgba(45, 212, 191, 0.88);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-fill-glow-profile="low"]::-moz-range-thumb {
+  border-color: #2dd4bf;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.85),
+    0 0 6px rgba(45, 212, 191, 0.88);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-gradient-shift-active="true"]::-webkit-slider-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-fill-glow-profile="boost"]::-webkit-slider-thumb {
+  background: #fff5f8;
+  border-color: #ff5c8d;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.88),
+    0 0 9px rgba(255, 92, 141, 0.96),
+    0 0 5px rgba(251, 191, 36, 0.88);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-gradient-shift-active="true"]::-moz-range-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-fill-glow-profile="boost"]::-moz-range-thumb {
+  background: #fff5f8;
+  border-color: #ff5c8d;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.88),
+    0 0 9px rgba(255, 92, 141, 0.96),
+    0 0 5px rgba(251, 191, 36, 0.88);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-severity="warning"][data-gradient-shift-active="true"]::-webkit-slider-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-severity="warning"][data-fill-glow-profile="boost"]::-webkit-slider-thumb {
+  background: #fffbeb;
+  border-color: #fbbf24;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.88),
+    0 0 9px rgba(251, 191, 36, 0.96);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-severity="warning"][data-gradient-shift-active="true"]::-moz-range-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-severity="warning"][data-fill-glow-profile="boost"]::-moz-range-thumb {
+  background: #fffbeb;
+  border-color: #fbbf24;
+  box-shadow:
+    0 0 0 1px rgba(7, 3, 15, 0.88),
+    0 0 9px rgba(251, 191, 36, 0.96);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-muted="true"]::-webkit-slider-thumb {
+  background: #cbd5e1;
+  border-color: #64748b;
+  box-shadow: 0 0 0 1px rgba(9, 4, 20, 0.78);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-muted="true"]::-moz-range-thumb {
+  background: #cbd5e1;
+  border-color: #64748b;
+  box-shadow: 0 0 0 1px rgba(9, 4, 20, 0.78);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input:hover::-webkit-slider-thumb {
+  transform: scale(1.24);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input:hover::-moz-range-thumb {
+  transform: scale(1.24);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input:active::-webkit-slider-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-gain-dragging="true"]::-webkit-slider-thumb {
+  transform: scale(1.36);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input:active::-moz-range-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input[data-gain-dragging="true"]::-moz-range-thumb {
+  transform: scale(1.36);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-track-aura-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-aura-gradient-shift,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-bar-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-bar-gradient-shift,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-shimmer,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-mute-meter-ring-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-halo-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-orbit-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-peak-shift {
+    animation: none !important;
+  }
+
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-shimmer {
+    display: none !important;
+  }
+
+  [data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input::-webkit-slider-thumb,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-master-volume-input::-moz-range-thumb,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn {
+    transition: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Interactive Glowing Audio Level Meter Ring Around Mute Toggle */
+@keyframes councilSlaMuteMeterRingGlowPulse {
+  0%,
+  100% {
+    filter: drop-shadow(
+      0 0 calc(var(--meter-ring-glow-blur-px, 5px) * 0.72)
+        rgba(
+          var(--meter-ring-glow-rgb, 34, 211, 238),
+          calc(var(--meter-ring-glow-alpha, 0.78) * 0.76)
+        )
+    );
+  }
+  50% {
+    filter: drop-shadow(
+      0 0 var(--meter-ring-glow-blur-px, 6px)
+        rgba(
+          var(--meter-ring-glow-rgb, 34, 211, 238),
+          var(--meter-ring-glow-alpha, 0.88)
+        )
+    );
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-meter-ring {
+  will-change: transform, filter;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-meter-ring-active {
+  filter: drop-shadow(
+    0 0 var(--meter-ring-glow-blur-px, 5px)
+      rgba(
+        var(--meter-ring-glow-rgb, 34, 211, 238),
+        var(--meter-ring-glow-alpha, 0.8)
+      )
+  );
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-meter-ring-animated {
+  animation: councilSlaMuteMeterRingGlowPulse
+    var(--meter-ring-pulse-duration-s, 1.65s) ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-meter-ring-muted {
+  filter: drop-shadow(
+    0 0 var(--meter-ring-glow-blur-px, 0px)
+      rgba(
+        var(--meter-ring-glow-rgb, 148, 163, 184),
+        var(--meter-ring-glow-alpha, 0)
+      )
+  );
+}
+
+/* Council 3D HUD Persona Pill — Animated Gain-Color Glowing Status Ring Around Audio Mute Toggle */
+@keyframes councilSlaMuteStatusRingSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes councilSlaMuteStatusRingBreath {
+  0%,
+  100% {
+    opacity: calc(var(--status-ring-opacity, 0.85) * 0.68);
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: var(--status-ring-opacity, 0.92);
+    transform: scale(1.06);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring {
+  opacity: var(--status-ring-opacity, 0.85);
+  transition: opacity 220ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-halo {
+  border: 1px solid rgba(var(--status-ring-glow-rgb, 245, 158, 11), 0.72);
+  box-shadow:
+    0 0 var(--status-ring-glow-blur-px, 7px)
+      rgba(
+        var(--status-ring-glow-rgb, 245, 158, 11),
+        var(--status-ring-glow-alpha, 0.82)
+      ),
+    inset 0 0 calc(var(--status-ring-glow-blur-px, 7px) * 0.42)
+      rgba(var(--status-ring-glow-hot-rgb, 254, 243, 199), 0.45);
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    opacity 220ms ease;
+  will-change: transform, opacity;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-halo-animated {
+  animation: councilSlaMuteStatusRingBreath
+    var(--status-ring-breath-duration-s, 1.4s) ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-orbit {
+  padding: 1.5px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(var(--status-ring-glow-rgb, 245, 158, 11), 0.14) 0deg,
+    var(--status-ring-primary-hex, #f59e0b) 110deg,
+    var(--status-ring-accent-hex, #fde68a) 170deg,
+    rgba(var(--status-ring-glow-rgb, 245, 158, 11), 0.22) 235deg,
+    var(--status-ring-primary-hex, #f59e0b) 315deg,
+    rgba(var(--status-ring-glow-rgb, 245, 158, 11), 0.14) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(
+    0 0 calc(var(--status-ring-glow-blur-px, 7px) * 0.55)
+      rgba(var(--status-ring-glow-rgb, 245, 158, 11), 0.9)
+  );
+  will-change: transform;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-orbit-animated {
+  animation: councilSlaMuteStatusRingSpin
+    var(--status-ring-spin-duration-s, 1.5s) linear infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-muted .council-sla-mute-status-ring-halo {
+  border-color: rgba(148, 163, 184, 0.45);
+  box-shadow: 0 0 var(--status-ring-glow-blur-px, 1.5px)
+    rgba(100, 116, 139, var(--status-ring-glow-alpha, 0.2));
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-mute-status-ring-muted .council-sla-mute-status-ring-orbit {
+  opacity: 0.35;
+  filter: none;
+}
+
+/* Council 3D HUD Persona Pill — 25/50/75/100% Quick-Preset Gain Buttons */
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-wrap {
+  container-type: inline-size;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+@container (min-width: 118px) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-group {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2.5px;
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn {
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 160ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-idle {
+  background: rgba(7, 3, 15, 0.86);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(226, 232, 240, 0.8);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-reached {
+  background: rgba(var(--preset-glow-rgb, 34, 211, 238), 0.14);
+  border-color: rgba(var(--preset-glow-rgb, 34, 211, 238), 0.44);
+  color: rgba(241, 245, 249, 0.94);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-idle:hover,
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-reached:hover {
+  background: rgba(var(--preset-glow-rgb, 34, 211, 238), 0.28);
+  border-color: var(--preset-accent-hex, #22d3ee);
+  color: #ffffff;
+  box-shadow: 0 0 6px rgba(var(--preset-glow-rgb, 34, 211, 238), 0.45);
+  transform: translateY(-0.5px);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-active {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--preset-glow-rgb, 34, 211, 238), 0.48) 0%,
+    rgba(var(--preset-glow-rgb, 34, 211, 238), 0.26) 100%
+  );
+  border-color: var(--preset-accent-hex, #22d3ee);
+  color: #ffffff;
+  box-shadow:
+    0 0 7px rgba(var(--preset-glow-rgb, 34, 211, 238), 0.72),
+    inset 0 0 3px rgba(255, 255, 255, 0.42);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-active[data-preset-gradient-shift="true"] {
+  background-image: linear-gradient(
+    90deg,
+    rgba(0, 229, 255, 0.48) 0%,
+    rgba(251, 191, 36, 0.56) 36%,
+    rgba(255, 92, 141, 0.66) 68%,
+    rgba(217, 70, 239, 0.58) 86%,
+    rgba(0, 229, 255, 0.48) 100%
+  );
+  background-size: 240% 100%;
+  border-color: #ff7aa8;
+  color: #fff5f8;
+  box-shadow:
+    0 0 8px rgba(255, 92, 141, 0.85),
+    0 0 4px rgba(251, 191, 36, 0.65),
+    inset 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-peak-shift {
+  animation: councilSlaVolumeGradientShift 1.35s linear infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn:active {
+  transform: scale(0.94);
+}
+
+/* Council 3D HUD Persona Pill — Real-Time 10-Band Glowing Audio Spectrum Equalizer Bar Graph */
+@keyframes councilSlaEqPeakGlowPulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 8px rgba(var(--eq-glow-rgb, 255, 46, 99), 0.32),
+      0 0 7px rgba(var(--eq-glow-rgb, 255, 46, 99), 0.45);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 11px rgba(var(--eq-glow-rgb, 255, 46, 99), 0.52),
+      0 0 13px rgba(var(--eq-glow-rgb, 255, 46, 99), 0.72),
+      0 0 4px rgba(var(--eq-glow-hot-rgb, 255, 228, 236), 0.45);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-graph {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 3, 15, 0.94) 0%,
+    rgba(11, 6, 24, 0.9) 100%
+  );
+  border-color: var(--eq-border-color, rgba(34, 211, 238, 0.55));
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-graph-active {
+  box-shadow:
+    inset 0 0 7px
+      rgba(
+        var(--eq-glow-rgb, 34, 211, 238),
+        calc(var(--eq-glow-alpha, 0.72) * 0.34)
+      ),
+    0 0 calc(var(--eq-glow-blur-px, 6px) * 0.75)
+      rgba(
+        var(--eq-glow-rgb, 34, 211, 238),
+        calc(var(--eq-glow-alpha, 0.72) * 0.45)
+      );
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-graph-peak {
+  animation: councilSlaEqPeakGlowPulse 1.25s ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-graph-muted {
+  background: rgba(7, 4, 16, 0.84);
+  border-color: rgba(100, 116, 139, 0.42);
+  box-shadow: inset 0 0 4px rgba(15, 23, 42, 0.45);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-gridlines {
+  background-image: repeating-linear-gradient(
+    to top,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(255, 255, 255, 0.08) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+  opacity: 0.75;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-ambient-glow {
+  background: linear-gradient(
+    to top,
+    rgba(
+      var(--eq-glow-rgb, 34, 211, 238),
+      calc(var(--eq-glow-alpha, 0.72) * 0.34)
+    ) 0%,
+    rgba(var(--eq-glow-rgb, 34, 211, 238), 0) 100%
+  );
+  transition: background 220ms ease, opacity 220ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-bar {
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-bar-active {
+  background-image: var(
+    --eq-bar-gradient,
+    linear-gradient(to top, #0284c7 0%, #22d3ee 58%, #e0f2fe 100%)
+  );
+  -webkit-mask-image: repeating-linear-gradient(
+    to top,
+    #000 0px,
+    #000 2px,
+    rgba(0, 0, 0, 0.32) 2px,
+    rgba(0, 0, 0, 0.32) 3px
+  );
+  mask-image: repeating-linear-gradient(
+    to top,
+    #000 0px,
+    #000 2px,
+    rgba(0, 0, 0, 0.32) 2px,
+    rgba(0, 0, 0, 0.32) 3px
+  );
+  box-shadow:
+    0 0 var(--eq-glow-blur-px, 6px)
+      rgba(var(--eq-glow-rgb, 34, 211, 238), var(--eq-glow-alpha, 0.72)),
+    0 0 2px rgba(var(--eq-glow-hot-rgb, 207, 250, 254), 0.72);
+  filter: brightness(1.06) saturate(1.14);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-bar-muted {
+  background: rgba(100, 116, 139, 0.45);
+  box-shadow: none;
+  filter: none;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-peak-cap-active {
+  background-color: var(--eq-peak-cap-color, #ecfeff);
+  box-shadow:
+    0 0 3px rgba(var(--eq-glow-hot-rgb, 207, 250, 254), 0.96),
+    0 0 calc(var(--eq-glow-blur-px, 6px) * 0.78)
+      rgba(var(--eq-glow-rgb, 34, 211, 238), 0.88);
+  will-change: bottom;
+  transition: bottom 55ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-eq-peak-cap-muted {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-eq-graph-peak {
+    animation: none !important;
+  }
+
+  [data-testid^="council-3d-hud-pill-"] .council-sla-eq-peak-cap-active {
+    transition: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Active Gain-Adjustment Pulsing Neon Audio Wave on Volume Slider Fill Track */
+@keyframes councilSlaVolumeNeonWaveScroll {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes councilSlaVolumeNeonWavePulse {
+  0%,
+  100% {
+    opacity: calc(var(--vol-wave-opacity, 0.92) * 0.72);
+    transform: scaleY(0.76);
+    filter: brightness(1.06)
+      drop-shadow(0 0 2px rgba(var(--vol-wave-hot-rgb, 236, 254, 255), 0.9))
+      drop-shadow(
+        0 0 calc(var(--vol-wave-blur-px, 8px) * 0.65)
+          rgba(var(--vol-wave-rgb, 34, 211, 238), 0.92)
+      );
+  }
+  50% {
+    opacity: var(--vol-wave-opacity, 1);
+    transform: scaleY(1.16);
+    filter: brightness(1.38)
+      drop-shadow(0 0 3px rgba(255, 255, 255, 1))
+      drop-shadow(
+        0 0 var(--vol-wave-blur-px, 10px)
+          rgba(var(--vol-wave-rgb, 34, 211, 238), 1)
+      );
+  }
+}
+
+@keyframes councilSlaVolumeWaveHaloPulse {
+  0%,
+  100% {
+    opacity: calc(var(--vol-wave-opacity, 0.9) * 0.56);
+    transform: translateY(-50%) scaleY(0.92);
+    box-shadow:
+      0 0 calc(var(--vol-wave-blur-px, 9px) * 0.85) 1px
+        rgba(var(--vol-wave-rgb, 34, 211, 238), 0.75);
+  }
+  50% {
+    opacity: var(--vol-wave-opacity, 0.98);
+    transform: translateY(-50%) scaleY(1.34);
+    box-shadow:
+      0 0 calc(var(--vol-wave-blur-px, 9px) * 1.45) 2px
+        rgba(var(--vol-wave-rgb, 34, 211, 238), 0.95),
+      0 0 5px rgba(var(--vol-wave-hot-rgb, 236, 254, 255), 0.88);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-track-rail-wave-active {
+  box-shadow:
+    inset 0 0 4px rgba(var(--vol-wave-rgb, 34, 211, 238), 0.65),
+    0 0 calc(var(--vol-wave-blur-px, 8px) * 0.8)
+      rgba(var(--vol-wave-rgb, 34, 211, 238), 0.78);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-wave-halo {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--vol-wave-rgb, 34, 211, 238), 0.36) 0%,
+    rgba(var(--vol-wave-hot-rgb, 236, 254, 255), 0.58) 55%,
+    rgba(var(--vol-wave-rgb, 34, 211, 238), 0.72) 100%
+  );
+  filter: blur(calc(var(--vol-wave-blur-px, 8px) * 0.45));
+  opacity: calc(var(--vol-wave-opacity, 0.9) * 0.72);
+  will-change: opacity, transform, width;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-wave-halo-animated {
+  animation: councilSlaVolumeWaveHaloPulse var(--vol-wave-pulse-s, 0.45s)
+    ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-fill-wave-active {
+  box-shadow:
+    0 0 var(--vol-wave-blur-px, 10px) 1.5px
+      rgba(var(--vol-wave-rgb, 34, 211, 238), 0.95),
+    inset 0 0 4px rgba(var(--vol-wave-hot-rgb, 236, 254, 255), 0.92);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-overlay {
+  display: block;
+  transform-origin: center center;
+  opacity: var(--vol-wave-opacity, 0.92);
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.92))
+    drop-shadow(
+      0 0 calc(var(--vol-wave-blur-px, 8px) * 0.75)
+        rgba(var(--vol-wave-rgb, 34, 211, 238), 0.96)
+    );
+  will-change: transform, opacity, filter;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-overlay-animated {
+  animation: councilSlaVolumeNeonWavePulse var(--vol-wave-pulse-s, 0.45s)
+    ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  display: block;
+  will-change: transform;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-scroll {
+  animation: councilSlaVolumeNeonWaveScroll var(--vol-wave-duration-s, 0.52s)
+    linear infinite;
+  animation-direction: var(--vol-wave-direction, normal);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-scroll-harmonic {
+  animation: councilSlaVolumeNeonWaveScroll
+    calc(var(--vol-wave-duration-s, 0.52s) * 0.72) linear infinite;
+  animation-direction: reverse;
+  opacity: 0.88;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-wave-halo-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-overlay-animated,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-scroll,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-volume-neon-wave-scroll-harmonic,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-limiting-pulse,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-clip-risk-pulse {
+    animation: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Institutional Soft-Clipping Audio Gain Limiter Toggle */
+@keyframes councilSlaLimiterEngagedPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 4px rgba(0, 245, 155, 0.52),
+      inset 0 0 3px rgba(0, 245, 155, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 0 9px rgba(0, 245, 155, 0.92),
+      inset 0 0 4px rgba(209, 250, 229, 0.45);
+  }
+}
+
+@keyframes councilSlaLimiterClipRiskPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 4px rgba(255, 59, 92, 0.55),
+      inset 0 0 3px rgba(255, 59, 92, 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 9px rgba(255, 59, 92, 0.95),
+      inset 0 0 4px rgba(255, 228, 232, 0.42);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 160ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn:active {
+  transform: scale(0.93);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-armed {
+  background: rgba(6, 78, 59, 0.56);
+  border-color: rgba(52, 211, 153, 0.72);
+  color: #a7f3d0;
+  box-shadow: 0 0 4px rgba(52, 211, 153, 0.32);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-armed:hover {
+  background: rgba(6, 95, 70, 0.78);
+  border-color: #34d399;
+  color: #ecfdf5;
+  box-shadow: 0 0 7px rgba(52, 211, 153, 0.62);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-limiting {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 245, 155, 0.34) 0%,
+    rgba(6, 78, 59, 0.76) 100%
+  );
+  border-color: #00f59b;
+  color: #ecfdf5;
+  box-shadow:
+    0 0 7px rgba(0, 245, 155, 0.75),
+    inset 0 0 3px rgba(236, 253, 245, 0.36);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-limiting-pulse {
+  animation: councilSlaLimiterEngagedPulse 1.15s ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-bypass {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.42);
+  color: rgba(203, 213, 225, 0.72);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-bypass:hover {
+  background: rgba(30, 41, 59, 0.88);
+  border-color: rgba(203, 213, 225, 0.75);
+  color: #f8fafc;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-clip-risk {
+  background: rgba(76, 5, 25, 0.8);
+  border-color: #ff3b5c;
+  color: #ffe4e8;
+  box-shadow: 0 0 7px rgba(255, 59, 92, 0.72);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-btn-clip-risk-pulse {
+  animation: councilSlaLimiterClipRiskPulse 0.95s ease-in-out infinite;
+}
+
+/* Council 3D HUD Persona Pill — Animated Gain-Reduction (GR) Peak LED Indicator on Limiter Toggle */
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-bezel {
+  box-shadow: inset 0 0.5px 1.5px rgba(0, 0, 0, 0.9);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-ring {
+  will-change: transform, opacity;
+  transition: transform 65ms ease-out, opacity 70ms linear, border-color 65ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-flare {
+  will-change: transform, opacity;
+  transition: opacity 60ms linear, transform 60ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-core {
+  will-change: opacity, box-shadow, background-color;
+  transition: background-color 55ms linear, opacity 60ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-hairline {
+  transform-origin: left center;
+  will-change: transform, opacity;
+  transition: transform 60ms linear, opacity 80ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-hold-pip {
+  will-change: left, opacity;
+  transition: left 55ms linear, opacity 75ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-ring,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-flare,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-led-core,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-hairline,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-hold-pip {
+    transition: none !important;
+  }
+}
+
+/* Council 3D HUD Persona Pill — Institutional Soft-Knee Audio Compression Threshold Slider */
+@keyframes councilSlaKneeCompressionPulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.22);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-compression-band-pulse {
+  animation: councilSlaKneeCompressionPulse 1.05s ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input::-webkit-slider-runnable-track {
+  height: 4.5px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8px;
+  height: 8px;
+  margin-top: -1.75px;
+  border-radius: 9999px;
+  background: #ecfdf5;
+  border: 1.5px solid var(--knee-accent-hex, #34d399);
+  box-shadow: 0 0 5px rgba(var(--knee-glow-rgb, 52, 211, 153), 0.78);
+  transition: transform 110ms ease, box-shadow 110ms ease, border-color 110ms ease;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input-active::-webkit-slider-thumb {
+  background: #fff7ed;
+  box-shadow: 0 0 7px rgba(var(--knee-glow-rgb, 251, 191, 36), 0.95);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input:hover::-webkit-slider-thumb,
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.16);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input::-moz-range-track {
+  height: 4.5px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input::-moz-range-thumb {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #ecfdf5;
+  border: 1.5px solid var(--knee-accent-hex, #34d399);
+  box-shadow: 0 0 5px rgba(var(--knee-glow-rgb, 52, 211, 153), 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-knee-compression-band-pulse {
+    animation: none !important;
+  }
+  [data-testid^="council-3d-hud-pill-"] .council-sla-knee-threshold-input::-webkit-slider-thumb {
+    transition: none !important;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+

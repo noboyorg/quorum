@@ -1,0 +1,317 @@
+{
+  "generated_at": "2026-11-03T19:35:32Z",
+  "threshold_contracts": 100,
+  "trades_seen": 100,
+  "whales": [
+    {
+      "trade_id": "0724b4fe-9b79-a56c-2371-a699d3cbb535",
+      "ticker": "KXETH15M-26OCT250100-00",
+      "created_time": "2026-10-25T04:51:24.24349Z",
+      "count": 241,
+      "yes_price_cents": 54,
+      "no_price_cents": 46,
+      "taker_side": "yes",
+      "notional_dollars": 130.14
+    },
+    {
+      "trade_id": "0724b4fd-6959-a424-5d36-13af387886bf",
+      "ticker": "KXLIGAMXTOTAL-26OCT24PUMTIG-3",
+      "created_time": "2026-10-25T04:51:24.200334Z",
+      "count": 944.96,
+      "yes_price_cents": 42,
+      "no_price_cents": 58,
+      "taker_side": "yes",
+      "notional_dollars": 396.88
+    },
+    {
+      "trade_id": "0724b4fd-acd9-801d-96f6-f41d97d7b094",
+      "ticker": "KXLIGAMXGAME-26OCT24PUMTIG-TIE",
+      "created_time": "2026-10-25T04:51:24.191081Z",
+      "count": 228.98,
+      "yes_price_cents": 63,
+      "no_price_cents": 37,
+      "taker_side": "yes",
+      "notional_dollars": 144.26
+    },
+    {
+      "trade_id": "0724b4fe-9f61-a26a-d807-a8723ee8e3d8",
+      "ticker": "KXMVECROSSCATEGORY0-S20262KOS6B7XR2V325CH-TKROCCH5N",
+      "created_time": "2026-10-25T04:51:24.131579Z",
+      "count": 882.35,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-99af-5fd8-6286ad25ff84",
+      "ticker": "KXMVECROSSCATEGORY-S2026S7PRDT4OOLRL2BBX-S2ZYLICCH",
+      "created_time": "2026-10-25T04:51:24.131461Z",
+      "count": 390.9,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-9e47-6361-8e94f2ef181e",
+      "ticker": "KXMVECROSSCATEGORY-S2026DPFYVXIZVUCXM7J3-D7XB5MYJO",
+      "created_time": "2026-10-25T04:51:24.126757Z",
+      "count": 105.7,
+      "yes_price_cents": 27,
+      "no_price_cents": 73,
+      "taker_side": "yes",
+      "notional_dollars": 28.54
+    },
+    {
+      "trade_id": "0724b4fe-9f61-b87b-f3b7-19c70e6881a4",
+      "ticker": "KXMVECROSSCATEGORY-S2026KLLBVT7Y7TCJATXT-LOWQDAVV7",
+      "created_time": "2026-10-25T04:51:24.126661Z",
+      "count": 106.3,
+      "yes_price_cents": 13,
+      "no_price_cents": 87,
+      "taker_side": "yes",
+      "notional_dollars": 13.82
+    },
+    {
+      "trade_id": "0724b4fe-9f61-9d0c-eb28-67ef7f904dba",
+      "ticker": "KXMVECROSSCATEGORY-S2026LYN6ELK2MZRY4R6V-2MP6RZZDV",
+      "created_time": "2026-10-25T04:51:24.126632Z",
+      "count": 108.04,
+      "yes_price_cents": 24,
+      "no_price_cents": 76,
+      "taker_side": "yes",
+      "notional_dollars": 25.93
+    },
+    {
+      "trade_id": "0724b4fe-9f61-bd90-6419-36162f916b2b",
+      "ticker": "KXMVECROSSCATEGORY-S2026R6E7CDAW7K7W4H2S-BZQSZ7EUQ",
+      "created_time": "2026-10-25T04:51:24.122206Z",
+      "count": 710.22,
+      "yes_price_cents": 7,
+      "no_price_cents": 93,
+      "taker_side": "yes",
+      "notional_dollars": 49.72
+    },
+    {
+      "trade_id": "0724b4fe-9f61-92f5-6390-95faec841eb9",
+      "ticker": "KXMVECROSSCATEGORY-S2026FVU2SRDN2IKM5SEY-XV4OX666N",
+      "created_time": "2026-10-25T04:51:24.121729Z",
+      "count": 420.16,
+      "yes_price_cents": 11,
+      "no_price_cents": 89,
+      "taker_side": "yes",
+      "notional_dollars": 46.22
+    },
+    {
+      "trade_id": "0724b4fe-9f61-91fa-d004-fc87763cc998",
+      "ticker": "KXMVECROSSCATEGORY0-S2026X4OYWB2KVF6KPK3X-TH2VZKOOK",
+      "created_time": "2026-10-25T04:51:24.120744Z",
+      "count": 174.79,
+      "yes_price_cents": 8,
+      "no_price_cents": 92,
+      "taker_side": "yes",
+      "notional_dollars": 13.98
+    },
+    {
+      "trade_id": "0724b4fe-9f61-be6b-5bfa-42e38b9854e1",
+      "ticker": "KXMVECROSSCATEGORY-S2026FOU7CCO5UYQ6NCWN-YWUUY6ZRO",
+      "created_time": "2026-10-25T04:51:24.118905Z",
+      "count": 1250,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-b9d5-0640-2ac4f0a84716",
+      "ticker": "KXMVECROSSCATEGORY-S2026B4PBPIFGQWIJI4XS-4FBGRJVAN",
+      "created_time": "2026-10-25T04:51:24.116911Z",
+      "count": 917.39,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-b3b2-cddf-49901dd1531d",
+      "ticker": "KXMVECROSSCATEGORY-S2026IYZHOJI62TLTU3YC-IMSWZHFVM",
+      "created_time": "2026-10-25T04:51:24.116457Z",
+      "count": 4545.45,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-9159-6155-c1775fcb852c",
+      "ticker": "KXMVECROSSCATEGORY-S2026P5LPZ3Q65WDBLAWM-5DME3GQFN",
+      "created_time": "2026-10-25T04:51:24.115774Z",
+      "count": 1111.11,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fd-74d1-b947-ef4e-41abbef41fae",
+      "ticker": "KXWTAMATCH-26OCT25KRUSIN-SIN",
+      "created_time": "2026-10-25T04:51:24.115186Z",
+      "count": 341.58,
+      "yes_price_cents": 64,
+      "no_price_cents": 36,
+      "taker_side": "no",
+      "notional_dollars": 218.61
+    },
+    {
+      "trade_id": "0724b4fe-9f61-bf6d-343e-934f723e6fe8",
+      "ticker": "KXMVECROSSCATEGORY-S20266YJSSZAQOMNXUAZB-VPG4LSGR3",
+      "created_time": "2026-10-25T04:51:24.114614Z",
+      "count": 148.62,
+      "yes_price_cents": 98,
+      "no_price_cents": 2,
+      "taker_side": "no",
+      "notional_dollars": 145.65
+    },
+    {
+      "trade_id": "0724b4fe-9f61-9ab5-d581-9d615c293201",
+      "ticker": "KXMVECROSSCATEGORY-S2026GMWSCWWBGHZSGKXS-QII6INOBI",
+      "created_time": "2026-10-25T04:51:24.11353Z",
+      "count": 493.33,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-8294-6171-42e3b2cd6651",
+      "ticker": "KXMVECROSSCATEGORY-S2026JDGUJGX7NK7QNQPC-VQJAMTDWY",
+      "created_time": "2026-10-25T04:51:24.110587Z",
+      "count": 2420,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-84f0-d5e8-4f42cd71da15",
+      "ticker": "KXMVECROSSCATEGORY-S2026B7F7525673SNOM75-D26DURV4K",
+      "created_time": "2026-10-25T04:51:24.109743Z",
+      "count": 468.75,
+      "yes_price_cents": 6,
+      "no_price_cents": 94,
+      "taker_side": "yes",
+      "notional_dollars": 28.12
+    },
+    {
+      "trade_id": "0724b4fe-9f61-95ed-ad80-1beabb7388d1",
+      "ticker": "KXMVECROSSCATEGORY0-S2026DOS6MNP3PZTXN3LO-MQI7KUV2I",
+      "created_time": "2026-10-25T04:51:24.108849Z",
+      "count": 518,
+      "yes_price_cents": 6,
+      "no_price_cents": 94,
+      "taker_side": "yes",
+      "notional_dollars": 31.08
+    },
+    {
+      "trade_id": "0724b4fe-9f61-9fac-47d9-61cb21438ae2",
+      "ticker": "KXMVECROSSCATEGORY-S2026PKCNAN2YE3FFJPFB-B642SGWQJ",
+      "created_time": "2026-10-25T04:51:24.107522Z",
+      "count": 833.33,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-ab7c-ffda-9cb0be57410a",
+      "ticker": "KXMVECROSSCATEGORY-S2026EYPW22PSDD6AWAUM-B4J634IEH",
+      "created_time": "2026-10-25T04:51:24.105129Z",
+      "count": 3597.12,
+      "yes_price_cents": 3,
+      "no_price_cents": 97,
+      "taker_side": "yes",
+      "notional_dollars": 107.91
+    },
+    {
+      "trade_id": "0724b4fe-9f61-ac7e-6f44-4b679f4f9aff",
+      "ticker": "KXMVECROSSCATEGORY-S2026RXDTYUAMZIC2APUY-LS4YNQUBH",
+      "created_time": "2026-10-25T04:51:24.103368Z",
+      "count": 359.71,
+      "yes_price_cents": 1,
+      "no_price_cents": 99,
+      "taker_side": "yes",
+      "notional_dollars": 3.6
+    },
+    {
+      "trade_id": "0724b4fe-9f61-8909-2f47-c34413c412c6",
+      "ticker": "KXMVECROSSCATEGORY-S2026SRXSJDZWGFFACGZV-JFZ7WKTH4",
+      "created_time": "2026-10-25T04:51:24.102646Z",
+      "count": 1869.15,
+      "yes_price_cents": 1,
+      "no_price_cents": 99,
+      "taker_side": "yes",
+      "notional_dollars": 18.69
+    },
+    {
+      "trade_id": "0724b4fe-9f61-88ea-62cd-3be73babf0fb",
+      "ticker": "KXMVECROSSCATEGORY-S2026RISHS6AMRWK6EFPH-VF5QNVPBB",
+      "created_time": "2026-10-25T04:51:24.097284Z",
+      "count": 120.99,
+      "yes_price_cents": 16,
+      "no_price_cents": 84,
+      "taker_side": "yes",
+      "notional_dollars": 19.36
+    },
+    {
+      "trade_id": "0724b4fe-9f61-8e07-dd67-29234ba4ab91",
+      "ticker": "KXMVECROSSCATEGORY0-S20264HIIXG6Y46NBLAGV-6OC2YON7H",
+      "created_time": "2026-10-25T04:51:24.097195Z",
+      "count": 800,
+      "yes_price_cents": 0,
+      "no_price_cents": 100,
+      "taker_side": "yes",
+      "notional_dollars": 0.0
+    },
+    {
+      "trade_id": "0724b4fe-9f61-b84f-b1cf-27bc1e487ee6",
+      "ticker": "KXMVECROSSCATEGORY-S202637ZOOWIW4PTSEXFV-AV5APUDSM",
+      "created_time": "2026-10-25T04:51:24.096528Z",
+      "count": 479.84,
+      "yes_price_cents": 10,
+      "no_price_cents": 90,
+      "taker_side": "yes",
+      "notional_dollars": 47.98
+    },
+    {
+      "trade_id": "0724b5d7-74d9-8c3e-0df4-c81ab6f8a4ad",
+      "ticker": "KXNFLRECYDS-26OCT25PITNO-NOAKAMARA41-40",
+      "created_time": "2026-10-25T04:51:24.027129Z",
+      "count": 800,
+      "yes_price_cents": 9,
+      "no_price_cents": 91,
+      "taker_side": "yes",
+      "notional_dollars": 72.0
+    },
+    {
+      "trade_id": "0724b52e-7dd9-86d9-2901-7820e580bbc6",
+      "ticker": "KXNFLRECYDS-26OCT25PITNO-NOAKAMARA41-40",
+      "created_time": "2026-10-25T04:51:24.027129Z",
+      "count": 244.57,
+      "yes_price_cents": 9,
+      "no_price_cents": 91,
+      "taker_side": "yes",
+      "notional_dollars": 22.01
+    },
+    {
+      "trade_id": "0724b4fd-d6a9-8a97-c859-e5df81926103",
+      "ticker": "KXMLBHIT-26OCT262000MILTB-MILJCHOURIO11-1",
+      "created_time": "2026-10-25T04:51:23.733201Z",
+      "count": 179.27,
+      "yes_price_cents": 68,
+      "no_price_cents": 32,
+      "taker_side": "yes",
+      "notional_dollars": 121.9
+    }
+  ]
+}

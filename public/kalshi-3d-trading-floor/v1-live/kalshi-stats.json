@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-10-25T04:51:18.308282+00:00",
+  "kalshi": {
+    "equity": 2.01,
+    "cash": 2.01,
+    "open_cost": 0.0
+  },
+  "rooms": {
+    "council": {
+      "synthetic_resolved": 106,
+      "synthetic_total": 3.12
+    },
+    "risk": {
+      "floor": 0.5
+    }
+  }
+}

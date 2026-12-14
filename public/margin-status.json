@@ -1,0 +1,19 @@
+{
+  "checked_at": "2026-10-22T19:59:04.008501Z",
+  "margin_enabled": false,
+  "endpoints": {
+    "positions": {
+      "http_status": 200,
+      "note": "200 OK, positions: 0"
+    },
+    "balance": {
+      "http_status": 403,
+      "note": "403: invalid parameters; invalid_parameters; user is not enabled for margin trading"
+    },
+    "trades": {
+      "http_status": 200,
+      "note": "200 OK, trades list returned 100 items (paginated, cursor present)"
+    }
+  },
+  "account_note": "Margin is not enabled on this account: GET /margin/balance returned 403 with the API's own words 'user is not enabled for margin trading', even though /margin/positions (0 positions) and /margin/trades returned 200."
+}
