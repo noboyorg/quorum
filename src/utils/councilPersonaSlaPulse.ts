@@ -4550,6 +4550,200 @@ export function stepCouncilLimiterGrLedFrame(params: {
   };
 }
 
+/** Full-scale attenuation range (dB) for the real-time limiter GR metering bar. */
+export const COUNCIL_LIMITER_GR_METER_MAX_DB = 6.0;
+
+/** Discrete micro-LED segment count rendered across the GR attenuation metering bar. */
+export const COUNCIL_LIMITER_GR_METER_SEGMENTS = 6;
+
+export type CouncilLimiterGrMeterState =
+  | 'muted'
+  | 'clip-bypass'
+  | 'idle'
+  | 'attenuating'
+  | 'heavy-attenuation';
+
+export interface CouncilLimiterGrMeterFrame {
+  meterState: CouncilLimiterGrMeterState;
+  attenuationRatio: number;
+  attenuationPct: number;
+  peakHoldRatio: number;
+  peakHoldPct: number;
+  attenuationDb: number;
+  litSegments: number;
+  isAttenuating: boolean;
+  fillGradientCss: string;
+  glowColorCss: string;
+  peakPipColorHex: string;
+}
+
+/**
+ * Maps live limiter peak-detector ballistics and static soft-clip gain reduction
+ * into normalized right-to-left attenuation meter geometry (0..6 dB full scale),
+ * discrete segment count, 300ms peak-hold needle position, and thermal glow styling.
+ */
+export function resolveCouncilLimiterGrMeterFrame(params: {
+  ledFrame: Pick<
+    CouncilLimiterGrLedFrame,
+    'ledMode' | 'isLit' | 'exceedsCeiling' | 'grDepth' | 'peakHoldDepth' | 'instantGrDb'
+  >;
+  limiterState: Pick<
+    CouncilSoftClipLimiterState,
+    'isEnabled' | 'mode' | 'gainReductionDb'
+  >;
+  maxScaleDb?: number;
+}): CouncilLimiterGrMeterFrame {
+  const maxScaleDb = Math.max(
+    1,
+    Number(params.maxScaleDb) || COUNCIL_LIMITER_GR_METER_MAX_DB
+  );
+  const { ledFrame, limiterState } = params;
+
+  if (limiterState.mode === 'muted' || ledFrame.ledMode === 'off') {
+    return {
+      meterState: 'muted',
+      attenuationRatio: 0,
+      attenuationPct: 0,
+      peakHoldRatio: 0,
+      peakHoldPct: 0,
+      attenuationDb: 0,
+      litSegments: 0,
+      isAttenuating: false,
+      fillGradientCss: 'none',
+      glowColorCss: 'none',
+      peakPipColorHex: '#94A3B8',
+    };
+  }
+
+  // Bypassed limiter with live peaks exceeding ceiling -> crimson overload warning bar
+  if (!limiterState.isEnabled) {
+    if (
+      ledFrame.ledMode === 'clip-overload' ||
+      ledFrame.exceedsCeiling ||
+      limiterState.mode === 'clip-risk'
+    ) {
+      const overloadRatio = Number(
+        Math.max(
+          0.22,
+          Math.min(1, Math.max(ledFrame.grDepth, ledFrame.peakHoldDepth, 0.28))
+        ).toFixed(3)
+      );
+      const peakRatio = Number(
+        Math.max(overloadRatio, Math.min(1, ledFrame.peakHoldDepth)).toFixed(3)
+      );
+      const litSegments = Math.max(
+        1,
+        Math.min(
+          COUNCIL_LIMITER_GR_METER_SEGMENTS,
+          Math.round(overloadRatio * COUNCIL_LIMITER_GR_METER_SEGMENTS)
+        )
+      );
+      return {
+        meterState: 'clip-bypass',
+        attenuationRatio: overloadRatio,
+        attenuationPct: Math.round(overloadRatio * 100),
+        peakHoldRatio: peakRatio,
+        peakHoldPct: Math.round(peakRatio * 100),
+        attenuationDb: 0,
+        litSegments,
+        isAttenuating: true,
+        fillGradientCss:
+          'linear-gradient(270deg, #FB7185 0%, #FF2E55 60%, #FFE4E8 100%)',
+        glowColorCss: '0 0 6px rgba(255, 46, 85, 0.85)',
+        peakPipColorHex: '#FFE4E8',
+      };
+    }
+
+    return {
+      meterState: 'muted',
+      attenuationRatio: 0,
+      attenuationPct: 0,
+      peakHoldRatio: 0,
+      peakHoldPct: 0,
+      attenuationDb: 0,
+      litSegments: 0,
+      isAttenuating: false,
+      fillGradientCss: 'none',
+      glowColorCss: 'none',
+      peakPipColorHex: '#94A3B8',
+    };
+  }
+
+  // Active limiter: combine static soft-clip GR with dynamic real-time transient GR
+  const staticGrMag = Math.max(0, -Number(limiterState.gainReductionDb || 0));
+  const liveGrMag = Math.max(0, -Number(ledFrame.instantGrDb || 0));
+  const instantDepthDb = ledFrame.grDepth * 4.2;
+  const combinedInstantDb = Math.min(
+    maxScaleDb,
+    Math.max(staticGrMag, instantDepthDb * 0.88 + staticGrMag * 0.45)
+  );
+  const combinedPeakDb = Math.min(
+    maxScaleDb,
+    Math.max(
+      combinedInstantDb,
+      liveGrMag,
+      ledFrame.peakHoldDepth * 4.2 + staticGrMag * 0.45
+    )
+  );
+
+  const isAttenuating =
+    combinedInstantDb >= 0.04 ||
+    combinedPeakDb >= 0.12 ||
+    ledFrame.ledMode === 'gr-active';
+
+  if (!isAttenuating) {
+    return {
+      meterState: 'idle',
+      attenuationRatio: 0,
+      attenuationPct: 0,
+      peakHoldRatio: 0,
+      peakHoldPct: 0,
+      attenuationDb: 0,
+      litSegments: 0,
+      isAttenuating: false,
+      fillGradientCss: 'none',
+      glowColorCss: 'none',
+      peakPipColorHex: '#34D399',
+    };
+  }
+
+  const attenuationRatio = Number(
+    Math.max(0.08, Math.min(1, combinedInstantDb / maxScaleDb)).toFixed(3)
+  );
+  const peakHoldRatio = Number(
+    Math.max(attenuationRatio, Math.min(1, combinedPeakDb / maxScaleDb)).toFixed(3)
+  );
+  const attenuationPct = Math.round(attenuationRatio * 100);
+  const peakHoldPct = Math.round(peakHoldRatio * 100);
+  const attenuationDb = Number((-combinedInstantDb).toFixed(2));
+  const litSegments = Math.max(
+    1,
+    Math.min(
+      COUNCIL_LIMITER_GR_METER_SEGMENTS,
+      Math.round(attenuationRatio * COUNCIL_LIMITER_GR_METER_SEGMENTS)
+    )
+  );
+
+  const isHeavy = attenuationRatio >= 0.52 || combinedInstantDb >= 3.0;
+  return {
+    meterState: isHeavy ? 'heavy-attenuation' : 'attenuating',
+    attenuationRatio,
+    attenuationPct,
+    peakHoldRatio,
+    peakHoldPct,
+    attenuationDb,
+    litSegments,
+    isAttenuating: true,
+    fillGradientCss: isHeavy
+      ? 'linear-gradient(270deg, #34D399 0%, #FBBF24 38%, #FF7A18 75%, #FF3B5C 100%)'
+      : 'linear-gradient(270deg, #34D399 0%, #FBBF24 58%, #FF7A18 100%)',
+    glowColorCss: isHeavy
+      ? '0 0 6px rgba(255, 107, 43, 0.85)'
+      : '0 0 5px rgba(251, 191, 36, 0.72)',
+    peakPipColorHex: isHeavy ? '#FFF7ED' : '#FEF3C7',
+  };
+}
+
 
 
 

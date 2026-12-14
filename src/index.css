@@ -3017,6 +3017,54 @@ html.light .topbar-upgrade-pill:hover {
   }
 }
 
+/* Council 3D HUD Persona Pill — Real-Time Gain-Reduction Attenuation Metering Bar underneath LIM Toggle */
+@keyframes councilSlaLimiterGrMeterGlow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.24);
+  }
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-trough {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.92);
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-fill {
+  transform-origin: right center;
+  will-change: transform, opacity;
+  transition: transform 55ms linear, opacity 70ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-fill-shimmer {
+  animation: councilSlaLimiterGrMeterGlow 0.9s ease-in-out infinite;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-peak {
+  will-change: right, opacity;
+  transition: right 55ms linear, opacity 80ms linear;
+}
+
+[data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-grid {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent calc(16.666% - 0.85px),
+    rgba(5, 8, 17, 0.92) calc(16.666% - 0.85px),
+    rgba(5, 8, 17, 0.92) 16.666%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-fill,
+  [data-testid^="council-3d-hud-pill-"] .council-sla-limiter-gr-meter-peak {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 
 
 

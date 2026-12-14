@@ -2177,6 +2177,94 @@ test('soft-knee audio compression threshold clamps [40..90], reshapes dynamic ra
   assert.equal(grFrame.isLit, true);
 });
 
+test('resolveCouncilLimiterGrMeterFrame maps limiter attenuation depth across muted, idle, attenuating, heavy-attenuation, and clip-bypass states', async () => {
+  const {
+    resolveCouncilLimiterGrLedConfig,
+    resolveCouncilLimiterGrMeterFrame,
+    resolveCouncilSoftClipLimiterState,
+    resolveCouncilTelemetryMasterVolumeState,
+    stepCouncilLimiterGrLedFrame,
+  } = await import('./councilPersonaSlaPulse');
+
+  const runMeter = (
+    pct: number,
+    isLimiterEnabled: boolean,
+    thresholdPct: number,
+    opts?: { isMuted?: boolean; peakImpulse?: number }
+  ) => {
+    const volumeState = resolveCouncilTelemetryMasterVolumeState({
+      personaId: 'RISK',
+      masterVolumePct: pct,
+      isMuted: Boolean(opts?.isMuted),
+    });
+    const limiterState = resolveCouncilSoftClipLimiterState({
+      personaId: 'RISK',
+      volumeState,
+      isLimiterEnabled,
+      thresholdPct,
+    });
+    const ledCfg = resolveCouncilLimiterGrLedConfig({
+      personaId: 'RISK',
+      volumeState,
+      isLimiterEnabled,
+      thresholdPct,
+      severity: 'critical',
+      overshootIntensity: 0.85,
+      hasActiveSpeech: true,
+      jitterDeltaMs: 18,
+      ordersPerSec: 95,
+    });
+    const ledFrame = stepCouncilLimiterGrLedFrame({
+      config: ledCfg,
+      timeSec: 0.55,
+      dtSec: 0.033,
+      prevGrDepth: 0,
+      peakImpulse: opts?.peakImpulse ?? 0,
+    });
+    return resolveCouncilLimiterGrMeterFrame({ ledFrame, limiterState });
+  };
+
+  // Muted -> 0 attenuation, 0 lit segments
+  const mMuted = runMeter(100, true, 75, { isMuted: true });
+  assert.equal(mMuted.meterState, 'muted');
+  assert.equal(mMuted.attenuationPct, 0);
+  assert.equal(mMuted.litSegments, 0);
+  assert.equal(mMuted.isAttenuating, false);
+
+  // 50% nominal gain with 75% threshold -> transparent idle
+  const mIdle = runMeter(50, true, 75);
+  assert.equal(mIdle.meterState, 'idle');
+  assert.equal(mIdle.attenuationPct, 0);
+  assert.equal(mIdle.litSegments, 0);
+  assert.equal(mIdle.isAttenuating, false);
+
+  // 55% gain with lowered 42% threshold -> active soft-knee attenuation
+  const mSoft = runMeter(55, true, 42, { peakImpulse: 0.35 });
+  assert.ok(
+    mSoft.meterState === 'attenuating' || mSoft.meterState === 'heavy-attenuation'
+  );
+  assert.equal(mSoft.isAttenuating, true);
+  assert.ok(mSoft.attenuationPct > 0);
+  assert.ok(mSoft.attenuationDb < 0);
+  assert.ok(mSoft.litSegments >= 1);
+  assert.ok(mSoft.peakHoldPct >= mSoft.attenuationPct);
+
+  // 100% drive with tight 42% threshold -> heavy attenuation with high segment count
+  const mHeavy = runMeter(100, true, 42, { peakImpulse: 0.85 });
+  assert.equal(mHeavy.meterState, 'heavy-attenuation');
+  assert.equal(mHeavy.isAttenuating, true);
+  assert.ok(mHeavy.attenuationPct >= 55);
+  assert.ok(mHeavy.litSegments >= 4);
+  assert.ok(mHeavy.attenuationDb <= -3.0);
+
+  // 100% drive with limiter bypassed -> crimson clip-bypass overload meter
+  const mBypassClip = runMeter(100, false, 75, { peakImpulse: 0.75 });
+  assert.equal(mBypassClip.meterState, 'clip-bypass');
+  assert.equal(mBypassClip.isAttenuating, true);
+  assert.ok(mBypassClip.attenuationPct >= 22);
+  assert.ok(mBypassClip.fillGradientCss.includes('#FF2E55'));
+});
+
 
 
 
