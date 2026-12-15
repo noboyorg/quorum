@@ -226,7 +226,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     useAsyncAction(async () => {
       const nextCmd = livePollingEnabled ? 'pause' : 'resume';
       onToggleLivePolling?.();
-      await runBotctl(nextCmd, { uid: saas.user?.id || 'usr_owner_negri_v14' });
+      await runBotctl(nextCmd, { uid: saas.user?.id || 'usr_operator_session' });
     });
 
   const { execute: executeKillSwitch, isSubmitting: killSubmitting } =
@@ -236,7 +236,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       } else {
         onRestart();
       }
-      await runBotctl('kill', { uid: saas.user?.id || 'usr_owner_negri_v14' });
+      await runBotctl('kill', { uid: saas.user?.id || 'usr_operator_session' });
     });
 
   const handleHeaderKeyDown = (evt: React.KeyboardEvent<HTMLElement>) => {
@@ -922,6 +922,26 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'Off'}
             </button>
           </div>
+        </div>
+      )}
+
+      {saas.isPastDueBilling && (
+        <div
+          role="status"
+          data-testid="topbar-past-due-banner"
+          className="w-full px-3 py-1 bg-[#F59E0B]/15 border-t border-[#F59E0B]/40 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-[#F59E0B]"
+        >
+          <span className="font-semibold">
+            Subscription payment past due — update billing to avoid interruption.
+          </span>
+          <button
+            type="button"
+            data-testid="topbar-update-payment-btn"
+            onClick={() => void saas.openStripeBillingPortal()}
+            className="px-2.5 py-0.5 rounded bg-[#F59E0B] text-[#04120a] font-bold text-[10px] hover:bg-[#D97706] cursor-pointer transition-colors"
+          >
+            Update Payment Method
+          </button>
         </div>
       )}
     </header>

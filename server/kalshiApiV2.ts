@@ -134,25 +134,49 @@ export function mapKalshiMarketToLiveQuote(
     raw.last_price_dollars,
     50
   );
-  const yesBid = parseKalshiPriceCents(
-    raw.yes_bid ?? raw.yes_bid_cents,
-    raw.yes_bid_dollars,
-    Math.max(1, lastPriceCents - 1)
+  const yesBid = Math.max(
+    1,
+    Math.min(
+      99,
+      parseKalshiPriceCents(
+        raw.yes_bid ?? raw.yes_bid_cents,
+        raw.yes_bid_dollars,
+        Math.max(1, lastPriceCents - 1)
+      )
+    )
   );
-  const yesAsk = parseKalshiPriceCents(
-    raw.yes_ask ?? raw.yes_ask_cents,
-    raw.yes_ask_dollars,
-    Math.min(99, Math.max(yesBid, lastPriceCents))
+  const yesAsk = Math.max(
+    1,
+    Math.min(
+      99,
+      parseKalshiPriceCents(
+        raw.yes_ask ?? raw.yes_ask_cents,
+        raw.yes_ask_dollars,
+        Math.min(99, Math.max(yesBid, lastPriceCents))
+      )
+    )
   );
-  const noBid = parseKalshiPriceCents(
-    raw.no_bid ?? raw.no_bid_cents,
-    raw.no_bid_dollars,
-    Math.max(1, 100 - yesAsk)
+  const noBid = Math.max(
+    1,
+    Math.min(
+      99,
+      parseKalshiPriceCents(
+        raw.no_bid ?? raw.no_bid_cents,
+        raw.no_bid_dollars,
+        Math.max(1, 100 - yesAsk)
+      )
+    )
   );
-  const noAsk = parseKalshiPriceCents(
-    raw.no_ask ?? raw.no_ask_cents,
-    raw.no_ask_dollars,
-    Math.min(99, 100 - yesBid)
+  const noAsk = Math.max(
+    1,
+    Math.min(
+      99,
+      parseKalshiPriceCents(
+        raw.no_ask ?? raw.no_ask_cents,
+        raw.no_ask_dollars,
+        Math.min(99, 100 - yesBid)
+      )
+    )
   );
 
   const volume = parseKalshiQuantity(raw.volume ?? raw.volume_24h, raw.volume_fp ?? raw.volume_24h_fp, 0);

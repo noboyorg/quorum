@@ -9,9 +9,10 @@ import {
   signUpWithEmailPassword,
 } from '../firebase/firebaseClient';
 import { kryptSecureFetch } from '../lib/botctlClient';
-import { getMonthlyAiCreditsForRole } from '../simulation/saasEngine';
+import { getMonthlyAiCreditsForRole, normalizeSaaSRole } from '../simulation/saasEngine';
 import { OtpVerificationModal } from './OtpVerificationModal';
 import { emitGlobalToast } from './ToastProvider';
+import { getStoredAttribution, trackGrowthEvent } from '../utils/growthFunnel';
 
 export const AuthModal: React.FC = () => {
   const {
@@ -19,9 +20,13 @@ export const AuthModal: React.FC = () => {
     authModalInitialTab,
     closeAuthModal,
     setAuthenticatedUser,
+    pendingCheckoutIntent,
+    clearPendingCheckoutIntent,
+    attributedInviterCode,
   } = useSaaS();
 
   const [tab, setTab] = useState<'signin' | 'signup'>(authModalInitialTab);
+  const [referralInput, setReferralInput] = useState<string>(() => attributedInviterCode || '');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [displayName, setDisplayName] = useState<string>('');
@@ -102,7 +107,7 @@ export const AuthModal: React.FC = () => {
         discordAlerts: {
           whalePrints100Plus: true,
           councilApprovedSignals: true,
-          tradeFillsAndSettlements: acct.role !== 'explorer',
+          tradeFillsAndSettlements: normalizeSaaSRole(acct.role) !== 'free',
         },
       });
       closeAuthModal();
@@ -230,6 +235,8 @@ export const AuthModal: React.FC = () => {
     setLoading(true);
     try {
       const endpoint = tab === 'signup' ? '/api/auth/register' : '/api/auth/login';
+      const storedAttr = getStoredAttribution();
+      const effectiveRef = (referralInput || storedAttr?.ref || '').trim().toUpperCase();
       const res = await kryptSecureFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify({
@@ -238,11 +245,24 @@ export const AuthModal: React.FC = () => {
           displayName: displayName || undefined,
           ageVerified18Plus: tab === 'signup' ? ageVerified18Plus : true,
           termsAccepted: tab === 'signup' ? termsAccepted : true,
+          referralCode: tab === 'signup' && effectiveRef ? effectiveRef : undefined,
+          utm:
+            tab === 'signup' && (storedAttr || effectiveRef)
+              ? {
+                  ...(storedAttr || {}),
+                  ref: effectiveRef || storedAttr?.ref,
+                }
+              : undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data?.ok) {
         throw new Error(data?.error || 'Authentication failed.');
+      }
+      if (tab === 'signup') {
+        void trackGrowthEvent('signup', {
+          meta: { hasReferral: Boolean(effectiveRef) },
+        });
       }
 
       // Also sync with Firebase Auth / Firestore in background when available
@@ -297,12 +317,36 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             data-testid="auth-modal-close-btn"
-            onClick={closeAuthModal}
+            onClick={() => {
+              clearPendingCheckoutIntent();
+              closeAuthModal();
+            }}
             className="px-2 py-1 rounded border border-[#8B5CF6]/40 text-[#C4B5FD] hover:text-white cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {pendingCheckoutIntent && (
+          <div
+            data-testid="auth-pending-checkout-banner"
+            className="p-2.5 rounded-lg bg-[#00F59B]/10 border border-[#00F59B]/50 text-[#D1FAE5] text-[11px]"
+          >
+            <strong>Checkout Ready:</strong> Sign up or sign in below to continue straight to Stripe Checkout for{' '}
+            <span className="text-[#00F59B] font-bold">{pendingCheckoutIntent.displayName}</span>.
+          </div>
+        )}
+
+        {tab === 'signup' && referralInput && (
+          <div
+            data-testid="auth-referral-bonus-banner"
+            className="p-2 rounded-lg bg-[#160D2E] border border-[#22D3EE]/45 text-[#CFFAFE] text-[11px] flex items-center justify-between gap-2"
+          >
+            <span>
+              Invite code <strong>{referralInput}</strong> applied: <strong>+50 Bonus AI Credits</strong> unlocked at signup.
+            </span>
+          </div>
+        )}
 
         {/* Mode Switch Tabs */}
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#120926] border border-[#8B5CF6]/30">
@@ -334,7 +378,7 @@ export const AuthModal: React.FC = () => {
                 : 'text-[#C4B5FD] hover:text-white'
             }`}
           >
-            Create Account (25 Free Credits)
+            Create Account{referralInput ? ' (+50 Bonus Credits)' : ' (Free Sandbox)'}
           </button>
         </div>
 

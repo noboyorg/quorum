@@ -1,14 +1,18 @@
 import crypto from 'crypto';
-import type { Express, Request, Response } from 'express';
+import express, { type Express, type Request, type Response } from 'express';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
+  type BillingReadinessSummary,
   buildDiscordWebhookAlertEmbed,
   DEFAULT_KALSHI_PROMO_CODE,
   evaluateAndDeductAiCredit,
+  generateDeterministicReferralCode,
   getMonthlyAiCreditsForRole,
   type KalshiReferralAndBillingConfig,
+  MAX_REFERRAL_BONUS_CREDITS_LIFETIME,
+  normalizeSaaSRole,
   resolveDirectStripePaymentLink,
   resolveKalshiPromoCode,
   resolveKalshiReferralUrl,
@@ -16,6 +20,8 @@ import {
   SAAS_PRICING_TIERS,
   type SaaSUserRecord,
   type SaaSUserRole,
+  USER_REFERRAL_INVITER_BONUS_CREDITS,
+  USER_REFERRAL_NEW_USER_BONUS_CREDITS,
   validateDiscordWebhookUrl,
 } from '../src/simulation/saasEngine.ts';
 import {
@@ -259,9 +265,216 @@ export interface StoredTenantEntity {
 
 const SAAS_VAULT_DIR = path.join(os.homedir(), 'workspace', 'krypt-saas-vault');
 const SAAS_TENANTS_FILE = path.join(SAAS_VAULT_DIR, 'tenants.json');
+const GROWTH_FUNNEL_FILE = path.join(SAAS_VAULT_DIR, 'growth-funnel.json');
 
 const tenantsById = new Map<string, StoredTenantEntity>();
 const userIdByEmail = new Map<string, string>();
+
+const ALLOWED_GROWTH_EVENTS = new Set([
+  'hero_enter',
+  'paper_trade',
+  'signup',
+  'referral_attributed',
+  'share_card',
+  'pricing_open',
+  'checkout_start',
+  'checkout_complete',
+] as const);
+
+type GrowthEventKey =
+  | 'hero_enter'
+  | 'paper_trade'
+  | 'signup'
+  | 'referral_attributed'
+  | 'share_card'
+  | 'pricing_open'
+  | 'checkout_start'
+  | 'checkout_complete';
+
+export interface GrowthFunnelStore {
+  counts: Record<GrowthEventKey, number>;
+  sources: Record<string, number>;
+  updatedAt: string;
+}
+
+const growthFunnel: GrowthFunnelStore = {
+  counts: {
+    hero_enter: 0,
+    paper_trade: 0,
+    signup: 0,
+    referral_attributed: 0,
+    share_card: 0,
+    pricing_open: 0,
+    checkout_start: 0,
+    checkout_complete: 0,
+  },
+  sources: {},
+  updatedAt: new Date().toISOString(),
+};
+
+function loadGrowthFunnelFromDisk(): void {
+  try {
+    if (fs.existsSync(GROWTH_FUNNEL_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(GROWTH_FUNNEL_FILE, 'utf8')) as Partial<GrowthFunnelStore>;
+      if (parsed?.counts) {
+        for (const k of ALLOWED_GROWTH_EVENTS) {
+          const val = Number(parsed.counts[k]);
+          if (Number.isFinite(val) && val >= 0) {
+            growthFunnel.counts[k] = val;
+          }
+        }
+      }
+      if (parsed?.sources && typeof parsed.sources === 'object') {
+        for (const [src, val] of Object.entries(parsed.sources)) {
+          if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+            growthFunnel.sources[src.slice(0, 48)] = val;
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore corrupt funnel file
+  }
+}
+
+function persistGrowthFunnelToDisk(): void {
+  try {
+    fs.mkdirSync(SAAS_VAULT_DIR, { recursive: true });
+    growthFunnel.updatedAt = new Date().toISOString();
+    fs.writeFileSync(GROWTH_FUNNEL_FILE, JSON.stringify(growthFunnel, null, 2), {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+  } catch {
+    // ignore disk errors
+  }
+}
+
+export function recordGrowthFunnelEvent(
+  eventName: string,
+  sourceTag?: string
+): boolean {
+  if (!ALLOWED_GROWTH_EVENTS.has(eventName as GrowthEventKey)) {
+    return false;
+  }
+  const key = eventName as GrowthEventKey;
+  growthFunnel.counts[key] = (growthFunnel.counts[key] || 0) + 1;
+  if (typeof sourceTag === 'string' && sourceTag.trim()) {
+    const cleanSource = sourceTag.trim().slice(0, 48).replace(/[^A-Za-z0-9_.-]/g, '_');
+    if (Object.keys(growthFunnel.sources).length < 100 || cleanSource in growthFunnel.sources) {
+      growthFunnel.sources[cleanSource] = (growthFunnel.sources[cleanSource] || 0) + 1;
+    }
+  }
+  persistGrowthFunnelToDisk();
+  return true;
+}
+
+export function ensureTenantReferralCode(user: SaaSUserRecord): string {
+  if (!user.referralCode) {
+    user.referralCode = generateDeterministicReferralCode(user.id, user.email);
+  }
+  return user.referralCode;
+}
+
+export function applySignupReferralAttribution(input: {
+  newUser: SaaSUserRecord;
+  referralCode?: string | null;
+  tenantsMap?: Map<string, StoredTenantEntity>;
+}): { rewarded: boolean; inviterUserId?: string; cleanCode?: string } {
+  const cleanCode =
+    typeof input.referralCode === 'string'
+      ? input.referralCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+      : '';
+  if (!cleanCode || cleanCode.length < 3) {
+    return { rewarded: false };
+  }
+  const store = input.tenantsMap || tenantsById;
+  for (const candidate of store.values()) {
+    const inviterCode = ensureTenantReferralCode(candidate.user);
+    if (
+      inviterCode === cleanCode &&
+      candidate.user.id !== input.newUser.id &&
+      candidate.user.email.toLowerCase() !== input.newUser.email.toLowerCase()
+    ) {
+      input.newUser.referredByCode = cleanCode;
+      input.newUser.topUpAiCreditsRemaining =
+        (input.newUser.topUpAiCreditsRemaining ?? 0) + USER_REFERRAL_NEW_USER_BONUS_CREDITS;
+      input.newUser.aiCreditsRemaining += USER_REFERRAL_NEW_USER_BONUS_CREDITS;
+
+      const earnedSoFar = candidate.user.referralCreditsEarned ?? 0;
+      const room = Math.max(0, MAX_REFERRAL_BONUS_CREDITS_LIFETIME - earnedSoFar);
+      const grant = Math.min(USER_REFERRAL_INVITER_BONUS_CREDITS, room);
+      candidate.user.referralCount = (candidate.user.referralCount ?? 0) + 1;
+      if (grant > 0) {
+        candidate.user.referralCreditsEarned = earnedSoFar + grant;
+        candidate.user.topUpAiCreditsRemaining =
+          (candidate.user.topUpAiCreditsRemaining ?? 0) + grant;
+        candidate.user.aiCreditsRemaining += grant;
+      }
+      candidate.user.updatedAt = new Date().toISOString();
+      return {
+        rewarded: true,
+        inviterUserId: candidate.user.id,
+        cleanCode,
+      };
+    }
+  }
+  return { rewarded: false };
+}
+
+export function computeBillingReadinessSummary(
+  config: Partial<KalshiReferralAndBillingConfig> | null | undefined,
+  env: Record<string, string | undefined> = process.env
+): BillingReadinessSummary {
+  const stripeSecret = (env.STRIPE_SECRET_KEY || '').trim();
+  const stripeSecretConfigured =
+    Boolean(stripeSecret) &&
+    (stripeSecret.startsWith('sk_live_') || stripeSecret.startsWith('sk_test_')) &&
+    !stripeSecret.includes('replace_with');
+  const webhookSecret = (env.STRIPE_WEBHOOK_SECRET || '').trim();
+  const stripeWebhookConfigured =
+    Boolean(webhookSecret) &&
+    webhookSecret.startsWith('whsec_') &&
+    !webhookSecret.includes('replace_with');
+  const priceKeys = [
+    env.STRIPE_PRICE_PRO_MONTHLY,
+    env.STRIPE_PRICE_PRO_ANNUAL,
+    env.STRIPE_PRICE_QUANT_MONTHLY,
+    env.STRIPE_PRICE_QUANT_ANNUAL,
+    env.STRIPE_PRICE_DESK_MONTHLY,
+    env.STRIPE_PRICE_DESK_ANNUAL,
+    env.STRIPE_PRICE_CREDITS_250,
+    env.STRIPE_PRICE_CREDITS_1000,
+  ];
+  const configuredPriceIdsCount = priceKeys.filter(
+    (v) => typeof v === 'string' && v.trim().startsWith('price_') && !v.includes('_replace')
+  ).length;
+  const linkCandidates = [
+    config?.stripeLinkPro,
+    config?.stripeLinkQuant || config?.stripeLinkAutopilot,
+    config?.stripeLinkDesk || config?.stripeLinkLifetime,
+    config?.stripeLinkCredits250 || config?.stripeLinkCredits,
+    config?.stripeLinkCredits1000,
+  ];
+  const directLinksConfigured = linkCandidates.filter(
+    (v) => typeof v === 'string' && (v.trim().startsWith('https://') || v.trim().startsWith('http://'))
+  ).length;
+  const stripePortalConfigured =
+    stripeSecretConfigured || Boolean(config?.stripePortalUrl?.trim());
+  return {
+    stripeSecretConfigured,
+    stripeWebhookConfigured,
+    stripePortalConfigured,
+    directLinksConfigured,
+    configuredPriceIdsCount,
+    liveBillingReady: stripeSecretConfigured || directLinksConfigured > 0,
+    kalshiReferralActive: Boolean(
+      resolveKalshiReferralUrl(config?.kalshiReferralUrl || env.KALSHI_REFERRAL_URL)
+    ),
+  };
+}
+
+loadGrowthFunnelFromDisk();
 
 function loadTenantsFromDisk(): void {
   try {
@@ -270,6 +483,7 @@ function loadTenantsFromDisk(): void {
       if (Array.isArray(parsed)) {
         for (const item of parsed) {
           if (item?.user?.id && item?.user?.email) {
+            ensureTenantReferralCode(item.user);
             tenantsById.set(item.user.id, item);
             userIdByEmail.set(item.user.email.toLowerCase(), item.user.id);
           }
@@ -289,6 +503,7 @@ function loadTenantsFromDisk(): void {
       email: ownerEmail,
       displayName: 'Operator (VM Owner)',
       role: 'owner',
+      referralCode: generateDeterministicReferralCode('usr_owner_negri_v14', ownerEmail),
       createdAt: nowIso,
       updatedAt: nowIso,
       ageVerified18Plus: true,
@@ -429,47 +644,258 @@ export function resolveSessionCookieActor(req: Request) {
 }
 
 // ---------------------------------------------------------------------------
-// Stripe Webhook HMAC-SHA256 Signature Verifier
+// Stripe Webhook HMAC-SHA256 Signature Verifier + Idempotent Event Handler
 // ---------------------------------------------------------------------------
 export function verifyStripeWebhookSignature(
-  rawBody: string,
+  rawBody: string | Buffer,
   stripeSignatureHeader: string | undefined,
   webhookSecret?: string
 ): { valid: boolean; reason?: string } {
   const secret = (webhookSecret || process.env.STRIPE_WEBHOOK_SECRET || '').trim();
   if (!secret || secret === 'whsec_replace_with_stripe_webhook_secret') {
-    // Allow signed test payloads in local preview if secret is placeholder
+    // Allow signed test payloads in local preview if secret is unset/placeholder
     return { valid: true };
   }
   if (!stripeSignatureHeader) {
     return { valid: false, reason: 'Missing stripe-signature header' };
   }
+  const rawString = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
   const parts = stripeSignatureHeader.split(',');
   let timestamp = '';
-  let v1Sig = '';
+  const v1Sigs: string[] = [];
   for (const part of parts) {
-    const [k, v] = part.trim().split('=');
+    const trimmed = part.trim();
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const k = trimmed.slice(0, eqIdx);
+    const v = trimmed.slice(eqIdx + 1);
     if (k === 't') timestamp = v;
-    if (k === 'v1') v1Sig = v;
+    if (k === 'v1' && v) v1Sigs.push(v);
   }
-  if (!timestamp || !v1Sig) {
+  if (!timestamp || v1Sigs.length === 0) {
     return { valid: false, reason: 'Malformed stripe-signature header' };
   }
-  const signedPayload = `${timestamp}.${rawBody}`;
+  const signedPayload = `${timestamp}.${rawString}`;
   const expected = crypto
     .createHmac('sha256', secret)
     .update(signedPayload, 'utf8')
     .digest('hex');
   try {
-    const a = Buffer.from(v1Sig, 'hex');
     const b = Buffer.from(expected, 'hex');
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return { valid: false, reason: 'Invalid Stripe webhook HMAC signature' };
+    for (const sigHex of v1Sigs) {
+      const a = Buffer.from(sigHex, 'hex');
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        return { valid: true };
+      }
     }
-    return { valid: true };
+    return { valid: false, reason: 'Invalid Stripe webhook HMAC signature' };
   } catch {
     return { valid: false, reason: 'Invalid signature hex encoding' };
   }
+}
+
+const processedStripeEventIds = new Set<string>();
+const MAX_PROCESSED_STRIPE_EVENTS = 5000;
+
+function normalizeWebhookPlanId(rawPlan: string): 'pro' | 'quant' | 'desk' | 'credits_250' | 'credits_1000' | 'free' {
+  const clean = (rawPlan || '').trim().toLowerCase();
+  if (clean === 'pro') return 'pro';
+  if (clean === 'quant' || clean === 'autopilot') return 'quant';
+  if (clean === 'desk' || clean === 'lifetime' || clean === 'quant_elite') return 'desk';
+  if (clean === 'credits_250' || clean === 'credits_500' || clean === 'ai_credits_250') return 'credits_250';
+  if (clean === 'credits_1000' || clean === 'credits_2000' || clean === 'ai_credits_1000') return 'credits_1000';
+  return 'free';
+}
+
+export function handleStripeWebhookRequest(req: Request, res: Response): void {
+  const sigHeader = req.headers['stripe-signature'] as string | undefined;
+  const rawBody = Buffer.isBuffer(req.body)
+    ? req.body.toString('utf8')
+    : typeof req.body === 'string'
+      ? req.body
+      : JSON.stringify(req.body || {});
+  const verified = verifyStripeWebhookSignature(rawBody, sigHeader);
+  if (!verified.valid) {
+    res.status(400).json({ ok: false, error: verified.reason });
+    return;
+  }
+
+  let event: {
+    id?: string;
+    type?: string;
+    data?: { object?: Record<string, unknown> };
+  } = {};
+  try {
+    event =
+      Buffer.isBuffer(req.body) || typeof req.body === 'string'
+        ? (JSON.parse(rawBody || '{}') as typeof event)
+        : ((req.body || {}) as typeof event);
+  } catch {
+    res.status(400).json({ ok: false, error: 'Invalid JSON payload in Stripe webhook.' });
+    return;
+  }
+
+  const eventId = typeof event.id === 'string' ? event.id.trim() : '';
+  if (eventId && processedStripeEventIds.has(eventId)) {
+    res.json({
+      ok: true,
+      received: true,
+      duplicate: true,
+      eventId,
+      eventType: event.type || 'unknown',
+    });
+    return;
+  }
+
+  if (eventId) {
+    if (processedStripeEventIds.size >= MAX_PROCESSED_STRIPE_EVENTS) {
+      const oldest = processedStripeEventIds.values().next().value;
+      if (oldest) processedStripeEventIds.delete(oldest);
+    }
+    processedStripeEventIds.add(eventId);
+  }
+
+  const obj = event.data?.object || {};
+  const metadata =
+    obj.metadata && typeof obj.metadata === 'object'
+      ? (obj.metadata as Record<string, unknown>)
+      : {};
+  const clientRefId = String(
+    obj.client_reference_id || metadata.userId || obj.userId || ''
+  ).trim();
+  const stripeCustomerId = String(obj.customer || '').trim();
+  const rawTargetPlan = String(metadata.planId || obj.planId || obj.tier || 'quant').trim();
+  const targetPlan = normalizeWebhookPlanId(rawTargetPlan);
+
+  let tenant = clientRefId ? tenantsById.get(clientRefId) : undefined;
+  if (!tenant && stripeCustomerId) {
+    for (const candidate of tenantsById.values()) {
+      if (candidate.user.stripeCustomerId === stripeCustomerId) {
+        tenant = candidate;
+        break;
+      }
+    }
+  }
+
+  const rawPeriodEnd = Number(obj.current_period_end);
+  const periodEndIso =
+    Number.isFinite(rawPeriodEnd) && rawPeriodEnd > 0
+      ? new Date(rawPeriodEnd * 1000).toISOString()
+      : new Date(Date.now() + 30 * 86400_000).toISOString();
+
+  if (tenant) {
+    if (event.type === 'checkout.session.completed') {
+      recordGrowthFunnelEvent('checkout_complete', targetPlan);
+      if (targetPlan === 'credits_250' || targetPlan === 'credits_1000') {
+        const added = targetPlan === 'credits_1000' ? 1000 : 250;
+        tenant.user.topUpAiCreditsRemaining = (tenant.user.topUpAiCreditsRemaining ?? 0) + added;
+        tenant.user.aiCreditsRemaining = Math.max(0, tenant.user.aiCreditsRemaining) + added;
+        if (stripeCustomerId) tenant.user.stripeCustomerId = stripeCustomerId;
+        tenant.user.updatedAt = new Date().toISOString();
+        persistTenantsToDisk();
+      } else if (targetPlan === 'pro' || targetPlan === 'quant' || targetPlan === 'desk') {
+        tenant.user.role = targetPlan;
+        tenant.user.subscriptionStatus = 'active';
+        tenant.user.currentPeriodEnd = periodEndIso;
+        tenant.user.byokUnlimited = targetPlan === 'desk';
+        if (stripeCustomerId) tenant.user.stripeCustomerId = stripeCustomerId;
+        if (typeof obj.subscription === 'string' && obj.subscription) {
+          tenant.user.stripeSubscriptionId = obj.subscription;
+        }
+        const quota = getMonthlyAiCreditsForRole(targetPlan);
+        tenant.user.aiCreditsMonthlyQuota = quota;
+        tenant.user.monthlyAiCreditsRemaining = quota;
+        tenant.user.aiCreditsRemaining = Math.max(
+          tenant.user.aiCreditsRemaining,
+          quota + (tenant.user.topUpAiCreditsRemaining ?? 0)
+        );
+        tenant.user.updatedAt = new Date().toISOString();
+        persistTenantsToDisk();
+      }
+    } else if (event.type === 'customer.subscription.updated') {
+      const subStatus = String(obj.status || 'active').toLowerCase();
+      const isExpired = Date.parse(periodEndIso) < Date.now();
+      if (
+        subStatus === 'canceled' ||
+        subStatus === 'unpaid' ||
+        subStatus === 'incomplete_expired' ||
+        isExpired
+      ) {
+        if (normalizeSaaSRole(tenant.user.role) !== 'owner') {
+          tenant.user.role = 'free';
+          tenant.user.subscriptionStatus = 'canceled';
+          tenant.user.currentPeriodEnd = undefined;
+          tenant.user.byokUnlimited = false;
+          tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('free');
+          tenant.user.monthlyAiCreditsRemaining = 0;
+        }
+      } else if (subStatus === 'past_due') {
+        tenant.user.subscriptionStatus = 'past_due';
+        tenant.user.currentPeriodEnd = periodEndIso;
+      } else if (targetPlan === 'pro' || targetPlan === 'quant' || targetPlan === 'desk') {
+        tenant.user.role = targetPlan;
+        tenant.user.subscriptionStatus = subStatus === 'trialing' ? 'trialing' : 'active';
+        tenant.user.currentPeriodEnd = periodEndIso;
+        tenant.user.byokUnlimited = targetPlan === 'desk';
+        const quota = getMonthlyAiCreditsForRole(targetPlan);
+        tenant.user.aiCreditsMonthlyQuota = quota;
+        tenant.user.monthlyAiCreditsRemaining = quota;
+        tenant.user.aiCreditsRemaining = Math.max(
+          tenant.user.aiCreditsRemaining,
+          quota + (tenant.user.topUpAiCreditsRemaining ?? 0)
+        );
+      }
+      tenant.user.updatedAt = new Date().toISOString();
+      persistTenantsToDisk();
+    } else if (event.type === 'customer.subscription.deleted') {
+      if (normalizeSaaSRole(tenant.user.role) !== 'owner') {
+        tenant.user.role = 'free';
+        tenant.user.subscriptionStatus = 'canceled';
+        tenant.user.currentPeriodEnd = undefined;
+        tenant.user.stripeSubscriptionId = undefined;
+        tenant.user.byokUnlimited = false;
+        tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('free');
+        tenant.user.monthlyAiCreditsRemaining = 0;
+        tenant.user.updatedAt = new Date().toISOString();
+        persistTenantsToDisk();
+      }
+    } else if (event.type === 'invoice.payment_failed') {
+      if (normalizeSaaSRole(tenant.user.role) !== 'owner') {
+        const attemptCount = Number(obj.attempt_count || 1);
+        const nextAttempt = obj.next_payment_attempt;
+        if (attemptCount >= 3 || nextAttempt === null) {
+          tenant.user.role = 'free';
+          tenant.user.subscriptionStatus = 'canceled';
+          tenant.user.currentPeriodEnd = undefined;
+          tenant.user.byokUnlimited = false;
+          tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('free');
+          tenant.user.monthlyAiCreditsRemaining = 0;
+        } else {
+          tenant.user.subscriptionStatus = 'past_due';
+        }
+        tenant.user.updatedAt = new Date().toISOString();
+        persistTenantsToDisk();
+      }
+    }
+  }
+
+  res.json({
+    ok: true,
+    received: true,
+    eventId: eventId || undefined,
+    eventType: event.type || 'unknown',
+  });
+}
+
+export function registerStripeWebhookRawRoute(app: Express): void {
+  (app as any).__quorumRawWebhookMounted = true;
+  app.post(
+    '/api/billing/webhook',
+    express.raw({ type: 'application/json', limit: '64kb' }),
+    (req: Request, res: Response) => {
+      handleStripeWebhookRequest(req, res);
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -491,10 +917,8 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         : rawEmail.split('@')[0] || 'Trader';
     const ageVerified18Plus = body.ageVerified18Plus === true;
     const termsAccepted = body.termsAccepted === true;
-    const requestedTier =
-      body.tier === 'pro' || body.tier === 'autopilot' || body.tier === 'lifetime'
-        ? (body.tier as SaaSUserRole)
-        : 'explorer';
+    // Paid roles can ONLY be granted by verified Stripe webhooks or server OWNER_EMAIL allowlist
+    const requestedTier = 'free' as const;
 
     if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
       res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
@@ -531,31 +955,40 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
 
     const assignedRole = resolveRoleForEmail(
       rawEmail,
-      OWNER_EMAIL,
+      process.env.OWNER_EMAIL || OWNER_EMAIL,
       requestedTier
     );
     const monthlyCredits = getMonthlyAiCreditsForRole(assignedRole);
     const nowIso = new Date().toISOString();
     const userId = `usr_${crypto.randomBytes(8).toString('hex')}`;
+    const utmObj =
+      body.utm && typeof body.utm === 'object' ? (body.utm as Record<string, unknown>) : undefined;
+    const requestedReferralCode =
+      typeof body.referralCode === 'string'
+        ? body.referralCode
+        : typeof utmObj?.ref === 'string'
+          ? utmObj.ref
+          : undefined;
 
     const newUser: SaaSUserRecord = {
       id: userId,
       email: rawEmail,
       displayName,
       role: assignedRole,
+      referralCode: generateDeterministicReferralCode(userId, rawEmail),
       createdAt: nowIso,
       updatedAt: nowIso,
       ageVerified18Plus: true,
       termsAcceptedAt: nowIso,
       subscriptionStatus:
-        assignedRole === 'explorer' ? 'free' : 'active',
+        normalizeSaaSRole(assignedRole) === 'free' ? 'free' : 'active',
       currentPeriodEnd:
-        assignedRole === 'explorer' || assignedRole === 'owner'
+        normalizeSaaSRole(assignedRole) === 'free' || assignedRole === 'owner'
           ? undefined
           : new Date(Date.now() + 30 * 86400_000).toISOString(),
       aiCreditsRemaining: monthlyCredits,
       aiCreditsMonthlyQuota: monthlyCredits,
-      byokUnlimited: assignedRole === 'owner',
+      byokUnlimited: assignedRole === 'owner' || normalizeSaaSRole(assignedRole) === 'desk',
       kalshiByokConfigured: false,
       kalshiByokKeyIdMasked: undefined,
       kalshiLiveBalanceUsd: undefined,
@@ -565,8 +998,13 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         tradeFillsAndSettlements: false,
       },
       utmAttribution:
-        body.utm && typeof body.utm === 'object' ? (body.utm as any) : undefined,
+        utmObj ? (utmObj as any) : undefined,
     };
+
+    const referralResult = applySignupReferralAttribution({
+      newUser,
+      referralCode: requestedReferralCode,
+    });
 
     const entity: StoredTenantEntity = {
       user: newUser,
@@ -576,6 +1014,14 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     tenantsById.set(userId, entity);
     userIdByEmail.set(rawEmail, userId);
     persistTenantsToDisk();
+
+    recordGrowthFunnelEvent(
+      'signup',
+      typeof utmObj?.utm_source === 'string' ? utmObj.utm_source : undefined
+    );
+    if (referralResult.rewarded) {
+      recordGrowthFunnelEvent('referral_attributed', referralResult.cleanCode);
+    }
 
     const sessionToken = signSessionToken(userId, newUser.role);
     res.setHeader(
@@ -625,7 +1071,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
       // Re-check OWNER_EMAIL promotion on login
       const effectiveRole = resolveRoleForEmail(
         rawEmail,
-        OWNER_EMAIL,
+        process.env.OWNER_EMAIL || OWNER_EMAIL,
         entity.user.role
       );
       if (effectiveRole !== entity.user.role) {
@@ -887,8 +1333,8 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
       if (!tenant) {
         const assignedRole = resolveRoleForEmail(
           oauthEmail,
-          OWNER_EMAIL,
-          'explorer'
+          process.env.OWNER_EMAIL || OWNER_EMAIL,
+          'free'
         );
         const quota = getMonthlyAiCreditsForRole(assignedRole);
         const nowIso = new Date().toISOString();
@@ -898,15 +1344,16 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
           email: oauthEmail,
           displayName: oauthName,
           role: assignedRole,
+          referralCode: generateDeterministicReferralCode(uid, oauthEmail),
           createdAt: nowIso,
           updatedAt: nowIso,
           ageVerified18Plus: true,
           termsAcceptedAt: nowIso,
           subscriptionStatus:
-            assignedRole === 'explorer' ? 'free' : 'active',
+            normalizeSaaSRole(assignedRole) === 'free' ? 'free' : 'active',
           aiCreditsRemaining: quota,
           aiCreditsMonthlyQuota: quota,
-          byokUnlimited: assignedRole === 'owner',
+          byokUnlimited: assignedRole === 'owner' || normalizeSaaSRole(assignedRole) === 'desk',
           kalshiByokConfigured: false,
           kalshiByokKeyIdMasked: undefined,
           kalshiLiveBalanceUsd: undefined,
@@ -981,6 +1428,10 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         DEFAULT_KALSHI_PROMO_CODE
     ),
     stripeLinkPro: (process.env.STRIPE_LINK_PRO || process.env.VITE_STRIPE_LINK_PRO || '').trim(),
+    stripeLinkQuant: (process.env.STRIPE_LINK_QUANT || '').trim(),
+    stripeLinkDesk: (process.env.STRIPE_LINK_DESK || '').trim(),
+    stripeLinkCredits250: (process.env.STRIPE_LINK_CREDITS_250 || '').trim(),
+    stripeLinkCredits1000: (process.env.STRIPE_LINK_CREDITS_1000 || '').trim(),
     stripeLinkAutopilot: (
       process.env.STRIPE_LINK_AUTOPILOT ||
       process.env.VITE_STRIPE_LINK_AUTOPILOT ||
@@ -1016,6 +1467,18 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
           savedCfg.kalshiPromoCode || referralAndBillingConfig.kalshiPromoCode
         ),
         stripeLinkPro: (savedCfg.stripeLinkPro ?? referralAndBillingConfig.stripeLinkPro).trim(),
+        stripeLinkQuant: (savedCfg.stripeLinkQuant ?? referralAndBillingConfig.stripeLinkQuant ?? '').trim(),
+        stripeLinkDesk: (savedCfg.stripeLinkDesk ?? referralAndBillingConfig.stripeLinkDesk ?? '').trim(),
+        stripeLinkCredits250: (
+          savedCfg.stripeLinkCredits250 ??
+          referralAndBillingConfig.stripeLinkCredits250 ??
+          ''
+        ).trim(),
+        stripeLinkCredits1000: (
+          savedCfg.stripeLinkCredits1000 ??
+          referralAndBillingConfig.stripeLinkCredits1000 ??
+          ''
+        ).trim(),
         stripeLinkAutopilot: (
           savedCfg.stripeLinkAutopilot ?? referralAndBillingConfig.stripeLinkAutopilot
         ).trim(),
@@ -1056,6 +1519,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     const kalshiPromoCode = resolveKalshiPromoCode(
       referralAndBillingConfig.kalshiPromoCode || process.env.KALSHI_PROMO_CODE
     );
+    const billingReadiness = computeBillingReadinessSummary(referralAndBillingConfig);
     if (!tenant) {
       res.json({
         ok: true,
@@ -1064,21 +1528,25 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         kalshiReferralUrl,
         kalshiPromoCode,
         referralAndBillingConfig,
+        billingReadiness,
         pricingTiers: SAAS_PRICING_TIERS,
       });
       return;
     }
+    ensureTenantReferralCode(tenant.user);
     // Enforce server-side subscription period expiration for all non-owner paid tiers
     if (
-      tenant.user.role !== 'owner' &&
-      tenant.user.role !== 'explorer' &&
+      normalizeSaaSRole(tenant.user.role) !== 'owner' &&
+      normalizeSaaSRole(tenant.user.role) !== 'free' &&
       tenant.user.currentPeriodEnd
     ) {
       const expiresAtMs = Date.parse(tenant.user.currentPeriodEnd);
       if (Number.isFinite(expiresAtMs) && expiresAtMs < Date.now()) {
-        tenant.user.role = 'explorer';
+        tenant.user.role = 'free';
         tenant.user.subscriptionStatus = 'canceled';
-        tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('explorer');
+        tenant.user.byokUnlimited = false;
+        tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('free');
+        tenant.user.monthlyAiCreditsRemaining = 0;
         tenant.user.updatedAt = new Date().toISOString();
         persistTenantsToDisk();
       }
@@ -1091,6 +1559,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         kalshiReferralUrl,
         kalshiPromoCode,
         referralAndBillingConfig,
+        billingReadiness,
         pricingTiers: SAAS_PRICING_TIERS,
       })
     );
@@ -1101,6 +1570,102 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     res.json({
       ok: true,
       config: referralAndBillingConfig,
+      billingReadiness: computeBillingReadinessSummary(referralAndBillingConfig),
+    });
+  });
+
+  app.get('/api/billing/status', (_req: Request, res: Response) => {
+    const billingReadiness = computeBillingReadinessSummary(referralAndBillingConfig);
+    res.json({
+      ok: true,
+      billingReadiness,
+      kalshiReferralUrl: resolveKalshiReferralUrl(
+        referralAndBillingConfig.kalshiReferralUrl || process.env.KALSHI_REFERRAL_URL
+      ),
+      kalshiPromoCode: resolveKalshiPromoCode(
+        referralAndBillingConfig.kalshiPromoCode || process.env.KALSHI_PROMO_CODE
+      ),
+    });
+  });
+
+  app.get('/api/referrals/me', (req: Request, res: Response) => {
+    const tenant = getAuthenticatedTenantFromReq(req);
+    const origin = resolveDynamicBaseOrigin(req);
+    const kalshiPromoCode = resolveKalshiPromoCode(
+      referralAndBillingConfig.kalshiPromoCode || process.env.KALSHI_PROMO_CODE
+    );
+    const kalshiReferralUrl = resolveKalshiReferralUrl(
+      referralAndBillingConfig.kalshiReferralUrl || process.env.KALSHI_REFERRAL_URL
+    );
+    if (!tenant) {
+      res.json({
+        ok: true,
+        authenticated: false,
+        referralCode: null,
+        shareUrl: null,
+        referralCount: 0,
+        referralCreditsEarned: 0,
+        newUserBonusCredits: USER_REFERRAL_NEW_USER_BONUS_CREDITS,
+        inviterBonusCredits: USER_REFERRAL_INVITER_BONUS_CREDITS,
+        kalshiPromoCode,
+        kalshiReferralUrl,
+      });
+      return;
+    }
+    const referralCode = ensureTenantReferralCode(tenant.user);
+    res.json({
+      ok: true,
+      authenticated: true,
+      referralCode,
+      shareUrl: `${origin}/?ref=${encodeURIComponent(referralCode)}`,
+      referralCount: tenant.user.referralCount ?? 0,
+      referralCreditsEarned: tenant.user.referralCreditsEarned ?? 0,
+      newUserBonusCredits: USER_REFERRAL_NEW_USER_BONUS_CREDITS,
+      inviterBonusCredits: USER_REFERRAL_INVITER_BONUS_CREDITS,
+      kalshiPromoCode,
+      kalshiReferralUrl,
+    });
+  });
+
+  app.post('/api/growth/event', (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const event = typeof body.event === 'string' ? body.event.trim() : '';
+    const sourceTag =
+      typeof body.utm_source === 'string'
+        ? body.utm_source
+        : typeof body.ref === 'string'
+          ? `ref:${body.ref}`
+          : undefined;
+    const accepted = recordGrowthFunnelEvent(event, sourceTag);
+    if (!accepted) {
+      res.status(400).json({ ok: false, error: 'Unsupported growth funnel event.' });
+      return;
+    }
+    res.json({ ok: true, recorded: true });
+  });
+
+  app.get('/api/growth/funnel', requireOwnerRoleActor, (_req: Request, res: Response) => {
+    const totalRegisteredUsers = tenantsById.size;
+    let totalPaidOrActiveSubscribers = 0;
+    let totalReferredSignups = 0;
+    for (const entity of tenantsById.values()) {
+      const r = normalizeSaaSRole(entity.user.role);
+      if (r === 'pro' || r === 'quant' || r === 'desk') {
+        totalPaidOrActiveSubscribers += 1;
+      }
+      if (entity.user.referredByCode) {
+        totalReferredSignups += 1;
+      }
+    }
+    res.json({
+      ok: true,
+      funnel: growthFunnel,
+      totals: {
+        registeredUsers: totalRegisteredUsers,
+        paidSubscribers: totalPaidOrActiveSubscribers,
+        referredSignups: totalReferredSignups,
+      },
+      billingReadiness: computeBillingReadinessSummary(referralAndBillingConfig),
     });
   });
 
@@ -1120,6 +1685,22 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
           typeof body.stripeLinkPro === 'string'
             ? body.stripeLinkPro.trim()
             : referralAndBillingConfig.stripeLinkPro,
+        stripeLinkQuant:
+          typeof body.stripeLinkQuant === 'string'
+            ? body.stripeLinkQuant.trim()
+            : referralAndBillingConfig.stripeLinkQuant,
+        stripeLinkDesk:
+          typeof body.stripeLinkDesk === 'string'
+            ? body.stripeLinkDesk.trim()
+            : referralAndBillingConfig.stripeLinkDesk,
+        stripeLinkCredits250:
+          typeof body.stripeLinkCredits250 === 'string'
+            ? body.stripeLinkCredits250.trim()
+            : referralAndBillingConfig.stripeLinkCredits250,
+        stripeLinkCredits1000:
+          typeof body.stripeLinkCredits1000 === 'string'
+            ? body.stripeLinkCredits1000.trim()
+            : referralAndBillingConfig.stripeLinkCredits1000,
         stripeLinkAutopilot:
           typeof body.stripeLinkAutopilot === 'string'
             ? body.stripeLinkAutopilot.trim()
@@ -1179,12 +1760,22 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     requireOwnerRoleActor,
     (req: Request, res: Response) => {
       const body = (req.body || {}) as Record<string, unknown>;
-      const targetRole = String(body.role || 'explorer') as SaaSUserRole;
-      const validRoles: SaaSUserRole[] = ['owner', 'explorer', 'pro', 'autopilot', 'lifetime'];
-      if (!validRoles.includes(targetRole)) {
+      const rawRoleInput = String(body.role || 'free').trim().toLowerCase();
+      const validRoles: SaaSUserRole[] = [
+        'owner',
+        'free',
+        'pro',
+        'quant',
+        'desk',
+        'explorer',
+        'autopilot',
+        'lifetime',
+      ];
+      if (!validRoles.includes(rawRoleInput as SaaSUserRole)) {
         res.status(400).json({ ok: false, error: 'Invalid role specified.' });
         return;
       }
+      const targetRole = normalizeSaaSRole(rawRoleInput);
 
       let tenant = getAuthenticatedTenantFromReq(req);
       if (!tenant) {
@@ -1198,14 +1789,15 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
 
       tenant.user.role = targetRole;
       tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole(targetRole);
+      tenant.user.monthlyAiCreditsRemaining = tenant.user.aiCreditsMonthlyQuota;
       tenant.user.aiCreditsRemaining = Math.max(
         tenant.user.aiCreditsRemaining,
         tenant.user.aiCreditsMonthlyQuota
       );
-      tenant.user.subscriptionStatus =
-        targetRole === 'explorer' ? 'free' : 'active';
+      tenant.user.byokUnlimited = targetRole === 'owner' || targetRole === 'desk';
+      tenant.user.subscriptionStatus = targetRole === 'free' ? 'free' : 'active';
       tenant.user.currentPeriodEnd =
-        targetRole === 'explorer' || targetRole === 'owner'
+        targetRole === 'free' || targetRole === 'owner'
           ? undefined
           : new Date(Date.now() + 30 * 86400_000).toISOString();
       tenant.user.updatedAt = new Date().toISOString();
@@ -1234,7 +1826,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
   const CHECKOUT_IDEMPOTENCY_TTL_MS = 10_000;
 
   app.post(
-    '/api/billing/create-checkout-session',
+    ['/api/billing/create-checkout-session', '/api/billing/checkout'],
     requireAuthenticatedActor,
     async (req: Request, res: Response) => {
       const body = (req.body || {}) as Record<string, unknown>;
@@ -1258,41 +1850,43 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         return;
       }
 
-      const rawPlanInput = String(body.planId || 'autopilot').trim().toLowerCase();
+      const rawPlanInput = String(body.planId || 'quant').trim().toLowerCase();
       const rawPlanId =
-        rawPlanInput === 'quant_elite' || rawPlanInput === 'desk'
-          ? 'lifetime'
-          : rawPlanInput === 'quant'
-            ? 'autopilot'
-            : rawPlanInput;
+        rawPlanInput === 'quant_elite' || rawPlanInput === 'lifetime'
+          ? 'desk'
+          : rawPlanInput === 'autopilot'
+            ? 'quant'
+            : rawPlanInput === 'credits_500'
+              ? 'credits_250'
+              : rawPlanInput === 'credits_2000'
+                ? 'credits_1000'
+                : rawPlanInput;
       if (
         rawPlanId !== 'pro' &&
-        rawPlanId !== 'autopilot' &&
-        rawPlanId !== 'lifetime' &&
-        rawPlanId !== 'credits_500' &&
-        rawPlanId !== 'credits_2000'
+        rawPlanId !== 'quant' &&
+        rawPlanId !== 'desk' &&
+        rawPlanId !== 'credits_250' &&
+        rawPlanId !== 'credits_1000'
       ) {
         res.status(400).json({
           ok: false,
-          error: 'Invalid planId. Must be one of pro, quant, desk, credits_500, credits_2000.',
+          error: 'Invalid planId. Must be one of pro, quant, desk, credits_250, credits_1000.',
         });
         return;
       }
       const planId: AuthoritativePlanId = rawPlanId;
+      const isCreditPack = planId === 'credits_250' || planId === 'credits_1000';
       const billingCycle: 'monthly' | 'annual' =
-        body.billingCycle === 'annual' &&
-        planId !== 'credits_500' &&
-        planId !== 'credits_2000'
-          ? 'annual'
-          : 'monthly';
+        body.billingCycle === 'annual' && !isCreditPack ? 'annual' : 'monthly';
       const baseAmountCents = AUTHORITATIVE_PLAN_PRICES_CENTS[planId];
       const authoritativeAmountCents =
         billingCycle === 'annual'
-          ? Math.round(baseAmountCents * 12 * 0.8)
+          ? Math.round((baseAmountCents / 100) * 0.8) * 12 * 100
           : baseAmountCents;
 
       const adminInstantTestUnlock = body.adminInstantTestUnlock === true;
-      if (adminInstantTestUnlock && actor?.role !== 'owner' && !isOwnerEmail(actor?.email)) {
+      const isOwner = actor?.role === 'owner' || isOwnerEmail(actor?.email);
+      if (adminInstantTestUnlock && !isOwner) {
         recordSecurityIncident({
           category: 'rbac_owner_violation',
           ip: getClientIpFromReq(req),
@@ -1338,54 +1932,70 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         return;
       }
       checkoutIdempotencyCache.set(clientRequestId, nowMs);
+      recordGrowthFunnelEvent('checkout_start', planId);
 
       const configuredEnvPriceId: Record<AuthoritativePlanId, string> = {
-        pro: (process.env.STRIPE_PRICE_PRO || '').trim(),
-        autopilot: (
+        pro: (
+          (billingCycle === 'annual'
+            ? process.env.STRIPE_PRICE_PRO_ANNUAL
+            : process.env.STRIPE_PRICE_PRO_MONTHLY) ||
+          process.env.STRIPE_PRICE_PRO ||
+          ''
+        ).trim(),
+        quant: (
+          (billingCycle === 'annual'
+            ? process.env.STRIPE_PRICE_QUANT_ANNUAL
+            : process.env.STRIPE_PRICE_QUANT_MONTHLY) ||
           process.env.STRIPE_PRICE_QUANT ||
           process.env.STRIPE_PRICE_AUTOPILOT ||
           ''
         ).trim(),
-        lifetime: (
+        desk: (
+          (billingCycle === 'annual'
+            ? process.env.STRIPE_PRICE_DESK_ANNUAL
+            : process.env.STRIPE_PRICE_DESK_MONTHLY) ||
           process.env.STRIPE_PRICE_DESK ||
           process.env.STRIPE_PRICE_QUANT_ELITE ||
           ''
         ).trim(),
-        credits_500: (process.env.STRIPE_PRICE_CREDITS_500 || '').trim(),
-        credits_2000: (process.env.STRIPE_PRICE_CREDITS_2000 || '').trim(),
+        credits_250: (
+          process.env.STRIPE_PRICE_CREDITS_250 ||
+          process.env.STRIPE_PRICE_CREDITS_500 ||
+          ''
+        ).trim(),
+        credits_1000: (
+          process.env.STRIPE_PRICE_CREDITS_1000 ||
+          process.env.STRIPE_PRICE_CREDITS_2000 ||
+          ''
+        ).trim(),
       };
       const defaultPriceIdMap: Record<AuthoritativePlanId, string> = {
-        pro: billingCycle === 'annual' ? 'price_pro_29_annual' : 'price_pro_29_monthly',
-        autopilot: billingCycle === 'annual' ? 'price_quant_99_annual' : 'price_quant_99_monthly',
-        lifetime: billingCycle === 'annual' ? 'price_desk_299_annual' : 'price_desk_299_monthly',
-        credits_500: 'price_ai_credits_500_9_usd',
-        credits_2000: 'price_ai_credits_2000_29_usd',
+        pro: billingCycle === 'annual' ? 'price_pro_23_annual' : 'price_pro_29_monthly',
+        quant: billingCycle === 'annual' ? 'price_quant_79_annual' : 'price_quant_99_monthly',
+        desk: billingCycle === 'annual' ? 'price_desk_239_annual' : 'price_desk_299_monthly',
+        credits_250: 'price_ai_credits_250_9_usd',
+        credits_1000: 'price_ai_credits_1000_29_usd',
       };
       const productNameMap: Record<AuthoritativePlanId, string> = {
         pro: billingCycle === 'annual' ? 'QUORUM Pro (Annual · -20%)' : 'QUORUM Pro ($29/mo)',
-        autopilot:
+        quant:
           billingCycle === 'annual' ? 'QUORUM Quant (Annual · -20%)' : 'QUORUM Quant ($99/mo)',
-        lifetime:
+        desk:
           billingCycle === 'annual' ? 'QUORUM Desk (Annual · -20%)' : 'QUORUM Desk ($299/mo)',
-        credits_500: 'QUORUM +500 AI Compute Credits ($9)',
-        credits_2000: 'QUORUM +2,000 AI Compute Credits ($29)',
+        credits_250: 'QUORUM +250 AI Compute Credits ($9)',
+        credits_1000: 'QUORUM +1,000 AI Compute Credits ($29)',
       };
       const resolvedPriceId = configuredEnvPriceId[planId] || defaultPriceIdMap[planId];
       // ALL subscription plans (Pro, Quant, Desk) strictly use mode: 'subscription'
-      const mode: 'subscription' | 'payment' =
-        planId === 'credits_500' || planId === 'credits_2000' ? 'payment' : 'subscription';
+      const mode: 'subscription' | 'payment' = isCreditPack ? 'payment' : 'subscription';
       const recurringInterval =
         mode === 'subscription' ? (billingCycle === 'annual' ? 'year' : 'month') : null;
       const stripeSecret = (process.env.STRIPE_SECRET_KEY || '').trim();
 
       // 1) Check if a direct Stripe Payment Link URL is configured for this plan (unless adminInstantTestUnlock is requested)
       if (!adminInstantTestUnlock) {
-        const normalizedLinkPlan =
-          planId === 'credits_500' || planId === 'credits_2000'
-            ? 'ai_credits_500'
-            : (planId as 'pro' | 'autopilot' | 'lifetime');
         const directPaymentLink = resolveDirectStripePaymentLink(
-          normalizedLinkPlan,
+          planId,
           referralAndBillingConfig
         );
         if (directPaymentLink) {
@@ -1393,6 +2003,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
           const urlWithRef = `${directPaymentLink}${sep}client_reference_id=${encodeURIComponent(clientReferenceId)}`;
           res.json({
             ok: true,
+            configured: true,
             sessionId: `cs_payment_link_${planId}`,
             checkoutUrl: urlWithRef,
             isExternalRedirect: true,
@@ -1416,6 +2027,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
             const form = new URLSearchParams();
             form.set('mode', mode);
             form.set('client_reference_id', clientReferenceId);
+            form.set('allow_promotion_codes', 'true');
             if (configuredEnvPriceId[planId]) {
               form.set('line_items[0][price]', configuredEnvPriceId[planId]);
             } else {
@@ -1429,11 +2041,15 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
                 productNameMap[planId]
               );
               if (mode === 'subscription') {
-                form.set('line_items[0][price_data][recurring][interval]', 'month');
+                form.set(
+                  'line_items[0][price_data][recurring][interval]',
+                  recurringInterval || 'month'
+                );
               }
             }
             form.set('line_items[0][quantity]', '1');
             form.set('metadata[planId]', planId);
+            form.set('metadata[billingCycle]', billingCycle);
             form.set('metadata[userId]', clientReferenceId);
             form.set('success_url', `${origin}/?checkout=success&plan=${planId}`);
             form.set('cancel_url', `${origin}/?checkout=canceled`);
@@ -1449,6 +2065,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
               const sessionData = (await stripeRes.json()) as { id: string; url: string };
               res.json({
                 ok: true,
+                configured: true,
                 sessionId: sessionData.id,
                 checkoutUrl: sessionData.url,
                 isExternalRedirect: true,
@@ -1461,7 +2078,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
               return;
             }
           } catch {
-            // Fall through to sandbox checkout activation
+            // Fall through to honest unconfigured preview notice
           }
         }
       }
@@ -1473,22 +2090,31 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
               Date.now() + (billingCycle === 'annual' ? 365 : 30) * 86400_000
             ).toISOString()
           : undefined;
-      if (tenant) {
-        if (planId === 'credits_500') {
-          tenant.user.aiCreditsRemaining += 500;
-        } else if (planId === 'credits_2000') {
-          tenant.user.aiCreditsRemaining += 2000;
-        } else if (planId === 'pro' || planId === 'autopilot' || planId === 'lifetime') {
+      const allowPreviewActivation =
+        process.env.NODE_ENV !== 'production' || (adminInstantTestUnlock && isOwner);
+      if (tenant && allowPreviewActivation) {
+        if (planId === 'credits_250') {
+          tenant.user.topUpAiCreditsRemaining =
+            (tenant.user.topUpAiCreditsRemaining ?? 0) + 250;
+          tenant.user.aiCreditsRemaining += 250;
+        } else if (planId === 'credits_1000') {
+          tenant.user.topUpAiCreditsRemaining =
+            (tenant.user.topUpAiCreditsRemaining ?? 0) + 1000;
+          tenant.user.aiCreditsRemaining += 1000;
+        } else if (planId === 'pro' || planId === 'quant' || planId === 'desk') {
           tenant.user.role = planId;
           tenant.user.subscriptionStatus = 'active';
           tenant.user.currentPeriodEnd = nextPeriodEndIso;
+          tenant.user.byokUnlimited = planId === 'desk';
           tenant.user.stripeSubscriptionId =
             tenant.user.stripeSubscriptionId ||
             `sub_sim_${crypto.randomBytes(6).toString('hex')}`;
-          tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole(planId);
+          const quota = getMonthlyAiCreditsForRole(planId);
+          tenant.user.aiCreditsMonthlyQuota = quota;
+          tenant.user.monthlyAiCreditsRemaining = quota;
           tenant.user.aiCreditsRemaining = Math.max(
             tenant.user.aiCreditsRemaining,
-            tenant.user.aiCreditsMonthlyQuota
+            quota + (tenant.user.topUpAiCreditsRemaining ?? 0)
           );
         }
         tenant.user.stripeCustomerId =
@@ -1499,26 +2125,27 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
 
       res.json({
         ok: true,
+        configured: false,
         sessionId: `cs_sub_${crypto.randomBytes(10).toString('hex')}`,
         checkoutUrl: `/?checkout=success&plan=${encodeURIComponent(planId)}&cycle=${billingCycle}`,
         isExternalRedirect: false,
         stripeConfigured: false,
         billingCycle,
         message:
-          `Stripe live key (STRIPE_SECRET_KEY) is not configured in this environment — activated ${productNameMap[planId]} in preview mode.`,
+          `Stripe live key (STRIPE_SECRET_KEY) is not configured in this environment — preview mode notice for ${productNameMap[planId]}.`,
         clientReferenceId,
         priceId: resolvedPriceId,
         authoritativeAmountCents,
         mode,
         recurring: recurringInterval ? { interval: recurringInterval } : null,
         currentPeriodEnd: nextPeriodEndIso,
-        upgradedUser: tenant?.user ?? null,
+        upgradedUser: allowPreviewActivation ? tenant?.user ?? null : null,
       });
     }
   );
 
   app.post(
-    '/api/billing/create-portal-session',
+    ['/api/billing/create-portal-session', '/api/billing/portal'],
     requireAuthenticatedActor,
     async (req: Request, res: Response) => {
       const tenant = getAuthenticatedTenantFromReq(req);
@@ -1579,140 +2206,22 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
 
       res.json({
         ok: true,
+        configured: false,
         portalConfigured: false,
         customerId,
         portalUrl: null,
         isExternalRedirect: false,
         cancellationPolicy:
-          'Stripe Billing Portal is in local preview mode (configure STRIPE_SECRET_KEY or STRIPE_PORTAL_URL on the server to open live Stripe self-serve billing). All paid plans are billed monthly and can be canceled anytime.',
+          'Stripe Billing Portal is in local preview mode (configure STRIPE_SECRET_KEY or STRIPE_PORTAL_URL on the server to open live Stripe self-serve billing). All paid plans can be canceled anytime.',
       });
     }
   );
 
-  app.post('/api/billing/webhook', (req: Request, res: Response) => {
-    const sigHeader = req.headers['stripe-signature'] as string | undefined;
-    const rawBody = JSON.stringify(req.body || {});
-    const verified = verifyStripeWebhookSignature(rawBody, sigHeader);
-    if (!verified.valid) {
-      res.status(400).json({ ok: false, error: verified.reason });
-      return;
-    }
-
-    const event = (req.body || {}) as {
-      type?: string;
-      data?: { object?: Record<string, unknown> };
-    };
-    const obj = event.data?.object || {};
-    const metadata =
-      obj.metadata && typeof obj.metadata === 'object'
-        ? (obj.metadata as Record<string, unknown>)
-        : {};
-    const clientRefId = String(
-      obj.client_reference_id || metadata.userId || obj.userId || ''
-    ).trim();
-    const stripeCustomerId = String(obj.customer || '').trim();
-    const rawTargetPlan = String(
-      metadata.planId || obj.planId || obj.tier || 'autopilot'
-    ).trim();
-    const targetPlan = (
-      rawTargetPlan === 'quant_elite' ? 'lifetime' : rawTargetPlan
-    ) as SaaSUserRole;
-
-    let tenant = clientRefId ? tenantsById.get(clientRefId) : undefined;
-    if (!tenant && stripeCustomerId) {
-      for (const candidate of tenantsById.values()) {
-        if (candidate.user.stripeCustomerId === stripeCustomerId) {
-          tenant = candidate;
-          break;
-        }
-      }
-    }
-
-    const rawPeriodEnd = Number(obj.current_period_end);
-    const periodEndIso =
-      Number.isFinite(rawPeriodEnd) && rawPeriodEnd > 0
-        ? new Date(rawPeriodEnd * 1000).toISOString()
-        : new Date(Date.now() + 30 * 86400_000).toISOString();
-
-    if (tenant) {
-      if (event.type === 'checkout.session.completed') {
-        if (['pro', 'autopilot', 'lifetime'].includes(targetPlan)) {
-          tenant.user.role = targetPlan;
-          tenant.user.subscriptionStatus = 'active';
-          tenant.user.currentPeriodEnd = periodEndIso;
-          if (stripeCustomerId) tenant.user.stripeCustomerId = stripeCustomerId;
-          if (typeof obj.subscription === 'string' && obj.subscription) {
-            tenant.user.stripeSubscriptionId = obj.subscription;
-          }
-          tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole(targetPlan);
-          tenant.user.aiCreditsRemaining = Math.max(
-            tenant.user.aiCreditsRemaining,
-            tenant.user.aiCreditsMonthlyQuota
-          );
-          tenant.user.updatedAt = new Date().toISOString();
-          persistTenantsToDisk();
-        }
-      } else if (event.type === 'customer.subscription.updated') {
-        const subStatus = String(obj.status || 'active').toLowerCase();
-        const isExpired = Date.parse(periodEndIso) < Date.now();
-        if (
-          subStatus === 'canceled' ||
-          subStatus === 'unpaid' ||
-          subStatus === 'incomplete_expired' ||
-          isExpired
-        ) {
-          if (tenant.user.role !== 'owner') {
-            tenant.user.role = 'explorer';
-            tenant.user.subscriptionStatus = 'canceled';
-            tenant.user.currentPeriodEnd = undefined;
-            tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('explorer');
-          }
-        } else if (subStatus === 'past_due') {
-          tenant.user.subscriptionStatus = 'past_due';
-          tenant.user.currentPeriodEnd = periodEndIso;
-        } else if (['pro', 'autopilot', 'lifetime'].includes(targetPlan)) {
-          tenant.user.role = targetPlan;
-          tenant.user.subscriptionStatus = 'active';
-          tenant.user.currentPeriodEnd = periodEndIso;
-          tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole(targetPlan);
-          tenant.user.aiCreditsRemaining = Math.max(
-            tenant.user.aiCreditsRemaining,
-            tenant.user.aiCreditsMonthlyQuota
-          );
-        }
-        tenant.user.updatedAt = new Date().toISOString();
-        persistTenantsToDisk();
-      } else if (event.type === 'customer.subscription.deleted') {
-        // Revoke access cleanly on cancellation/expiration for ALL paid tiers (including $299/mo Quant Elite)
-        if (tenant.user.role !== 'owner') {
-          tenant.user.role = 'explorer';
-          tenant.user.subscriptionStatus = 'canceled';
-          tenant.user.currentPeriodEnd = undefined;
-          tenant.user.stripeSubscriptionId = undefined;
-          tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('explorer');
-          tenant.user.updatedAt = new Date().toISOString();
-          persistTenantsToDisk();
-        }
-      } else if (event.type === 'invoice.payment_failed') {
-        if (tenant.user.role !== 'owner') {
-          const attemptCount = Number(obj.attempt_count || 1);
-          const nextAttempt = obj.next_payment_attempt;
-          if (attemptCount >= 3 || nextAttempt === null) {
-            tenant.user.role = 'explorer';
-            tenant.user.subscriptionStatus = 'canceled';
-            tenant.user.currentPeriodEnd = undefined;
-            tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('explorer');
-          } else {
-            tenant.user.subscriptionStatus = 'past_due';
-          }
-          tenant.user.updatedAt = new Date().toISOString();
-          persistTenantsToDisk();
-        }
-      }
-    }
-
-    res.json({ ok: true, received: true, eventType: event.type || 'unknown' });
-  });
+  if (!(app as any).__quorumRawWebhookMounted) {
+    app.post('/api/billing/webhook', (req: Request, res: Response) => {
+      handleStripeWebhookRequest(req, res);
+    });
+  }
 
   // -------------------------------------------------------------------------
   // MODULE 4: MULTI-TENANT AES-256-GCM BYOK KEY VAULT & ISOLATED PORTFOLIO
@@ -2102,9 +2611,9 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         res.json({
           ok: true,
           canProceed: true,
-          remainingCredits: 25,
+          remainingCredits: 0,
           isByokUnlimited: false,
-          statusBadgeText: '25 Starter Credits',
+          statusBadgeText: '0 AI Credits · Local Engine',
         });
         return;
       }
@@ -2112,6 +2621,8 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
       const check = evaluateAndDeductAiCredit({
         role: tenant.user.role,
         aiCreditsRemaining: tenant.user.aiCreditsRemaining,
+        monthlyAiCreditsRemaining: tenant.user.monthlyAiCreditsRemaining,
+        topUpAiCreditsRemaining: tenant.user.topUpAiCreditsRemaining,
         byokUnlimited: tenant.user.byokUnlimited,
         deductCount: 1,
       });
@@ -2123,6 +2634,8 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         return;
       }
 
+      tenant.user.monthlyAiCreditsRemaining = check.monthlyCreditsAfter;
+      tenant.user.topUpAiCreditsRemaining = check.topUpCreditsAfter;
       tenant.user.aiCreditsRemaining = check.remainingCreditsAfter;
       tenant.user.updatedAt = new Date().toISOString();
       persistTenantsToDisk();

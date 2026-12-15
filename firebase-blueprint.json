@@ -2,7 +2,7 @@
   "entities": {
     "UserAccount": {
       "title": "UserAccount",
-      "description": "Multi-tenant KRYPT TRADER SaaS user profile, subscription tier, and AI compute credit ledger.",
+      "description": "Multi-tenant QUORUM SaaS user profile, subscription tier, and AI compute credit ledger.",
       "type": "object",
       "properties": {
         "uid": {
@@ -27,7 +27,7 @@
         "role": {
           "type": "string",
           "description": "Subscription role tier.",
-          "enum": ["owner", "explorer", "pro", "autopilot", "lifetime"],
+          "enum": ["owner", "free", "pro", "quant", "desk"],
           "minLength": 3,
           "maxLength": 9
         },
@@ -44,7 +44,7 @@
         "subscriptionStatus": {
           "type": "string",
           "description": "Subscription lifecycle status.",
-          "enum": ["free", "active", "canceled", "lifetime"],
+          "enum": ["free", "active", "trialing", "past_due", "canceled", "none"],
           "minLength": 4,
           "maxLength": 8
         },
@@ -272,7 +272,7 @@
     },
     "OperatorProfile": {
       "title": "OperatorProfile",
-      "description": "Authenticated KRYPT TRADER operator preferences and runtime feature toggle state.",
+      "description": "Authenticated QUORUM operator preferences and runtime feature toggle state.",
       "type": "object",
       "properties": {
         "uid": {
@@ -424,7 +424,7 @@
         },
         "ticker": {
           "type": "string",
-          "description": "Kalshi contract ticker (e.g., KXBTC15M-26OCT21-T1530).",
+          "description": "Kalshi contract ticker (e.g., KXBTC15M-26DEC14-T1530).",
           "minLength": 2,
           "maxLength": 64,
           "pattern": "^[A-Z0-9_\\-]+$"
@@ -628,7 +628,7 @@
       "schema": {
         "$ref": "#/entities/UserAccount"
       },
-      "description": "Stores SaaS user accounts, roles (owner, explorer, pro, autopilot, lifetime), AI credits, and subscription status."
+      "description": "Stores SaaS user accounts, roles (owner, free, pro, quant, desk), AI credits, and subscription status."
     },
     "/user_secrets/{uid}": {
       "schema": {

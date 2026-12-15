@@ -6,9 +6,20 @@ import type { NextFunction, Request, Response } from 'express';
 // ---------------------------------------------------------------------------
 // 1. Canonical Constants & Allowlists
 // ---------------------------------------------------------------------------
-export const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'nasivemm@gmail.com')
-  .trim()
-  .toLowerCase();
+export function parseOwnerEmailAllowlist(
+  rawEnv?: string | null
+): string[] {
+  const source =
+    typeof rawEnv === 'string'
+      ? rawEnv
+      : process.env.OWNER_EMAIL || 'owner@quorums.ai.studio';
+  return source
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export const OWNER_EMAIL = parseOwnerEmailAllowlist()[0] || 'owner@quorums.ai.studio';
 
 export const ALLOWED_ORIGINS = new Set<string>([
   'https://ais-dev-4wfmkpfrgfk5ku5tlvj5zp-624915009532.us-east1.run.app',
@@ -21,10 +32,10 @@ export const ALLOWED_ORIGINS = new Set<string>([
 
 export const AUTHORITATIVE_PLAN_PRICES_CENTS = {
   pro: 2900,
-  autopilot: 9900,
-  lifetime: 29900,
-  credits_500: 900,
-  credits_2000: 2900,
+  quant: 9900,
+  desk: 29900,
+  credits_250: 900,
+  credits_1000: 2900,
 } as const;
 
 export type AuthoritativePlanId = keyof typeof AUTHORITATIVE_PLAN_PRICES_CENTS;
@@ -40,7 +51,7 @@ export const MAX_AI_OUTPUT_TOKENS = 512;
 export function isOwnerEmail(email?: string | null): boolean {
   const clean = (email || '').trim().toLowerCase();
   if (!clean) return false;
-  return clean === OWNER_EMAIL || clean === 'nasivemm@gmail.com';
+  return parseOwnerEmailAllowlist().includes(clean);
 }
 
 // ---------------------------------------------------------------------------
@@ -714,7 +725,7 @@ export async function verifyFirebaseIdToken(
 export interface AuthenticatedActor {
   uid: string;
   email: string;
-  role: 'owner' | 'explorer' | 'pro' | 'autopilot' | 'lifetime';
+  role: 'owner' | 'free' | 'pro' | 'quant' | 'desk' | 'explorer' | 'autopilot' | 'lifetime';
   authMethod:
     | 'firebase_id_token'
     | 'signed_session_cookie'
@@ -881,7 +892,7 @@ export function createSecurityShieldMiddleware(options: {
           (req as any).kryptAuth = {
             uid: fbVerified.uid,
             email,
-            role: isOwnerEmail(email) ? 'owner' : 'explorer',
+            role: isOwnerEmail(email) ? 'owner' : 'free',
             authMethod: 'firebase_id_token',
           } satisfies AuthenticatedActor;
         }
@@ -1143,10 +1154,10 @@ export function runLive27PointSecurityAudit(params?: {
     cookieString.includes('SameSite=Lax');
   const pricesOk =
     AUTHORITATIVE_PLAN_PRICES_CENTS.pro === 2900 &&
-    AUTHORITATIVE_PLAN_PRICES_CENTS.autopilot === 9900 &&
-    AUTHORITATIVE_PLAN_PRICES_CENTS.lifetime === 29900 &&
-    AUTHORITATIVE_PLAN_PRICES_CENTS.credits_500 === 900 &&
-    AUTHORITATIVE_PLAN_PRICES_CENTS.credits_2000 === 2900;
+    AUTHORITATIVE_PLAN_PRICES_CENTS.quant === 9900 &&
+    AUTHORITATIVE_PLAN_PRICES_CENTS.desk === 29900 &&
+    AUTHORITATIVE_PLAN_PRICES_CENTS.credits_250 === 900 &&
+    AUTHORITATIVE_PLAN_PRICES_CENTS.credits_1000 === 2900;
 
   const checks: SecurityCheckReportItem[] = [
     {

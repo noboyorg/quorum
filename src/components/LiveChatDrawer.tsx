@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useTelemetry } from '../context/TelemetryContext';
 import { useSaaS } from '../context/SaaSContext';
+import { FeatureGate } from './DataViews';
 import {
   deleteLiveFloorMessageFromFirestore,
   postLiveFloorMessageToFirestore,
@@ -1318,8 +1319,18 @@ export const LiveChatDrawer: React.FC<LiveChatDrawerProps> = ({
             data-testid="live-voice-panel"
             className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3.5 space-y-3.5"
           >
-            {/* Force $0.00 Local-Only AI Mode Guard */}
-            {telemetry.localOnlyAiMode ? (
+            {!saas.permissions.canUseVoiceCopilot ? (
+              <FeatureGate
+                allowed={false}
+                requiredTier="quant"
+                title="Voice Co-Pilot Requires Quant ($99/mo)"
+                description="Upgrade to Quant ($99/mo) or Desk ($299/mo) to unlock Gemini 4 Live Voice Co-Pilot (with $1.00/day hard spend fuse), BYOK execution, and Full 3D telemetry."
+                ctaLabel="Upgrade to Quant ($99/mo)"
+                testId="live-voice-quant-gate"
+              >
+                {null}
+              </FeatureGate>
+            ) : telemetry.localOnlyAiMode ? (
               <div
                 data-testid="live-voice-local-only-notice"
                 className="p-4 rounded-xl border border-amber-500/45 bg-amber-500/10 space-y-3"

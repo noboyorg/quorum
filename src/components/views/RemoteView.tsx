@@ -180,8 +180,8 @@ export const RemoteView: React.FC<RemoteViewProps> = ({
     }
   };
 
-  // Owner-only lock screen for non-owner visitors or non-owner preview roles
-  if (!isOwnerAuthorized) {
+  // Owner-only or Desk lock screen for non-owner visitors or lower preview roles
+  if (!isOwnerAuthorized || !permissions.canUseRemoteNode) {
     return (
       <section
         aria-label="Remote Companion Owner Lock"
@@ -198,16 +198,33 @@ export const RemoteView: React.FC<RemoteViewProps> = ({
           </div>
           <div className="space-y-1.5">
             <h1 className="text-lg font-bold text-[#F5F5F3]">
-              Remote &amp; Oracle Node Administration Locked
+              Remote Node &amp; VPS Administration Requires Desk ($299/mo)
             </h1>
             <p className="text-xs text-[#A1A09A] leading-relaxed">
-              This panel manages private Oracle Cloud VM routing, notification webhooks, and remote kill-switch controls. Access is restricted strictly to the verified workspace owner (<code>role === &apos;owner&apos;</code>).
+              This panel manages private Oracle Cloud VM routing, <code>quorum-bot.service</code> telemetry, notification webhooks, and remote kill-switch controls. Access requires Desk ($299/mo) or workspace owner privileges.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0D0D0C] border border-[#242422] font-mono-num text-[11px] text-[#A1A09A]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
             <span>Sensitive webhook URLs &amp; chat IDs are hidden and never sent to non-owner sessions.</span>
           </div>
+          {!permissions.canUseRemoteNode && (
+            <div>
+              <button
+                type="button"
+                data-testid="remote-unlock-desk-btn"
+                onClick={() =>
+                  openPricingModal(
+                    'Upgrade to Desk ($299/mo) for Remote Node / VPS setup & self-hosted scripts.',
+                    'desk'
+                  )
+                }
+                className="px-4 py-2 rounded bg-[#10B981] hover:bg-[#059669] text-[#04120a] font-mono-num text-xs font-bold cursor-pointer transition-colors"
+              >
+                Upgrade to Desk ($299/mo)
+              </button>
+            </div>
+          )}
         </div>
       </section>
     );

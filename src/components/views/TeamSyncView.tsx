@@ -39,6 +39,8 @@ import {
   formatHonestModelLabel,
   getRealAgentAccuracyPct,
 } from '../../utils/telemetryHelpers';
+import { useSaaS } from '../../context/SaaSContext';
+import { FeatureGate } from '../DataViews';
 
 interface TeamSyncViewProps {
   simState: SimulationState;
@@ -83,6 +85,7 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
   onNavigateToAgents,
 }) => {
   const telemetry = useTelemetry();
+  const { permissions } = useSaaS();
 
   const recentMarkets = useMemo(() => {
     const fromTelemetry = (telemetry.markets || []).map((mkt) => ({
@@ -382,6 +385,14 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
       className="h-full w-full overflow-y-auto bg-[var(--bg-canvas)] text-[var(--text-primary)] p-4 md:p-6 space-y-5 font-mono-num"
     >
       <DataSourceVerificationBanner compact />
+      <FeatureGate
+        allowed={permissions.canUseTeamSync}
+        requiredTier="desk"
+        title="Team Sync & Council Weight Collaboration Require Desk ($299/mo)"
+        description="Upgrade to Desk ($299/mo) for multi-seat Council weight consensus matrices, live scenario stress testing, and downloadable governance ledgers."
+        ctaLabel="Upgrade to Desk ($299/mo)"
+        testId="team-sync-desk-gate"
+      >
       {/* Top Header Bar */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div className="space-y-1">
@@ -529,7 +540,7 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                 setAskPriceOverrideCents(null);
                 setFairProbDeltaPct(0);
               }}
-              className="w-full max-w-[340px] px-3 py-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] text-xs text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[#10B981]"
+              className="w-full min-w-[260px] max-w-[380px] px-3 py-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] text-xs text-[var(--text-primary)] tabular-nums focus:outline-none focus:border-[#10B981]"
             >
               {recentMarkets.map((m, idx) => {
                 const edgeVal = Number((m.edge ?? 0).toFixed(1));
@@ -1161,7 +1172,7 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                   <th className="py-2 px-1 font-medium whitespace-nowrap">Model</th>
                   <th className="py-2 px-1 font-medium text-right whitespace-nowrap">Vote / Edge</th>
                   <th className="py-2 px-1.5 font-medium whitespace-nowrap">Weight</th>
-                  <th className="py-2 px-1 font-medium text-right whitespace-nowrap">Inf %</th>
+                  <th className="py-2 px-1.5 font-medium text-right whitespace-nowrap min-w-[54px]">Inf %</th>
                   <th className="py-2 pl-1 font-medium text-right whitespace-nowrap">Status</th>
                 </tr>
               </thead>
@@ -1477,6 +1488,7 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
           </table>
         </div>
       </div>
+      </FeatureGate>
     </section>
   );
 };

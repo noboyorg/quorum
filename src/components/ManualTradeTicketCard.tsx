@@ -1331,7 +1331,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
           }
 
           const res = await submitManualBotctlOrder({
-            uid: user?.id || 'usr_owner_negri_v14',
+            uid: user?.id || 'usr_operator_session',
             action,
             market: activeMarket.ticker,
             leg,
@@ -1523,11 +1523,18 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                       ? series.replace('KX', '').replace('15M', ' 15m')
                       : series}
                   </span>
-                  {mkt && (
-                    <span className="ml-1.5 text-[10px] text-[#6E6D68]">
-                      Y:{mkt.yes_ask_cents}¢ / N:{Math.max(1, 100 - mkt.yes_ask_cents)}¢
-                    </span>
-                  )}
+                  {mkt && (() => {
+                    const normalizedYes = Math.max(
+                      1,
+                      Math.min(99, Math.round(mkt.yes_ask_cents || mkt.last_price_cents || 50))
+                    );
+                    const normalizedNo = 100 - normalizedYes;
+                    return (
+                      <span className="ml-1.5 text-[10px] text-[#6E6D68]">
+                        Y:{normalizedYes}¢ / N:{normalizedNo}¢
+                      </span>
+                    );
+                  })()}
                 </button>
               );
             })}
@@ -1800,7 +1807,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               ) : actionMode !== 'SELL_CLOSE' && !affordability.affordable ? (
                 <span>Insufficient Cash (${telemetry.cashUsd.toFixed(2)})</span>
               ) : !permissions.canExecuteManualAndAutoOrders ? (
-                'Upgrade to Autopilot ($79/mo) to execute'
+                'Upgrade to Quant ($99/mo) to execute'
               ) : submitting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="bgGlow1" cx="78%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.26" />
+      <stop offset="55%" stop-color="#06B6D4" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0D0D0C" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bgGlow2" cx="18%" cy="82%" r="45%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#0D0D0C" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="55%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#A855F7" />
+    </linearGradient>
+    <linearGradient id="wordmarkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1F2421" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="#0D0D0C" />
+  <rect width="1200" height="630" fill="url(#grid)" opacity="0.55" />
+  <rect width="1200" height="630" fill="url(#bgGlow1)" />
+  <rect width="1200" height="630" fill="url(#bgGlow2)" />
+  <rect x="0" y="0" width="1200" height="6" fill="url(#accentBar)" />
+
+  <!-- Top Pill -->
+  <rect x="72" y="64" width="376" height="36" rx="18" fill="#141413" stroke="#10B981" stroke-opacity="0.5" />
+  <circle cx="96" cy="82" r="5" fill="#10B981" />
+  <text x="112" y="87" fill="#D1FAE5" font-family="JetBrains Mono, ui-monospace, monospace" font-size="15" font-weight="600" letter-spacing="1.2">
+    KALSHI 15M QUANT TERMINAL · v3.4
+  </text>
+
+  <!-- Main Wordmark -->
+  <text x="70" y="218" fill="url(#wordmarkGrad)" font-family="Plus Jakarta Sans, Space Grotesk, Arial, sans-serif" font-size="112" font-weight="800" letter-spacing="-3">
+    QUORUM
+  </text>
+  <text x="72" y="274" fill="#F5F5F3" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="34" font-weight="600">
+    6-Agent AI Council &amp; Post-Fee EV Execution
+  </text>
+  <text x="72" y="320" fill="#A1A09A" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="400">
+    Real-time 2s market scanning · 25¢–68¢ band guard · Parabolic fee math · RSA-PSS proxy
+  </text>
+
+  <!-- Feature / Metric Cards Row -->
+  <g transform="translate(72, 378)">
+    <rect x="0" y="0" width="248" height="122" rx="16" fill="#141413" stroke="#242422" stroke-width="1.5" />
+    <text x="22" y="36" fill="#A1A09A" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600">COUNCIL CONSENSUS</text>
+    <text x="22" y="76" fill="#10B981" font-family="JetBrains Mono, monospace" font-size="30" font-weight="700">6 AGENTS</text>
+    <text x="22" y="102" fill="#D4D4D0" font-family="JetBrains Mono, monospace" font-size="13">4-of-6 Quorum Required</text>
+
+    <rect x="268" y="0" width="256" height="122" rx="16" fill="#141413" stroke="#242422" stroke-width="1.5" />
+    <text x="290" y="36" fill="#A1A09A" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600">NET EDGE GUARD</text>
+    <text x="290" y="76" fill="#22D3EE" font-family="JetBrains Mono, monospace" font-size="30" font-weight="700">+3.5¢ MIN</text>
+    <text x="290" y="102" fill="#D4D4D0" font-family="JetBrains Mono, monospace" font-size="13">0.07 × P × (1−P) Post-Fee</text>
+
+    <rect x="544" y="0" width="248" height="122" rx="16" fill="#141413" stroke="#242422" stroke-width="1.5" />
+    <text x="566" y="36" fill="#A1A09A" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600">STARTER SANDBOX</text>
+    <text x="566" y="76" fill="#F5F5F3" font-family="JetBrains Mono, monospace" font-size="30" font-weight="700">$0 FREE SIM</text>
+    <text x="566" y="102" fill="#D4D4D0" font-family="JetBrains Mono, monospace" font-size="13">Try Before Live Keys</text>
+
+    <rect x="812" y="0" width="244" height="122" rx="16" fill="#10B981" fill-opacity="0.14" stroke="#10B981" stroke-opacity="0.65" stroke-width="1.5" />
+    <text x="834" y="36" fill="#6EE7B7" font-family="JetBrains Mono, monospace" font-size="14" font-weight="600">KALSHI SIGN-UP BONUS</text>
+    <text x="834" y="76" fill="#10B981" font-family="JetBrains Mono, monospace" font-size="26" font-weight="700">KRYPTNEGRI</text>
+    <text x="834" y="102" fill="#ECFDF5" font-family="JetBrains Mono, monospace" font-size="13">AES-256-GCM Server Vault</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="72" y="572" fill="#94A3B8" font-family="JetBrains Mono, monospace" font-size="16" font-weight="600">
+    https://quorums.ai.studio · Non-Custodial Analytics &amp; Automated Execution Interface
+  </text>
+</svg>

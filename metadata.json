@@ -1,5 +1,5 @@
 {
-  "name": "Remix KRYPT TRADER",
+  "name": "QUORUM",
   "description": "Autonomous prediction-market and crypto trading bot with interactive 3D WebGL \u0026 physics simulation hub.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": [

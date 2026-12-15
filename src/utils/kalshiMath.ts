@@ -12,6 +12,8 @@
  *   Loss (  0¢ settlement): -p * count - feeUsd
  */
 
+import { calcKalshiFeeDollars } from '../../shared/kalshiMath';
+
 export const KALSHI_TAKER_FEE_RATE = 0.07;
 
 export function roundUsd(value: number): number {
@@ -40,17 +42,19 @@ export function calcKalshiFeeCents(priceCents: number, count = 1): number {
   if (qty <= 0) return 0;
   const rawPrice = Math.round(Number(priceCents));
   if (!Number.isFinite(rawPrice) || rawPrice <= 0 || rawPrice >= 100) return 0;
-  // Exact integer numerator: 7 * qty * priceCents * (100 - priceCents) / 10000
-  // Avoids IEEE-754 drift (e.g. 0.07 * 25 * 0.4 * 0.6 * 100 === 42.00000000000001 -> 43)
-  const exactNumerator = 7 * qty * rawPrice * (100 - rawPrice);
-  return Math.max(1, Math.ceil(exactNumerator / 10000));
+  return Math.max(1, Math.round(calcKalshiFeeDollars(rawPrice, qty) * 100));
 }
 
 /**
  * Exact Kalshi taker fee in USD: Math.ceil(0.07 * count * p * (1 - p) * 100) / 100.
  */
 export function calcKalshiFee(priceCents: number, count = 1): number {
-  return Number((calcKalshiFeeCents(priceCents, count) / 100).toFixed(2));
+  const qty = Math.floor(Number(count) || 0);
+  const rawPrice = Math.round(Number(priceCents));
+  if (qty <= 0 || !Number.isFinite(rawPrice) || rawPrice <= 0 || rawPrice >= 100) {
+    return 0;
+  }
+  return calcKalshiFeeDollars(rawPrice, qty);
 }
 
 export interface KalshiOrderCostBreakdown {

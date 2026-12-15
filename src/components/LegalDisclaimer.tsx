@@ -1,6 +1,6 @@
 import React from 'react';
 
-// Legal cover for Krypt Trader (synced from v1-readonly legal-disclaimer.md).
+// Legal cover for QUORUM (synced from legal-disclaimer.md).
 // Footer line is visible on every view; the full 9-section disclaimer opens as a modal
 // when clicking "Full disclaimer" in the footer or from the Privacy & Compliance view.
 

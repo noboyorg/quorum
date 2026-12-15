@@ -62,6 +62,7 @@ import {
 } from './src/simulation/engine.ts';
 import {
   registerSaaSMultiTenantRoutes,
+  registerStripeWebhookRawRoute,
   resolveSessionCookieActor,
   resolveSessionTokenActor,
 } from './server/saasBackend.ts';
@@ -767,6 +768,9 @@ async function startServer() {
     })
   );
 
+  // Raw-body Stripe webhook MUST be mounted BEFORE express.json() so HMAC verifies raw bytes
+  registerStripeWebhookRawRoute(app);
+
   // Task 19 & Task 8: Restrict JSON body size strictly to 32kb & block NoSQL/SQL/prototype payload keys
   app.use(express.json({ limit: MAX_JSON_BODY_LIMIT }));
   app.use(createBodyInjectionGuardMiddleware());
@@ -956,9 +960,9 @@ async function startServer() {
     }
   );
 
-  // 1. POST /api/keys/kalshi — Save Kalshi Key ID + PEM (chmod 600) & run HONEST signed GET /trade-api/v2/portfolio/balance test
+  // 1. POST /api/keys/kalshi & /api/kalshi/verify — Save Kalshi Key ID + PEM (chmod 600) & run HONEST signed GET /trade-api/v2/portfolio/balance test
   app.post(
-    '/api/keys/kalshi',
+    ['/api/keys/kalshi', '/api/kalshi/verify'],
     requireOwnerRoleActor,
     requireRateLimitBucket('auth_keys'),
     async (req, res) => {
@@ -2474,8 +2478,8 @@ async function startServer() {
     }
   });
 
-  // 3) GET /api/markets/live — Remote Oracle VM -> Live Kalshi Public REST API (3s cache) -> fallback to markets-live.json
-  app.get('/api/markets/live', async (req, res, next) => {
+  // 3) GET /api/markets/live & /api/kalshi/markets — Remote Oracle VM -> Live Kalshi Public REST API (3s cache) -> fallback to markets-live.json
+  app.get(['/api/markets/live', '/api/kalshi/markets'], async (req, res, next) => {
     try {
       const remote = await proxyToRemoteOracleNode('/api/markets/live', {
         method: 'GET',
@@ -2865,9 +2869,9 @@ async function startServer() {
     }
   );
 
-  // Strict Kalshi Order Submission Endpoint (/api/orders & /api/kalshi/orders)
+  // Strict Kalshi Order Submission Endpoint (/api/orders, /api/kalshi/orders, /api/kalshi/order)
   app.post(
-    ['/api/orders', '/api/kalshi/orders'],
+    ['/api/orders', '/api/kalshi/orders', '/api/kalshi/order'],
     requireAuthenticatedActor,
     requireRateLimitBucket('orders'),
     async (req, res, next) => {
@@ -3066,9 +3070,9 @@ async function startServer() {
     }
   );
 
-  // Signed Kalshi Trade API v2 Cancel Order Endpoint (DELETE /api/kalshi/orders/:orderId)
+  // Signed Kalshi Trade API v2 Cancel Order Endpoint (DELETE /api/kalshi/orders/:orderId & /api/kalshi/order/:orderId)
   app.delete(
-    '/api/kalshi/orders/:orderId',
+    ['/api/kalshi/orders/:orderId', '/api/kalshi/order/:orderId'],
     requireAuthenticatedActor,
     requireRateLimitBucket('orders'),
     async (req, res, next) => {
@@ -3429,7 +3433,7 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
   });
 
   app.post(
-    '/api/council/evaluate',
+    ['/api/council/evaluate', '/api/ai/council'],
     requireAuthenticatedActor,
     requireRateLimitBucket('ai_chat'),
     async (req, res) => {
@@ -3627,7 +3631,7 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
 
   // Quorum Live Voice (gemini-4-live): inspect authenticated session readiness & $1.00/day credit spend guard
   app.get(
-    '/api/live-voice/session',
+    ['/api/live-voice/session', '/api/voice/session'],
     requireAuthenticatedActor,
     requireRateLimitBucket('ai_chat'),
     (req, res) => {
@@ -3658,7 +3662,7 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
 
   // Quorum Live Voice (gemini-4-live): issues short-lived single-use session token for server-proxied WebSocket handshake
   app.post(
-    '/api/live-voice/session',
+    ['/api/live-voice/session', '/api/voice/session'],
     requireAuthenticatedActor,
     requireRateLimitBucket('ai_chat'),
     (req, res) => {

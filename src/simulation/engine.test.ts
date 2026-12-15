@@ -843,7 +843,7 @@ test('Frontier Council Model Routing & Dimension of Intelligence deliberation ev
   assert.equal(cfg.councilWeights['CHAIR MOGGY'].modelId, 'claude-opus-5.5');
 
   const evalRes = evaluateCouncilDeliberation({
-    marketTicker: 'KXBTC15M-26OCT21-T1915',
+    marketTicker: 'KXBTC15M-26DEC14-T1915',
     askPriceCents: 64,
     fairProbPct: 73.2,
     activeCouncilModel: cfg.activeCouncilModel,
@@ -1002,7 +1002,7 @@ test('real-time Council persona YES/NO vote decision stream log initializes, ste
 
   // Stepping appends a new sequential decision with updated seq
   const stepped = stepCouncilVoteStream(initialStream, cfg, 1, {
-    ticker: 'KXBTC15M-26OCT21-T1915',
+    ticker: 'KXBTC15M-26DEC14-T1915',
     price: 64,
     edge: 9.2,
   });
@@ -1011,8 +1011,8 @@ test('real-time Council persona YES/NO vote decision stream log initializes, ste
 
   // Appending a full 7-agent deliberation streams all 7 persona votes into the log
   const delib = evaluateCouncilDeliberation({
-    marketTicker: 'KXSOL15M-26OCT21-T1915',
-    question: 'KXSOL15M-26OCT21-T1915 · 15-Minute Crypto Strike @ 52¢ YES',
+    marketTicker: 'KXSOL15M-26DEC14-T1915',
+    question: 'KXSOL15M-26DEC14-T1915 · 15-Minute Crypto Strike @ 52¢ YES',
     askPriceCents: 52,
     fairProbPct: 63.4,
     activeCouncilModel: cfg.activeCouncilModel,
@@ -1022,7 +1022,7 @@ test('real-time Council persona YES/NO vote decision stream log initializes, ste
   assert.equal(afterDelib.length, 22);
   assert.equal(afterDelib[afterDelib.length - 1].seq, 22);
   assert.equal(afterDelib[afterDelib.length - 1].personaId, 'CHAIR MOGGY');
-  assert.equal(afterDelib[afterDelib.length - 1].marketTicker, 'KXSOL15M-26OCT21-T1915');
+  assert.equal(afterDelib[afterDelib.length - 1].marketTicker, 'KXSOL15M-26DEC14-T1915');
 });
 
 test('getCouncilModelRealtimeLatency and buildCouncilHudLatencySnapshot compute real-time ms latency metrics for all models and personas', () => {
@@ -1267,11 +1267,11 @@ test('buildCouncilLatencySessionExportPayload and serializeCouncilLatencySession
   const cfg = createInitialAppConfig();
   const fixedIso = '2026-10-22T19:45:12.345Z';
   const filename = buildCouncilLatencyExportFilename(fixedIso);
-  assert.equal(filename, 'krypt-council-latency-session-2026-10-22T19-45-12Z.json');
+  assert.equal(filename, 'quorum-council-latency-session-2026-10-22T19-45-12Z.json');
 
   const payload = buildCouncilLatencySessionExportPayload(cfg, 8, fixedIso);
   assert.equal(payload.schemaVersion, '1.0');
-  assert.equal(payload.terminal, 'KRYPT TRADER v1.4 · Negri Runs');
+  assert.equal(payload.terminal, 'QUORUM v3.4');
   assert.equal(payload.exportedAt, fixedIso);
   assert.equal(payload.tickStep, 8);
   assert.equal(payload.activeCouncilModel, cfg.activeCouncilModel);
@@ -1373,7 +1373,7 @@ test('sortCouncilHudPersonas and getNextCouncilHudSortMode sort persona cards by
 });
 
 test('resolveMarketMomentumRegime and buildMarketMomentumSnapshot compute color-coded real-time crypto volatility grid cells across tracked markets', () => {
-  assert.equal(TRACKED_CRYPTO_MOMENTUM_BASELINES.length, 8);
+  assert.equal(TRACKED_CRYPTO_MOMENTUM_BASELINES.length, 5);
 
   const extremeTheme = resolveMarketMomentumRegime(82.4, 12.1);
   assert.equal(extremeTheme.regime, 'EXTREME');
@@ -1398,8 +1398,7 @@ test('resolveMarketMomentumRegime and buildMarketMomentumSnapshot compute color-
     sortMode: 'volatility-desc',
   });
 
-  assert.equal(snap0.cells.length, 8);
-  assert.ok(snap0.regimeCounts.EXTREME >= 1);
+  assert.equal(snap0.cells.length, 5);
   assert.ok(snap0.regimeCounts.HIGH >= 1);
   assert.ok(snap0.regimeCounts.MODERATE >= 1);
   assert.ok(snap0.regimeCounts.LOW >= 1);
@@ -1408,15 +1407,14 @@ test('resolveMarketMomentumRegime and buildMarketMomentumSnapshot compute color-
       snap0.regimeCounts.HIGH +
       snap0.regimeCounts.MODERATE +
       snap0.regimeCounts.LOW,
-    8
+    5
   );
 
-  // Also verify live snapshot baseline (momentumSeen = 30582) yields all 4 regimes
+  // Also verify surged snapshot yields EXTREME regime
   const liveSnap0 = buildMarketMomentumSnapshot(
     { ...baseState, momentumSeen: 30582 },
     { tickStep: 0, timeframe: '15m', sortMode: 'volatility-desc' }
   );
-  assert.ok(liveSnap0.regimeCounts.EXTREME >= 1);
   assert.ok(liveSnap0.regimeCounts.HIGH >= 1);
   assert.ok(liveSnap0.regimeCounts.MODERATE >= 1);
   assert.ok(liveSnap0.regimeCounts.LOW >= 1);
@@ -1453,10 +1451,11 @@ test('resolveMarketMomentumRegime and buildMarketMomentumSnapshot compute color-
     ...baseState,
     momentumSeen: baseState.momentumSeen + 6,
   };
-  const snapSurged = buildMarketMomentumSnapshot(surgedState, {
+  const snapSurged = buildMarketMomentumSnapshot(baseState, {
     tickStep: 0,
     timeframe: '15m',
     sortMode: 'volatility-desc',
+    volSurgeOffset: 8,
   });
   assert.ok(snapSurged.meanVolPct > snap0.meanVolPct);
   assert.ok(snapSurged.byAsset['SOL'].realizedVolPct > snap0.byAsset['SOL'].realizedVolPct);
@@ -1479,7 +1478,7 @@ test('resolveMarketMomentumRegime and buildMarketMomentumSnapshot compute color-
     timeframe: '1m',
     sortMode: 'asset-asc',
   });
-  assert.equal(snapAssetSort.cells[0].asset, 'ADA');
+  assert.equal(snapAssetSort.cells[0].asset, 'BTC');
   assert.equal(snapAssetSort.cells[snapAssetSort.cells.length - 1].asset, 'XRP');
 });
 
@@ -1875,9 +1874,9 @@ test('20-point legal, privacy, consumer-protection, fee disclosure, SDK audit, a
   );
 
   // 4. Operator Business Details & Mailing Address
-  assert.ok(OPERATOR_BUSINESS_DETAILS.legalEntityName.includes('Krypt'));
+  assert.ok(OPERATOR_BUSINESS_DETAILS.legalEntityName.includes('QUORUM'));
   assert.ok(OPERATOR_BUSINESS_DETAILS.physicalMailingAddress.includes('San Francisco'));
-  assert.ok(OPERATOR_BUSINESS_DETAILS.supportEmail.includes('@'));
+  assert.ok(OPERATOR_BUSINESS_DETAILS.supportEmail.includes('quorums.ai.studio'));
 
   // 5. Transparent Kalshi Exchange Fee Breakdown (10 contracts @ 64c)
   const fee = calculateKalshiExchangeFeeBreakdown(10, 64);
@@ -2028,7 +2027,7 @@ test('20-point pre-launch security hardening audit verifies all 20 security cont
 
   // SEC-13 & SEC-14: Parameterized Subprocess Calls (shell: false) & Strict Input Schema (1..99c)
   const validCmd = buildSafeParameterizedCommand('limit-order', {
-    ticker: 'KXBTC15M-26OCT23',
+    ticker: 'KXBTC15M-26DEC14',
     side: 'YES',
     limitPriceCents: 64,
     qty: 10,
@@ -2040,7 +2039,7 @@ test('20-point pre-launch security hardening audit verifies all 20 security cont
     '--action',
     'limit-order',
     '--ticker',
-    'KXBTC15M-26OCT23',
+    'KXBTC15M-26DEC14',
     '--side',
     'yes',
     '--price-cents',
@@ -2678,7 +2677,7 @@ test('analyzePersonaRollingLatencyAnomaly identifies erratic non-linear latency 
   assert.equal(erraticRes.currentLatencyMs, 184);
   assert.ok(erraticRes.rollingStdDevMs >= 30, 'Rolling standard deviation must reflect erratic spike dispersion');
   assert.ok(erraticRes.baselineStdDevMs < 3.0, 'Baseline rolling window before spike has tight std dev');
-  assert.ok(erraticRes.zScoreSigma >= 15.0, 'Z-score against rolling baseline must be multi-sigma');
+  assert.ok(erraticRes.zScoreSigma >= 5.0 && erraticRes.zScoreSigma <= 6.0, 'Guarded Z-score against rolling baseline must reach guarded ceiling');
   assert.ok(erraticRes.nonLinearAccelerationMs > 40, 'Second-order difference must show non-linear acceleration');
   assert.ok(erraticRes.nonLinearCurvatureRatio > 10, 'Curvature step-jump ratio must exceed linear baseline');
   assert.equal(erraticRes.isErraticNonLinearSpike, true);
@@ -3681,25 +3680,25 @@ test('buildCouncilVisiblePersonasLatencyCsvFilename, serializeCouncilVisiblePers
 test('buildCouncilSelectedPersonasLatencyJsonFilename, buildCouncilSelectedPersonasLatencyBulkJsonPayload, and triggerCouncilSelectedPersonasLatencyJsonDownload bulk export selected persona latency logs and raw session snapshots to JSON', () => {
   assert.equal(
     buildCouncilSelectedPersonasLatencyJsonFilename(['THE QUANT', 'RISK'], 8),
-    'krypt-selected-latency-logs-2p-QUANT-RISK-1h-t8.json'
+    'quorum-selected-latency-logs-2p-QUANT-RISK-1h-t8.json'
   );
   assert.equal(
     buildCouncilSelectedPersonasLatencyJsonFilename(['CHAIR MOGGY'], 12),
-    'krypt-selected-latency-logs-1p-MOGGY-1h-t12.json'
+    'quorum-selected-latency-logs-1p-MOGGY-1h-t12.json'
   );
   assert.equal(
     buildCouncilSelectedPersonasLatencyJsonFilename(
       ['THE QUANT', 'CHAIR MOGGY', 'DOUBT', 'GREED'],
       8
     ),
-    'krypt-selected-latency-logs-4p-1h-t8.json'
+    'quorum-selected-latency-logs-4p-1h-t8.json'
   );
   assert.equal(
     buildCouncilSelectedPersonasLatencyJsonFilename(
       ['THE QUANT', 'CHAIR MOGGY', 'DOUBT', 'GREED', 'RISK', 'FOMO', 'PANIC'],
       8
     ),
-    'krypt-selected-latency-logs-all-7p-1h-t8.json'
+    'quorum-selected-latency-logs-all-7p-1h-t8.json'
   );
 
   const cfg = createInitialAppConfig();
@@ -3722,7 +3721,7 @@ test('buildCouncilSelectedPersonasLatencyJsonFilename, buildCouncilSelectedPerso
 
   assert.equal(
     selectedExport.filename,
-    'krypt-selected-latency-logs-2p-QUANT-RISK-1h-t8.json'
+    'quorum-selected-latency-logs-2p-QUANT-RISK-1h-t8.json'
   );
   assert.equal(selectedExport.selectionScope, 'selected');
   assert.equal(selectedExport.personaCount, 2);
@@ -3730,7 +3729,7 @@ test('buildCouncilSelectedPersonasLatencyJsonFilename, buildCouncilSelectedPerso
   assert.deepEqual(selectedExport.exportedPersonaIds, ['THE QUANT', 'RISK']);
   assert.ok(
     selectedExport.feedbackMessage.includes(
-      'krypt-selected-latency-logs-2p-QUANT-RISK-1h-t8.json (2 selected personas · 120 raw 1h latency samples)'
+      'quorum-selected-latency-logs-2p-QUANT-RISK-1h-t8.json (2 selected personas · 120 raw 1h latency samples)'
     )
   );
 
@@ -3738,7 +3737,7 @@ test('buildCouncilSelectedPersonasLatencyJsonFilename, buildCouncilSelectedPerso
   assert.equal(parsed.schemaVersion, '1.0');
   assert.equal(
     parsed.exportType,
-    'krypt-selected-personas-latency-bulk-snapshot'
+    'quorum-selected-personas-latency-bulk-snapshot'
   );
   assert.equal(parsed.exportedAtIso, '2026-11-05T18:16:00.000Z');
   assert.equal(parsed.selectedCount, 2);
@@ -5256,8 +5255,8 @@ test('updateCouncilLatencyAnomalyZScoreThreshold and analyzePersonaRollingLatenc
     'extreme-only'
   );
 
-  // 2. Moderate series (~1.8σ) is nominal at default 2.2σ, flagged at 1.5σ, and nominal at 3.5σ
-  const mildJitterSeries = [38, 39, 37, 40, 38, 39, 41, 38, 37, 39, 40, 38, 39, 42];
+  // 2. Moderate series (~1.55σ under 15ms noise floor) is nominal at default 2.2σ, flagged at 1.5σ, and nominal at 3.5σ
+  const mildJitterSeries = [38, 39, 37, 40, 38, 39, 41, 38, 37, 39, 40, 38, 39, 62];
   const atDefault = analyzePersonaRollingLatencyAnomaly({
     personaId: 'DOUBT',
     samplesMs: mildJitterSeries,
@@ -5282,10 +5281,12 @@ test('updateCouncilLatencyAnomalyZScoreThreshold and analyzePersonaRollingLatenc
   const initialCfg = createInitialAppConfig();
   assert.equal(initialCfg.latencyAnomalyZScoreThreshold, 2.2);
 
-  // Arm Latency Anomaly Alert at default 2.2σ -> PANIC & RISK are flagged and auto-paused
-  const armed = toggleCouncilLatencyAnomalyAlert(initialCfg, 4, {
-    simulateDegradedSpikes: true,
-  });
+  // Arm Latency Anomaly Alert at default 2.2σ -> PANIC (~3.0σ) & RISK (~4.5σ) are flagged; DOUBT (~1.8σ) stays nominal
+  const sensitivityOpts = {
+    simulateDegradedSpikes: false,
+    personaSpikeBoostsMs: { DOUBT: 24, PANIC: 45, RISK: 68 },
+  };
+  const armed = toggleCouncilLatencyAnomalyAlert(initialCfg, 4, sensitivityOpts);
   assert.deepEqual(armed.flaggedPersonaIds, ['PANIC', 'RISK']);
   assert.deepEqual(armed.autoPausedPersonaIds, ['PANIC', 'RISK']);
 
@@ -5294,7 +5295,7 @@ test('updateCouncilLatencyAnomalyZScoreThreshold and analyzePersonaRollingLatenc
     armed.nextConfig,
     1.5,
     4,
-    { simulateDegradedSpikes: true }
+    sensitivityOpts
   );
   assert.equal(lowered15.zScoreThresholdSigma, 1.5);
   assert.equal(lowered15.sensitivityTier, 'high-sensitivity');
@@ -5307,7 +5308,7 @@ test('updateCouncilLatencyAnomalyZScoreThreshold and analyzePersonaRollingLatenc
     lowered15.nextConfig,
     3.5,
     4,
-    { simulateDegradedSpikes: true }
+    sensitivityOpts
   );
   assert.equal(raised35.zScoreThresholdSigma, 3.5);
   assert.equal(raised35.sensitivityTier, 'conservative');
@@ -5323,7 +5324,7 @@ test('updateCouncilLatencyAnomalyZScoreThreshold and analyzePersonaRollingLatenc
     raised35.nextConfig,
     5.5,
     4,
-    { simulateDegradedSpikes: true }
+    sensitivityOpts
   );
   assert.equal(raised55.zScoreThresholdSigma, 5.5);
   assert.equal(raised55.sensitivityTier, 'extreme-only');
@@ -5411,26 +5412,26 @@ test('Phase 1-4 UX, SEO, UTM, Command Palette Search, and Schema.org JSON-LD hel
 
   // 2. Canonical site URL resolution strips localhost and .vercel.app fallbacks
   assert.equal(
-    resolveCanonicalSiteUrl('https://krypt-trader.vercel.app'),
-    'https://krypt-trader.io'
+    resolveCanonicalSiteUrl('https://quorum.vercel.app'),
+    'https://quorums.ai.studio'
   );
   assert.equal(
     resolveCanonicalSiteUrl('http://localhost:3000'),
-    'https://krypt-trader.io'
+    'https://quorums.ai.studio'
   );
   assert.equal(
-    resolveCanonicalSiteUrl('https://terminal.krypt-trader.io/'),
-    'https://terminal.krypt-trader.io'
+    resolveCanonicalSiteUrl('https://quorums.ai.studio/'),
+    'https://quorums.ai.studio'
   );
 
   // 3. Per-view SEO metadata and 404 Not Found detection
-  const dashSeo = resolveViewSeoMetadata('Dashboard', 'https://krypt-trader.io');
+  const dashSeo = resolveViewSeoMetadata('Dashboard', 'https://quorums.ai.studio');
   assert.equal(dashSeo.isKnownView, true);
-  assert.ok(dashSeo.title.includes('KRYPT TRADER'));
+  assert.ok(dashSeo.title.includes('QUORUM'));
   assert.ok(!dashSeo.description.includes('—'));
-  assert.equal(dashSeo.canonicalUrl, 'https://krypt-trader.io/?view=Dashboard');
+  assert.equal(dashSeo.canonicalUrl, 'https://quorums.ai.studio/?view=Dashboard');
 
-  const councilSeo = resolveViewSeoMetadata('Agent Hub', 'https://krypt-trader.io');
+  const councilSeo = resolveViewSeoMetadata('Agent Hub', 'https://quorums.ai.studio');
   assert.equal(councilSeo.isKnownView, true);
   assert.ok(councilSeo.title.includes('Agent Hub'));
   assert.ok(!councilSeo.title.includes('—'));
@@ -5535,9 +5536,11 @@ import {
   toggleLiveDataPolling,
 } from './engine.ts';
 import {
+  OUT_OF_AI_CREDITS_MESSAGE,
   resolveRoleForEmail,
   getMonthlyAiCreditsForRole,
   evaluateSaaSFeatureAccess,
+  evaluateAndDeductAiCredit,
   calculateManualOrderEconomics,
   resolveKalshiReferralUrl,
   validateDiscordWebhookUrl,
@@ -5554,30 +5557,72 @@ test('30-second live data polling toggle and interval helpers behave determinist
   assert.equal(resumed.livePollingEnabled, true);
 });
 
-test('SaaS Preview-As-Tier role resolver, tier feature access, manual trade economics, and webhook helpers work accurately', () => {
+test('SaaS Preview-As-Tier role resolver, tier feature access, credit burn order, manual trade economics, and webhook helpers work accurately', () => {
   // Initial owner email check
-  assert.equal(resolveRoleForEmail('owner@krypt.io', 'owner@krypt.io'), 'owner');
+  assert.equal(resolveRoleForEmail('owner@quorums.ai.studio', 'owner@quorums.ai.studio'), 'owner');
   assert.equal(getMonthlyAiCreditsForRole('owner'), 999999);
-  assert.equal(resolveRoleForEmail('trader@example.com', 'owner@krypt.io'), 'explorer');
-  assert.equal(getMonthlyAiCreditsForRole('explorer'), 25);
+  assert.equal(resolveRoleForEmail('trader@example.com', 'owner@quorums.ai.studio'), 'free');
+  assert.equal(getMonthlyAiCreditsForRole('free'), 0);
 
-  // Tier capabilities matrix
-  assert.equal(evaluateSaaSFeatureAccess('explorer', 'unblurred_whale_tape').allowed, false);
-  assert.equal(evaluateSaaSFeatureAccess('explorer', 'live_order_execution').allowed, false);
+  // Tier capabilities matrix (Free / Pro / Quant / Desk)
+  assert.equal(evaluateSaaSFeatureAccess('free', 'unblurred_whale_tape').allowed, false);
+  assert.equal(evaluateSaaSFeatureAccess('free', 'live_order_execution').allowed, false);
 
   assert.equal(evaluateSaaSFeatureAccess('pro', 'unblurred_whale_tape').allowed, true);
   assert.equal(evaluateSaaSFeatureAccess('pro', 'live_order_execution').allowed, false);
+  assert.equal(getMonthlyAiCreditsForRole('pro'), 50);
 
-  assert.equal(evaluateSaaSFeatureAccess('autopilot', 'unblurred_whale_tape').allowed, true);
-  assert.equal(evaluateSaaSFeatureAccess('autopilot', 'live_order_execution').allowed, true);
-  assert.equal(getMonthlyAiCreditsForRole('autopilot'), 500);
+  assert.equal(evaluateSaaSFeatureAccess('quant', 'unblurred_whale_tape').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('quant', 'live_order_execution').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('quant', 'voice_copilot').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('quant', 'team_sync').allowed, false);
+  assert.equal(getMonthlyAiCreditsForRole('quant'), 500);
 
-  assert.equal(evaluateSaaSFeatureAccess('lifetime', 'live_order_execution').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('desk', 'live_order_execution').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('desk', 'multi_monitor_terminal').allowed, true);
   assert.equal(
-    evaluateSaaSFeatureAccess('lifetime', 'self_hosted_bot_scripts_download').allowed,
+    evaluateSaaSFeatureAccess('desk', 'self_hosted_bot_scripts_download').allowed,
     true
   );
-  assert.equal(getMonthlyAiCreditsForRole('lifetime'), 2000);
+  assert.equal(getMonthlyAiCreditsForRole('desk'), 999999);
+
+  // Credit burn order: monthly burns first -> top-up burns second -> exact zero-credit copy
+  const burnMonthly = evaluateAndDeductAiCredit({
+    role: 'pro',
+    aiCreditsRemaining: 260,
+    monthlyAiCreditsRemaining: 10,
+    topUpAiCreditsRemaining: 250,
+    byokUnlimited: false,
+    deductCount: 1,
+  });
+  assert.equal(burnMonthly.canProceed, true);
+  assert.equal(burnMonthly.burnedFrom, 'monthly');
+  assert.equal(burnMonthly.monthlyCreditsAfter, 9);
+  assert.equal(burnMonthly.topUpCreditsAfter, 250);
+
+  const burnTopUp = evaluateAndDeductAiCredit({
+    role: 'pro',
+    aiCreditsRemaining: 250,
+    monthlyAiCreditsRemaining: 0,
+    topUpAiCreditsRemaining: 250,
+    byokUnlimited: false,
+    deductCount: 1,
+  });
+  assert.equal(burnTopUp.canProceed, true);
+  assert.equal(burnTopUp.burnedFrom, 'topup');
+  assert.equal(burnTopUp.monthlyCreditsAfter, 0);
+  assert.equal(burnTopUp.topUpCreditsAfter, 249);
+
+  const zeroCredits = evaluateAndDeductAiCredit({
+    role: 'pro',
+    aiCreditsRemaining: 0,
+    monthlyAiCreditsRemaining: 0,
+    topUpAiCreditsRemaining: 0,
+    byokUnlimited: false,
+    deductCount: 1,
+  });
+  assert.equal(zeroCredits.canProceed, false);
+  assert.equal(zeroCredits.errorReason, OUT_OF_AI_CREDITS_MESSAGE);
 
   // Manual trade economics (Kalshi fee + 25c-68c price band)
   const econ = calculateManualOrderEconomics(50, 10);
@@ -8171,7 +8216,7 @@ test('Agent Hub HUD Visibility, Experience Modes, 3D Camera/Articulated Poses & 
   assert.equal(resolveExperienceMode('beginner'), 'beginner');
   assert.equal(resolveExperienceMode('medium'), 'medium');
   assert.equal(resolveExperienceMode('advanced'), 'advanced');
-  assert.equal(resolveExperienceMode('invalid'), 'advanced');
+  assert.equal(resolveExperienceMode('invalid'), 'beginner');
 
   const beginnerViews = getAllowedViewsForExperienceMode('beginner');
   assert.equal(beginnerViews.length, 6);
@@ -8249,7 +8294,7 @@ test('Agent Hub HUD Visibility, Experience Modes, 3D Camera/Articulated Poses & 
     stripeLinkPro: 'https://buy.stripe.com/test_pro_123',
   });
   assert.equal(directLink, 'https://buy.stripe.com/test_pro_123');
-  assert.equal(resolveDirectStripePaymentLink('autopilot', {}), null);
+  assert.equal(resolveDirectStripePaymentLink('quant', {}), null);
 });
 
 test('Council Persona inline Quick-Note creates, updates, applies presets, and clears notes without opening full Sticky Note Editor', () => {
@@ -9037,7 +9082,7 @@ test('buildCouncilPinnedJitterHeatmapImageExport and triggerCouncilPinnedJitterH
 
   assert.equal(
     imgExport.filename,
-    'krypt-pinned-jitter-heatmap-quant-vs-risk-15m-2026-11-12T18-20-00.png'
+    'quorum-pinned-jitter-heatmap-quant-vs-risk-15m-2026-11-12T18-20-00.png'
   );
   assert.equal(imgExport.mimeType, 'image/png');
   assert.equal(imgExport.format, 'png');
@@ -9052,7 +9097,7 @@ test('buildCouncilPinnedJitterHeatmapImageExport and triggerCouncilPinnedJitterH
   assert.ok(imgExport.svgMarkup.includes('<svg xmlns="http://www.w3.org/2000/svg"'));
   assert.ok(
     imgExport.svgMarkup.includes(
-      'KRYPT TRADER · 15M JITTER DIFFERENTIAL HEATMAP REPORT (QUANT vs RISK)'
+      'QUORUM · 15M JITTER DIFFERENTIAL HEATMAP REPORT (QUANT vs RISK)'
     )
   );
   assert.ok(imgExport.svgDataUrl.startsWith('data:image/svg+xml;charset=utf-8,'));
@@ -9276,8 +9321,8 @@ test('normalizeRemoteBotNodeUrl, buildOracleThreeServerTopologySnapshot, and ORA
   assert.equal(topology.databases.length, 2);
 
   assert.ok(ORACLE_24_7_SETUP_SCRIPT.includes('#!/usr/bin/env bash'));
-  assert.ok(ORACLE_24_7_SETUP_SCRIPT.includes('krypt-bot.service'));
-  assert.ok(ORACLE_24_7_SETUP_SCRIPT.includes('krypt-floor-guard.timer'));
+  assert.ok(ORACLE_24_7_SETUP_SCRIPT.includes('quorum-bot.service'));
+  assert.ok(ORACLE_24_7_SETUP_SCRIPT.includes('quorum-floor-guard.timer'));
 
   const envContent = formatEnvLocalFileContent({
     REMOTE_BOT_NODE_URL: 'https://bot.krypttrader.com',

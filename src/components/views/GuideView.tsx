@@ -10,7 +10,7 @@ const GUIDE_TABS = [
     title: '15m Crypto Edge Math',
     heading: '15-Minute Rolling Crypto Edge & Post-Fee Kelly Math',
     bullets: [
-      'Kalshi 15m crypto contracts settle at 100¢ (YES) or 0¢ (NO) based on CF Benchmarks index at the 15-minute mark.',
+      'Kalshi 15m crypto contracts settle at $1.00 (YES) or $0.00 (NO) based on CF Benchmarks index at the 15-minute mark.',
       'Claimed Edge (¢) = Model Fair Probability (¢) − Current Kalshi Ask Price (¢).',
       'Exchange taker fee uses the canonical formula: ceil(0.07 × Qty × P × (1 − P) × 100)¢. Net post-fee edge must meet the +3.5¢ minimum threshold before routing to the Council.',
       'Late-Favorite window (last 6 minutes) exhibits the highest realized Sharpe ratio when spot distance > 0.20% from strike.',
@@ -108,7 +108,7 @@ export const GuideView: React.FC = () => {
       },
       {
         id: 'GATE-03',
-        label: 'Strict YES + NO = 100¢ Market Parity',
+        label: 'Strict YES + NO = $1.00 Market Parity',
         passed: allMarketsParityOk,
         status: allMarketsParityOk ? 'PASS' : 'FAIL',
         detail: allMarketsParityOk

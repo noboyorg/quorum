@@ -1,6 +1,6 @@
-# KRYPT TRADER — READ-ONLY PUBLISHED COPY
+# QUORUM — READ-ONLY PUBLISHED COPY
 
-This is the publication-safe version of the Krypt Trader dashboard.
+This is the publication-safe version of the QUORUM dashboard.
 It is VIEW-ONLY by construction. Nothing in this package can execute a
 trade, pause/resume/kill the bot, or change the bot in any way.
 
@@ -18,22 +18,14 @@ trade, pause/resume/kill the bot, or change the bot in any way.
   this package (verified by scanning the built bundle).
 
 ## Environment variables (hosted deploy)
-Only the three public values in `.env.example`. Nothing else is needed,
+Only the public values in `.env.example`. Nothing else is needed,
 and nothing secret must ever be entered — Vite embeds every VITE_*
 variable into the JavaScript bundle, so anything named that way is public.
-
-## Data snapshot
-Data snapshot date: 2026-10-24 06:13 UTC (02:13 EDT) — the latest
-krypt-data.json at build time. The app shows this date in its
-"SNAPSHOT AS OF" badge. To refresh the numbers, rebuild from a newer
-krypt-data.json.
 
 ## Legal
 The full disclaimer is in the app footer + first-visit modal, and in
 `legal-disclaimer.md` in the live project. It does not erase risk; it
-lowers it. In particular: do not offer signals or follow-my-bot access
-to others for money, and do not post performance screenshots publicly
-without the past-performance line.
+lowers it.
 
 ## The live build stays private
 The trading-capable version lives only on the operator's VM

@@ -1,4 +1,4 @@
-# KRYPT TRADER — Firestore Security Specification (Phase 0 TDD)
+# QUORUM — Firestore Security Specification (Phase 0 TDD)
 
 ## 1. Data Invariants & Relationship Mapping
 1. **Default-Deny Catch-All**: All paths under `/databases/{database}/documents` default to `allow read, write: if false;`.

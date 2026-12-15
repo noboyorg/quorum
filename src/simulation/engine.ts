@@ -1506,7 +1506,7 @@ export const DEFAULT_PERSONA_MODEL_ROUTING: Record<string, CouncilModelId> = {
 export function createInitialAppConfig(): KryptAppConfig {
   return {
     streamerMode: false,
-    activeProfileId: 'negri-v1.4',
+    activeProfileId: 'quorum-v3.4',
     kalshiEnv: 'demo',
     executionMode: 'paper',
     activeCouncilModel: 'ensemble-frontier',
@@ -7540,7 +7540,7 @@ export function buildCouncilHudExportSettingsSnapshot(
 
 export interface CouncilLatencySessionExportPayload {
   schemaVersion: '1.0';
-  terminal: 'KRYPT TRADER v1.4 · Negri Runs';
+  terminal: 'QUORUM v3.4';
   exportedAt: string;
   tickStep: number;
   activeCouncilModel: CouncilModelId;
@@ -7581,7 +7581,7 @@ export function buildCouncilLatencyExportFilename(
   const safeStamp = exportedAt
     .replace(/\.\d{3}Z$/, 'Z')
     .replace(/[^a-zA-Z0-9_-]/g, '-');
-  return `krypt-council-latency-session-${safeStamp}.json`;
+  return `quorum-council-latency-session-${safeStamp}.json`;
 }
 
 export function buildCouncilLatencySessionExportPayload(
@@ -7642,7 +7642,7 @@ export function buildCouncilLatencySessionExportPayload(
 
   return {
     schemaVersion: '1.0',
-    terminal: 'KRYPT TRADER v1.4 · Negri Runs',
+    terminal: 'QUORUM v3.4',
     exportedAt,
     tickStep,
     activeCouncilModel,
@@ -8823,8 +8823,8 @@ export const OPERATOR_BUSINESS_DETAILS: OperatorBusinessDetails = {
   operatingBrand: 'QUORUM v3.4',
   registrationJurisdiction: 'Delaware, USA · San Francisco Operations Desk',
   physicalMailingAddress: '548 Market St, Suite 41920, San Francisco, CA 94104, USA',
-  supportEmail: 'support@quorum.app',
-  privacyDpoEmail: 'privacy@quorum.app',
+  supportEmail: 'support@quorums.ai.studio',
+  privacyDpoEmail: 'privacy@quorums.ai.studio',
   regulatoryNotice:
     'Non-custodial software interface & quantitative analytics workbench. Event contract execution connects directly to CFTC-regulated Kalshi Exchange (KalshiEX LLC) using user-controlled keys.',
 };
@@ -28677,7 +28677,7 @@ export function buildCouncilPinnedJitterHeatmapImageExport(params: {
   const slugB = (personaB?.shortLabel || hm.personaBShortLabel || 'pin-b')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-');
-  const filename = `krypt-pinned-jitter-heatmap-${slugA}-vs-${slugB}-15m-${safeTs}.png`;
+  const filename = `quorum-pinned-jitter-heatmap-${slugA}-vs-${slugB}-15m-${safeTs}.png`;
 
   const baseSvgWidth = Math.max(360, hm.svgWidth || 560);
   const baseSvgHeight = Math.max(76, hm.svgHeight || 88);
@@ -32259,7 +32259,7 @@ export function normalizeRemoteBotNodeUrl(rawUrl: unknown): {
       normalizedUrl: '',
       isConfigured: false,
       error:
-        'REMOTE_BOT_NODE_URL must start with https:// or http:// (e.g., https://bot.krypttrader.com or http://YOUR_ORACLE_IP:3000).',
+        'REMOTE_BOT_NODE_URL must start with https:// or http:// (e.g., https://bot.quorums.ai.studio or http://YOUR_ORACLE_IP:3000).',
     };
   }
   return {
@@ -32321,7 +32321,7 @@ export function buildOracleThreeServerTopologySnapshot(params?: {
       cpuRamSpec: '2–4 OCPUs / 12–24 GB RAM',
       roleSummary:
         'live_trader.py + supervisor_floor_check.py ($0.50 Stop Floor) + 6-Agent Council & Spaceship AI Engine',
-      services: ['krypt-bot.service (Restart=always)', 'krypt-floor-guard.timer (60s)'],
+      services: ['quorum-bot.service (Restart=always)', 'quorum-floor-guard.timer (60s)'],
       uptimePct: 99.98,
       uptimeDurationLabel: '14d 08h 42m',
       cpuLoadPct: Number((18.4 + jitter * 0.4).toFixed(1)),
@@ -32337,7 +32337,7 @@ export function buildOracleThreeServerTopologySnapshot(params?: {
       cpuRamSpec: '1 OCPU / 1 GB RAM',
       roleSummary:
         'server.ts Production Express Backend, React/Three.js static build & Caddy Auto-HTTPS Gateway',
-      services: ['pm2 krypt-web', 'caddy.service (TLS 1.3)'],
+      services: ['pm2 quorum-web', 'caddy.service (TLS 1.3)'],
       uptimePct: 99.99,
       uptimeDurationLabel: '14d 08h 42m',
       cpuLoadPct: Number((11.2 + jitter * 0.3).toFixed(1)),
@@ -32396,7 +32396,7 @@ export function buildOracleThreeServerTopologySnapshot(params?: {
 }
 
 /**
- * High-frequency 1-second (1000ms) real-time update cadence across KRYPT TRADER
+ * High-frequency 1-second (1000ms) real-time update cadence across QUORUM
  * live telemetry, 3D multi-agent scenes, volatility loops, and latency heatmaps.
  */
 export const FAST_REALTIME_UPDATE_INTERVAL_MS = 1000;

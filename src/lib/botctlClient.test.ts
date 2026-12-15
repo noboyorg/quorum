@@ -14,7 +14,7 @@ describe('botctlClient — Deterministic Idempotency Key Generation', () => {
   it('generates identical clientRequestId values within the same 5-second bucket (< 50ms double-tap)', () => {
     const baseTimeMs = 1_762_620_000_000;
     const idFirstTap = buildDeterministicClientRequestId({
-      uid: 'usr_owner_negri_v14',
+      uid: 'usr_operator_session',
       action: 'buy',
       market: 'KXBTC15M',
       leg: 'yes',
@@ -22,7 +22,7 @@ describe('botctlClient — Deterministic Idempotency Key Generation', () => {
       nowMs: baseTimeMs + 10,
     });
     const idSecondTap35msLater = buildDeterministicClientRequestId({
-      uid: 'usr_owner_negri_v14',
+      uid: 'usr_operator_session',
       action: 'buy',
       market: 'KXBTC15M',
       leg: 'yes',
@@ -37,7 +37,7 @@ describe('botctlClient — Deterministic Idempotency Key Generation', () => {
   it('normalizes casing and whitespace across uid, action, market, and leg', () => {
     const fixedNow = 1_762_620_001_200;
     const idNormalized = buildDeterministicClientRequestId({
-      uid: 'USR_OWNER_NEGRI_V14',
+      uid: 'USR_OPERATOR_SESSION',
       action: 'BUY',
       market: 'kxbtc15m',
       leg: 'YES',
@@ -45,7 +45,7 @@ describe('botctlClient — Deterministic Idempotency Key Generation', () => {
       nowMs: fixedNow,
     });
     const idTrimmed = buildDeterministicClientRequestId({
-      uid: '  usr_owner_negri_v14  ',
+      uid: '  usr_operator_session  ',
       action: ' buy ',
       market: ' KXBTC15M ',
       leg: ' yes ',
@@ -104,7 +104,7 @@ describe('botctlClient — Deterministic Idempotency Key Generation', () => {
       nowMs: fixedNow,
     });
     const explicitDefaults = buildDeterministicClientRequestId({
-      uid: 'usr_owner_negri_v14',
+      uid: 'usr_operator_session',
       action: 'pause',
       market: 'global',
       leg: 'na',
@@ -245,7 +245,7 @@ describe('botctlClient — Synchronous Mutex Lock & Network Idempotency', () => 
     }) as typeof fetch;
 
     const firstOrder = await submitManualBotctlOrder({
-      uid: 'usr_owner_negri_v14',
+      uid: 'usr_operator_session',
       action: 'buy',
       market: 'KXBTC15M',
       leg: 'yes',
@@ -261,7 +261,7 @@ describe('botctlClient — Synchronous Mutex Lock & Network Idempotency', () => 
     assert.equal(headers['X-Idempotency-Key'], firstOrder.clientRequestId);
 
     const duplicateOrder = await submitManualBotctlOrder({
-      uid: 'usr_owner_negri_v14',
+      uid: 'usr_operator_session',
       action: 'buy',
       market: 'KXBTC15M',
       leg: 'yes',

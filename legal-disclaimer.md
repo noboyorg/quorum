@@ -1,6 +1,6 @@
-# Krypt Trader — Legal Disclaimer Package
+# QUORUM — Legal Disclaimer Package
 
-Prepared 2026-10-24 at Nasive's request ("legal cover: disclaimers, no financial-advice claims").
+Prepared for QUORUM operators ("legal cover: disclaimers, no financial-advice claims").
 Paste-ready blocks below. The local v1-live build has these wired in (footer on every view +
 first-visit acknowledgment modal). Use the same text in the AI Studio copy and anywhere the
 app or its screenshots/stats are shared.
@@ -21,7 +21,7 @@ loss. Past performance does not guarantee future results. [Full disclaimer]
 
 ## 2. First-visit / share banner (one paragraph)
 
-Krypt Trader is a personal dashboard for one individual's own account. Nothing in this app
+QUORUM is a personal dashboard for one individual's own account. Nothing in this app
 is financial advice, a recommendation, or a solicitation to buy or sell any security,
 contract, or event contract. All figures are historical results from a single personal
 account and are not typical, promised, or guaranteed. Trading — including event contracts —
@@ -31,7 +31,7 @@ your own research before any trade.
 ## 3. Full disclaimer (modal / legal page)
 
 ### Not Financial Advice
-Krypt Trader ("the App") is a personal information and account-tracking tool provided for
+QUORUM ("the App") is a personal information and account-tracking tool provided for
 educational and entertainment purposes only. Nothing displayed in the App — including
 prices, model estimates ("fair value", "edge"), signals, strategy descriptions, agent
 votes, accuracy statistics, win rates, profit figures, backtests, or chat-style commentary —

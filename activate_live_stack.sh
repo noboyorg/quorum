@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# activate_live_stack.sh — Turnkey Live Activation for Kalshi Bot + Krypt Trader
+# activate_live_stack.sh — Turnkey Live Activation for Kalshi Bot + QUORUM
 # Uses the pre-packaged keys, tokens, journals, and state inside your archive.
 # ==============================================================================
 set -euo pipefail

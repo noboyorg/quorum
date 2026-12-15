@@ -766,7 +766,7 @@ export const TerminalQuickBuyWidget: React.FC<TerminalQuickBuyWidgetProps> = ({
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-[var(--text-secondary)]">If Win (100¢)</span>
+          <span className="text-[var(--text-secondary)]">If Win ($1.00)</span>
           <span className="font-semibold text-[var(--accent-money)]">
             +${activeQuote.netProfitIfWinUsd.toFixed(2)} (${activeQuote.maxPayoutUsd.toFixed(2)} payout)
           </span>

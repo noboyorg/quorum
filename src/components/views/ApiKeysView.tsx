@@ -1462,7 +1462,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 htmlFor="stripe-link-pro-input"
                 className="text-[10px] font-bold text-[#A78BFA] block"
               >
-                Stripe Payment Link · Council Pro ($29/mo)
+                Stripe Payment Link · Pro ($29/mo)
               </label>
               <input
                 id="stripe-link-pro-input"
@@ -1482,7 +1482,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 htmlFor="stripe-link-autopilot-input"
                 className="text-[10px] font-bold text-[#A78BFA] block"
               >
-                Stripe Payment Link · Autopilot ($79/mo)
+                Stripe Payment Link · Quant ($99/mo)
               </label>
               <input
                 id="stripe-link-autopilot-input"

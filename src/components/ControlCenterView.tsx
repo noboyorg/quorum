@@ -129,6 +129,26 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
   const [auditPartFilter, setAuditPartFilter] = useState<'ALL' | 'A' | 'B' | 'C' | 'D'>('ALL');
   const [revokingKeys, setRevokingKeys] = useState(false);
   const [hudAccentColor, setHudAccentColor] = useState<string>('#10B981');
+  const [funnelSummary, setFunnelSummary] = useState<{
+    counts?: Record<string, number>;
+    totals?: { registeredUsers: number; paidSubscribers: number; referredSignups: number };
+  } | null>(null);
+
+  useEffect(() => {
+    if (activeTab === 'admin' && saas.serverAuthenticated && saas.isActualOwner) {
+      void kryptSecureFetch('/api/growth/funnel')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.ok) {
+            setFunnelSummary({
+              counts: data.funnel?.counts,
+              totals: data.totals,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [activeTab, saas.isActualOwner]);
 
   const runLiveSecurityAudit = useCallback(async () => {
     setAuditLoading(true);
@@ -180,10 +200,10 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
 
   const tiers: { id: SaaSUserRole; label: string; badge: string }[] = [
     { id: 'owner', label: 'Owner', badge: 'Admin' },
-    { id: 'explorer', label: 'Free', badge: '$0' },
+    { id: 'free', label: 'Free', badge: '$0' },
     { id: 'pro', label: 'Pro', badge: '$29/mo' },
-    { id: 'autopilot', label: 'Quant', badge: '$99/mo' },
-    { id: 'lifetime', label: 'Desk', badge: '$299/mo' },
+    { id: 'quant', label: 'Quant', badge: '$99/mo' },
+    { id: 'desk', label: 'Desk', badge: '$299/mo' },
   ];
 
   const handleClearDrafts = () => {
@@ -529,48 +549,68 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
             <OracleCloudNodeConnector testIdPrefix="control-center-oracle-full" />
           )}
 
-          {/* TAB 3: Admin Tier Preview & Billing */}
+          {/* TAB 3: Dev Preview Tier & Billing */}
           {activeTab === 'admin' && (
             <div className="space-y-5">
-              <div>
-                <h2 className="text-sm font-semibold">
-                  3. Owner Role Preview Switcher (VIEW AS)
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Test every SaaS paywall and tier capability in 1 click without logging out.
-                </p>
-                <div
-                  data-testid="control-center-admin-tier-switcher"
-                  className="flex flex-wrap items-center gap-2 mt-3"
-                >
-                  {tiers.map((t) => {
-                    const active = saas.previewRole === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        data-testid={`control-center-tier-switch-${t.id}`}
-                        onClick={() => void saas.switchTier(t.id)}
-                        className={`px-3 py-1.5 rounded-md font-mono-num text-xs font-semibold border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#10B981] text-[#04120a] border-[#10B981]'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {t.label} ({t.badge})
-                      </button>
-                    );
-                  })}
+              {saas.devTierPreviewAllowed ? (
+                <div>
+                  <h2 className="text-sm font-semibold">
+                    3. Dev Preview Tier Switcher (Owner Only)
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Test every SaaS paywall and tier capability in 1 click without logging out.
+                  </p>
+                  <div
+                    data-testid="control-center-admin-tier-switcher"
+                    className="flex flex-wrap items-center gap-2 mt-3"
+                  >
+                    {tiers.map((t) => {
+                      const active = saas.previewRole === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          data-testid={`control-center-tier-switch-${t.id}`}
+                          onClick={() => void saas.switchTier(t.id)}
+                          className={`px-3 py-1.5 rounded-md font-mono-num text-xs font-semibold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#10B981] text-[#04120a] border-[#10B981]'
+                              : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {t.label} ({t.badge})
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      data-testid="control-center-open-pricing-btn"
+                      onClick={() => saas.openPricingModal()}
+                      className="px-3 py-1.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-xs hover:border-[#10B981] cursor-pointer"
+                    >
+                      Open Plans &amp; Upgrade Modal ({saas.aiCreditsBadgeText})
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    Active Subscription Tier:{' '}
+                    <strong className="text-[var(--text-primary)] uppercase">
+                      {saas.effectiveRole}
+                    </strong>{' '}
+                    · {saas.aiCreditsBadgeText}
+                  </div>
                   <button
                     type="button"
                     data-testid="control-center-open-pricing-btn"
                     onClick={() => saas.openPricingModal()}
-                    className="px-3 py-1.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-xs hover:border-[#10B981] cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-[#10B981] text-[#04120a] font-mono-num text-xs font-semibold cursor-pointer"
                   >
-                    Open Plans &amp; Upgrade Modal ({saas.user?.aiCreditsRemaining ?? 25} credits)
+                    Plans &amp; Upgrade
                   </button>
                 </div>
-              </div>
+              )}
 
               {/* Masked Payout Preview & 2FA OTP Verification Gate */}
               <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
@@ -614,6 +654,95 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
                   <Copy className="w-3.5 h-3.5 text-[#10B981]" />
                   <span>Claim Kalshi Referral Bonus →</span>
                 </button>
+              </div>
+
+              {/* Peer Referral & Go-Live Monetization Readiness */}
+              <div
+                data-testid="control-center-monetization-panel"
+                className="pt-4 border-t border-[var(--border-subtle)] space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs">
+                    <div className="font-semibold">QUORUM Referral Invite Link (+100 Credits / Invite)</div>
+                    <div className="text-[var(--text-secondary)] font-mono-num mt-0.5 break-all">
+                      {saas.userReferralShareUrl}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="control-center-copy-invite-btn"
+                    onClick={() => {
+                      try {
+                        void navigator.clipboard?.writeText(saas.userReferralShareUrl);
+                      } catch {
+                        // ignore
+                      }
+                      emitGlobalToast({
+                        kind: 'success',
+                        title: 'Referral Link Copied',
+                        message: `Friends get +50 Bonus AI Credits and you earn +100 Credits (${saas.userReferralCode || 'QRM'}).`,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-xs hover:border-[#10B981] cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-[#10B981]" />
+                    <span>Copy Invite Link</span>
+                  </button>
+                </div>
+
+                {saas.isActualOwner && (
+                  <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-2 font-mono-num text-xs">
+                    <div className="font-semibold flex flex-wrap items-center justify-between gap-2">
+                      <span>Stripe Go-Live Readiness &amp; Funnel Telemetry</span>
+                      <span
+                        className={
+                          saas.billingReadiness.liveBillingReady
+                            ? 'text-[#10B981]'
+                            : 'text-[#F59E0B]'
+                        }
+                      >
+                        {saas.billingReadiness.liveBillingReady
+                          ? 'LIVE STRIPE READY'
+                          : 'PREVIEW MODE (Configure .env)'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <div>
+                        Secret Key:{' '}
+                        <strong className="text-[var(--text-primary)]">
+                          {saas.billingReadiness.stripeSecretConfigured ? 'Set' : 'Unset'}
+                        </strong>
+                      </div>
+                      <div>
+                        Webhook:{' '}
+                        <strong className="text-[var(--text-primary)]">
+                          {saas.billingReadiness.stripeWebhookConfigured ? 'Set' : 'Unset'}
+                        </strong>
+                      </div>
+                      <div>
+                        Price IDs:{' '}
+                        <strong className="text-[var(--text-primary)]">
+                          {saas.billingReadiness.configuredPriceIdsCount}/8
+                        </strong>
+                      </div>
+                      <div>
+                        Payment Links:{' '}
+                        <strong className="text-[var(--text-primary)]">
+                          {saas.billingReadiness.directLinksConfigured}/5
+                        </strong>
+                      </div>
+                    </div>
+                    {funnelSummary?.totals && (
+                      <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-4 text-[11px] text-[var(--text-secondary)]">
+                        <span>Users: <strong className="text-[var(--text-primary)]">{funnelSummary.totals.registeredUsers}</strong></span>
+                        <span>Paid: <strong className="text-[#10B981]">{funnelSummary.totals.paidSubscribers}</strong></span>
+                        <span>Referrals: <strong className="text-[var(--text-primary)]">{funnelSummary.totals.referredSignups}</strong></span>
+                        <span>Checkouts: <strong className="text-[var(--text-primary)]">{funnelSummary.counts?.checkout_start ?? 0}</strong></span>
+                        <span>Share Cards: <strong className="text-[var(--text-primary)]">{funnelSummary.counts?.share_card ?? 0}</strong></span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

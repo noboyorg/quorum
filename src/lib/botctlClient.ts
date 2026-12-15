@@ -504,7 +504,7 @@ export function buildDeterministicClientRequestId(
   const nowMs = typeof input.nowMs === 'number' ? input.nowMs : Date.now();
   const fiveSecondBucket = Math.floor(nowMs / 5000);
   const canonical = [
-    String(input.uid || 'usr_owner_negri_v14').trim().toLowerCase(),
+    String(input.uid || 'usr_operator_session').trim().toLowerCase(),
     String(input.action || 'command').trim().toLowerCase(),
     String(input.market || 'global').trim().toUpperCase(),
     String(input.leg || 'na').trim().toLowerCase(),
@@ -523,7 +523,35 @@ export function buildDeterministicClientRequestId(
 }
 
 const clientIdempotencyCache = new Map<string, number>();
+const semanticIdempotencyCache = new Map<string, { ts: number; clientRequestId: string }>();
 export const IDEMPOTENCY_WINDOW_MS = 10_000;
+
+function resolveActiveSemanticClientRequestId(
+  input: DeterministicClientRequestInput,
+  nowMs = Date.now(),
+  ttlMs = IDEMPOTENCY_WINDOW_MS
+): string {
+  const sig = [
+    String(input.uid || 'usr_operator_session').trim().toLowerCase(),
+    String(input.action || 'command').trim().toLowerCase(),
+    String(input.market || 'global').trim().toUpperCase(),
+    String(input.leg || 'na').trim().toLowerCase(),
+    String(input.limit_price_cents ?? 0).trim(),
+  ].join('|');
+
+  for (const [k, v] of semanticIdempotencyCache.entries()) {
+    if (nowMs - v.ts >= ttlMs) {
+      semanticIdempotencyCache.delete(k);
+    }
+  }
+  const existing = semanticIdempotencyCache.get(sig);
+  if (existing && nowMs - existing.ts < ttlMs) {
+    return existing.clientRequestId;
+  }
+  const freshId = buildDeterministicClientRequestId({ ...input, nowMs });
+  semanticIdempotencyCache.set(sig, { ts: nowMs, clientRequestId: freshId });
+  return freshId;
+}
 
 export function checkAndRecordIdempotencyKey(
   clientRequestId: string,
@@ -554,6 +582,7 @@ export function checkAndRecordIdempotencyKey(
 
 export function clearClientIdempotencyCache(): void {
   clientIdempotencyCache.clear();
+  semanticIdempotencyCache.clear();
 }
 
 /**
@@ -702,13 +731,21 @@ export async function runBotctl(
   const clientRequestId =
     typeof params.clientRequestId === 'string' && params.clientRequestId
       ? params.clientRequestId
-      : buildDeterministicClientRequestId({
-          uid: String(params.uid || 'usr_owner_negri_v14'),
-          action: command,
-          market: String(params.market || command),
-          leg: String(params.leg || 'na'),
-          limit_price_cents: Number(params.limit_price_cents || 0),
-        });
+      : isMutatingCommand
+        ? resolveActiveSemanticClientRequestId({
+            uid: String(params.uid || 'usr_operator_session'),
+            action: command,
+            market: String(params.market || command),
+            leg: String(params.leg || 'na'),
+            limit_price_cents: Number(params.limit_price_cents || 0),
+          })
+        : buildDeterministicClientRequestId({
+            uid: String(params.uid || 'usr_operator_session'),
+            action: command,
+            market: String(params.market || command),
+            leg: String(params.leg || 'na'),
+            limit_price_cents: Number(params.limit_price_cents || 0),
+          });
 
   if (isMutatingCommand) {
     const dedup = checkAndRecordIdempotencyKey(clientRequestId);
@@ -900,8 +937,8 @@ export async function submitManualBotctlOrder(order: {
   limit_price_cents: number;
   count?: number;
 }): Promise<BotctlStatusPayload> {
-  const clientRequestId = buildDeterministicClientRequestId({
-    uid: order.uid || 'usr_owner_negri_v14',
+  const clientRequestId = resolveActiveSemanticClientRequestId({
+    uid: order.uid || 'usr_operator_session',
     action: order.action,
     market: order.market,
     leg: order.leg,

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, Loader2, MessageSquare, Search, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { useSaaS } from '../context/SaaSContext';
+import { OUT_OF_AI_CREDITS_MESSAGE, normalizeSaaSRole } from '../simulation/saasEngine';
 import { useTelemetry } from '../context/TelemetryContext';
 import { kryptSecureFetch, useAsyncAction } from '../lib/botctlClient';
 import { mapErrorToHumanMessage } from '../lib/errorMapper';
@@ -23,7 +24,7 @@ export interface AgentChatHistoryItem {
   timestamp: string;
 }
 
-// Exact 6 Council agents everywhere across KRYPT TRADER
+// Exact 6 Council agents everywhere across QUORUM
 const COUNCIL_AGENT_ROSTER = [
   {
     id: 'THE QUANT',
@@ -90,8 +91,20 @@ export const LiveAgentChatConsole: React.FC<LiveAgentChatConsoleProps> = ({
   title = 'Live 6-Agent AI Council Chat (Unified Telemetry Grounded)',
   defaultAgentId = 'THE QUANT',
 }) => {
-  const { user, effectiveRole, serverAuthenticated, consumeAiCredit, openPricingModal } = useSaaS();
+  const {
+    user,
+    effectiveRole,
+    serverAuthenticated,
+    aiCreditsRemaining,
+    aiCreditsBadgeText,
+    byokUnlimited,
+    consumeAiCredit,
+    openPricingModal,
+    startStripeCheckout,
+  } = useSaaS();
   const telemetry = useTelemetry();
+  const [creditExhaustedNotice, setCreditExhaustedNotice] = useState<string | null>(null);
+  const [forceLocalRuleEngine, setForceLocalRuleEngine] = useState<boolean>(false);
 
   const [selectedAgentId, setSelectedAgentId] = usePersistentDraft<string>(
     'live-chat-selected-agent-v2',
@@ -200,32 +213,38 @@ export const LiveAgentChatConsole: React.FC<LiveAgentChatConsoleProps> = ({
   }, [serverAuthenticated]);
 
   const creditBadgeLabel = (() => {
-    if (!telemetry.aiKeysConfigured) {
-      return 'Local Rule-Based Engine ($0.00)';
+    if (!telemetry.aiKeysConfigured || forceLocalRuleEngine) {
+      return 'Local Rule Engine ($0.00)';
     }
-    if (effectiveRole === 'owner' || user?.byokUnlimited) {
-      return 'BYOK Unlimited · Owner';
+    const role = normalizeSaaSRole(effectiveRole);
+    if (role === 'owner' || role === 'desk' || byokUnlimited || user?.byokUnlimited) {
+      return role === 'owner' ? 'OWNER UNLIMITED' : 'BYOK Unlimited';
     }
-    if (effectiveRole === 'explorer') {
-      const rem = Math.min(25, user?.aiCreditsRemaining ?? 25);
-      return `${rem} / 25 Starter Credits`;
+    if (aiCreditsRemaining <= 0) {
+      return '0 AI Credits · Local Engine';
     }
-    if (effectiveRole === 'pro') {
-      return `${user?.aiCreditsRemaining ?? 120} / 120 Pro Credits`;
-    }
-    if (effectiveRole === 'autopilot') {
-      return `${user?.aiCreditsRemaining ?? 500} / 500 Autopilot Credits`;
-    }
-    return `${user?.aiCreditsRemaining ?? 2000} / 2,000 Desk Credits`;
+    return aiCreditsBadgeText;
   })();
 
+  const buildLocalRuleEngineReply = (agentName: string): string =>
+    `[${agentName} · Local Rule Engine ($0.00)] Equity $${telemetry.equityUsd.toFixed(2)} · Settled ${telemetry.settledWins}W / ${telemetry.settledLosses}L (${telemetry.settledWinRatePct.toFixed(1)}%, ${telemetry.settledRealizedPnlUsd >= 0 ? '+' : '-'}$${Math.abs(telemetry.settledRealizedPnlUsd).toFixed(2)}) · 6-Agent Quorum: ${telemetry.councilSummary.yesCount} YES · ${telemetry.councilSummary.noCount} NO.`;
+
   const { execute: handleSendMessage, isSubmitting: sending } = useAsyncAction(
-    async (customPrompt?: string) => {
+    async (customPrompt?: string, forceLocalOverride = false) => {
       const promptToSend = (customPrompt ?? inputMessage).trim().slice(0, 300);
       if (!promptToSend) return;
 
-      const creditCheck = await consumeAiCredit();
-      if (!creditCheck.allowed) return;
+      const usingLocalEngine =
+        forceLocalOverride || forceLocalRuleEngine || !telemetry.aiKeysConfigured;
+
+      if (!usingLocalEngine) {
+        const creditCheck = await consumeAiCredit();
+        if (!creditCheck.allowed) {
+          setCreditExhaustedNotice(creditCheck.error || OUT_OF_AI_CREDITS_MESSAGE);
+          return;
+        }
+      }
+      setCreditExhaustedNotice(null);
 
       const userEntry: AgentChatHistoryItem = {
         id: `user-${Date.now()}`,
@@ -233,7 +252,7 @@ export const LiveAgentChatConsole: React.FC<LiveAgentChatConsoleProps> = ({
         agentId: resolvedAgentId,
         botDisplayName: resolvedAgentId,
         text: promptToSend,
-        keySource: telemetry.aiKeysConfigured ? 'universal_fallback' : 'local_rule_engine',
+        keySource: usingLocalEngine ? 'local_rule_engine' : 'universal_fallback',
         activeEnvKeyName: '',
         providerName: 'Operator',
         keyMasked: '',
@@ -242,6 +261,27 @@ export const LiveAgentChatConsole: React.FC<LiveAgentChatConsoleProps> = ({
       };
 
       setMessages((prev) => [...prev, userEntry]);
+
+      if (usingLocalEngine) {
+        if (!customPrompt) {
+          setInputMessage('');
+        }
+        const localReply: AgentChatHistoryItem = {
+          id: `bot-local-${Date.now()}`,
+          role: 'assistant',
+          agentId: resolvedAgentId,
+          botDisplayName: resolvedAgentId,
+          text: buildLocalRuleEngineReply(resolvedAgentId),
+          keySource: 'local_rule_engine',
+          activeEnvKeyName: 'LOCAL_RULE_ENGINE',
+          providerName: 'Local Rule-Based Engine ($0.00)',
+          keyMasked: 'Local Rule-Based ($0.00)',
+          balanceUsd: telemetry.equityUsd,
+          timestamp: new Date().toLocaleTimeString(),
+        };
+        setMessages((prev) => [...prev, localReply]);
+        return;
+      }
 
       try {
         const res = await kryptSecureFetch('/api/agent-chat', {
@@ -529,6 +569,39 @@ export const LiveAgentChatConsole: React.FC<LiveAgentChatConsoleProps> = ({
               </div>
             ))}
           </div>
+
+          {/* Out of AI Credits Inline Banner */}
+          {creditExhaustedNotice && (
+            <div
+              role="alert"
+              data-testid="agent-chat-out-of-credits-banner"
+              className="p-2.5 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-[#F59E0B]"
+            >
+              <span className="font-semibold">{creditExhaustedNotice}</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="agent-chat-add-250-credits-btn"
+                  onClick={() => void startStripeCheckout('credits_250')}
+                  className="px-2.5 py-1 rounded bg-[#10B981] text-[#04120a] font-bold text-[10px] hover:bg-[#059669] cursor-pointer"
+                >
+                  Add 250 Credits ($9)
+                </button>
+                <button
+                  type="button"
+                  data-testid="agent-chat-switch-local-engine-btn"
+                  onClick={() => {
+                    setForceLocalRuleEngine(true);
+                    setCreditExhaustedNotice(null);
+                    void handleSendMessage(undefined, true);
+                  }}
+                  className="px-2.5 py-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-[10px] hover:border-[#10B981] cursor-pointer"
+                >
+                  Switch to Free Local Engine
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Composer Loader + Chat Input Bar */}
           <div className="space-y-1">

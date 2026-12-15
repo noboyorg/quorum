@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Clock, Download, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
+import { Clock, Download, MoreHorizontal, Share, SlidersHorizontal } from 'lucide-react';
 import { SimulationState } from '../../simulation/engine';
+import { useSaaS } from '../../context/SaaSContext';
 import {
   DataSourceVerificationBanner,
   useTelemetry,
 } from '../../context/TelemetryContext';
+import { ShareCardModal } from '../ShareCardModal';
+import type { ShareCardPayload } from '../../utils/shareCardCanvas';
 import {
   buildRealHistoryCalendar,
   countActiveSettlementDays,
@@ -28,6 +31,7 @@ type SettledLedgerRow = NormalizedSettledHistoryRow;
 
 export const HistoryView: React.FC<HistoryViewProps> = () => {
   const telemetry = useTelemetry();
+  const { userReferralShareUrl, kalshiPromoCode } = useSaaS();
   const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'WON' | 'LOST'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'CRYPTO' | 'MACRO' | 'SPORTS'>('ALL');
   const [coinFilter, setCoinFilter] = useState<string>('ALL');
@@ -37,6 +41,7 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
 
   const settledLedger: SettledLedgerRow[] = useMemo(() => {
     return [...telemetry.settledTrades]
@@ -297,8 +302,8 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
               testId="history-outcome-segmented"
               options={[
                 { value: 'ALL', label: 'All Fills' },
-                { value: 'WON', label: 'Won (100¢)' },
-                { value: 'LOST', label: 'Lost (0¢)' },
+                { value: 'WON', label: 'Won ($1.00)' },
+                { value: 'LOST', label: 'Lost ($0.00)' },
               ]}
             />
             <CoinTagGroup
@@ -379,7 +384,11 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
                   {r.entryCents}¢
                 </td>
                 <td className="py-2.5 px-2.5 text-right font-mono-num tabular-nums text-[#F5F5F3]">
-                  {r.settlementCents}¢
+                  {r.settlementCents >= 100
+                    ? 'Won ($1.00)'
+                    : r.settlementCents <= 0
+                      ? 'Lost ($0.00)'
+                      : `${r.settlementCents}¢`}
                 </td>
                 <td
                   className={`py-2.5 px-2.5 text-right font-mono-num tabular-nums font-medium ${
@@ -390,18 +399,52 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
                   {Math.abs(r.realizedPnlUsd).toFixed(2)}
                 </td>
                 <td className="py-2.5 px-2.5 text-right">
-                  <button
-                    type="button"
-                    data-testid={`history-row-menu-btn-${r.id}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setContextMenu({ x: rect.left - 140, y: rect.bottom + 4, ticker: r.ticker });
-                    }}
-                    className="p-1 rounded-lg bg-[#141413] border border-[#242422] text-[#A1A09A] hover:text-[#F5F5F3] hover:border-[#10B981] cursor-pointer"
-                  >
-                    <MoreHorizontal className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="inline-flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      data-testid={`history-share-row-${r.id}`}
+                      title="Share trade receipt card"
+                      aria-label={`Share receipt for ${r.ticker}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const modeLabel = telemetry.kalshiVerified ? 'LIVE KALSHI' : 'PAPER SIM';
+                        const outcomeLabel =
+                          r.settlementCents >= 100
+                            ? 'Won ($1.00)'
+                            : r.settlementCents <= 0
+                              ? 'Lost ($0.00)'
+                              : `Settled ${r.settlementCents}¢`;
+                        setShareCardPayload({
+                          title: 'Settlement Receipt',
+                          subtitle: `Settled ${r.qty}x contracts at ${r.settledAt}`,
+                          ticker: r.ticker,
+                          side: r.side === 'NO' ? 'NO' : 'YES',
+                          priceCents: Math.min(99, Math.max(1, Math.round(r.entryCents))),
+                          outcomeLabel,
+                          pnlUsd: r.realizedPnlUsd,
+                          councilSummary: `${telemetry.councilSummary.yesCount} YES · ${telemetry.councilSummary.noCount} NO`,
+                          modeLabel,
+                          referralUrl: userReferralShareUrl,
+                          kalshiPromoCode,
+                        });
+                      }}
+                      className="p-1 rounded-lg bg-[#141413] border border-[#242422] text-[#A1A09A] hover:text-[#10B981] hover:border-[#10B981] cursor-pointer"
+                    >
+                      <Share className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`history-row-menu-btn-${r.id}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setContextMenu({ x: rect.left - 140, y: rect.bottom + 4, ticker: r.ticker });
+                      }}
+                      className="p-1 rounded-lg bg-[#141413] border border-[#242422] text-[#A1A09A] hover:text-[#F5F5F3] hover:border-[#10B981] cursor-pointer"
+                    >
+                      <MoreHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -475,6 +518,12 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
         onAskQuant={(ticker) =>
           setExportStatus(`Sent ${ticker} settlement audit request to The Quant (DeepSeek-R1)`)
         }
+      />
+
+      <ShareCardModal
+        open={Boolean(shareCardPayload)}
+        onClose={() => setShareCardPayload(null)}
+        payload={shareCardPayload}
       />
     </section>
   );

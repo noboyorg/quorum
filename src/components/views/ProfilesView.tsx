@@ -21,14 +21,14 @@ interface RiskProfilePreset {
 
 const INITIAL_PROFILES: RiskProfilePreset[] = [
   {
-    id: 'negri-v1.4',
-    badge: '🟣 Negri Runs v1.4',
-    name: 'Negri Runs v1.4 — Production',
+    id: 'quorum-v3.4',
+    badge: '🟣 QUORUM Core v3.4',
+    name: 'QUORUM Quant v3.4 — Production',
     description:
       'Balanced 15m crypto late-favorite & whale copy profile with 4-of-6 Council quorum.',
     maxOpenPositions: 25,
     fixedOrderQty: 15,
-    minClaimedEdgeCents: 3.0,
+    minClaimedEdgeCents: 3.5,
     dailyStopLossUsd: 50.0,
   },
   {

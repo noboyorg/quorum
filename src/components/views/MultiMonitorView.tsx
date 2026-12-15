@@ -19,6 +19,8 @@ import {
   SimulationState,
 } from '../../simulation/engine';
 import { useTelemetry } from '../../context/TelemetryContext';
+import { useSaaS } from '../../context/SaaSContext';
+import { FeatureGate } from '../DataViews';
 import { emitGlobalToast } from '../ToastProvider';
 import { TeamSyncView } from './TeamSyncView';
 import { MyBookView } from './MyBookView';
@@ -73,6 +75,7 @@ export const MultiMonitorView: React.FC<MultiMonitorViewProps> = ({
   onOpen3DCouncilHub,
 }) => {
   const telemetry = useTelemetry();
+  const { permissions } = useSaaS();
   const [workspace, dispatch] = useReducer(multiMonitorReducer, undefined, () =>
     createInitialMultiMonitorState(
       typeof window !== 'undefined'
@@ -398,6 +401,27 @@ export const MultiMonitorView: React.FC<MultiMonitorViewProps> = ({
         );
     }
   };
+
+  if (!permissions.canUseMultiMonitor) {
+    return (
+      <section
+        aria-label="Multi-Monitor CSS Grid and Portal Workspace"
+        data-testid="multi-monitor-view"
+        className="h-full w-full overflow-y-auto p-4 md:p-6 bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+      >
+        <FeatureGate
+          allowed={false}
+          requiredTier="desk"
+          title="Multi-Monitor Terminal Workspace Requires Desk ($299/mo)"
+          description="Upgrade to Desk ($299/mo) for multi-display CSS Grid workspaces, popped-out React Window Portals, Team Sync, and Remote Node administration."
+          ctaLabel="Upgrade to Desk ($299/mo)"
+          testId="multi-monitor-desk-gate"
+        >
+          {null}
+        </FeatureGate>
+      </section>
+    );
+  }
 
   return (
     <section

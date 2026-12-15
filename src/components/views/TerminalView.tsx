@@ -82,6 +82,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
   const [showQuickBuy, setShowQuickBuy] = useState(true);
   const [commandInput, setCommandInput] = useState('');
   const streamEndRef = useRef<HTMLDivElement | null>(null);
+  const tickSeqRef = useRef(0);
 
   const handleAppendTerminalLogs = useCallback((entries: TerminalLogEntry[]) => {
     setLogs((prev) => [...prev.slice(-80), ...entries]);
@@ -109,10 +110,12 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
           text: `🐋 Smart-money sweep detected: $6,800 YES on KXSOL15M @ 71¢`,
         },
       ];
-      const pick = sampleTicks[Math.floor(Math.random() * sampleTicks.length)];
+      const seq = tickSeqRef.current;
+      tickSeqRef.current = seq + 1;
+      const pick = sampleTicks[seq % sampleTicks.length];
       setLogs((prev) => [
         ...prev.slice(-80),
-        { id: `tick-${Date.now()}-${Math.random()}`, ts, ...pick },
+        { id: `tick-${Date.now()}-${seq}`, ts, ...pick },
       ]);
     }, 1000);
     return () => window.clearInterval(id);
@@ -153,7 +156,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
       ts,
       tag: '[CLI]',
       level: 'INFO',
-      text: `quorum@negri-runs:~$ ${rawCmd}`,
+      text: `quorum@terminal:~$ ${rawCmd}`,
     };
 
     const outputEntries: TerminalLogEntry[] = res.entries.map((e, i) => ({
@@ -319,7 +322,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
           <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg bg-[#080512] border border-[#A855F7]/45 focus-within:border-[#00F59B]">
             <span className="font-mono-num text-xs font-bold text-[#00F59B] shrink-0">
-              quorum@negri-runs:~$
+              quorum@terminal:~$
             </span>
             <input
               type="text"

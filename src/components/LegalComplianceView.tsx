@@ -247,7 +247,7 @@ export const LegalComplianceView: React.FC<LegalComplianceViewProps> = ({
               <>
                 <h2 className="text-base font-semibold text-white">4. Refund &amp; Cancellation Policy</h2>
                 <p className="text-[#A1A09A]">
-                  Subscriptions (Council Pro $29/mo and Autopilot $79/mo) can be canceled at any time in one click
+                  Subscriptions (Pro $29/mo, Quant $99/mo, and Desk $299/mo) can be canceled at any time in one click
                   with zero dark patterns. Access remains active through the end of your current billing cycle.
                 </p>
                 <p className="text-[#A1A09A]">
@@ -531,8 +531,8 @@ export const LegalComplianceView: React.FC<LegalComplianceViewProps> = ({
                   <div>Operator: QUORUM Systems</div>
                   <div>
                     Support:{' '}
-                    <a href="mailto:support@quorum.app" className="text-[#10B981] underline">
-                      support@quorum.app
+                    <a href="mailto:support@quorums.ai.studio" className="text-[#10B981] underline">
+                      support@quorums.ai.studio
                     </a>
                   </div>
                 </div>

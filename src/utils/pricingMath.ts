@@ -16,7 +16,7 @@ export interface ComputedTierPricing {
 }
 
 export interface AiCreditTopUpPack {
-  id: 'credits_500' | 'credits_2000';
+  id: 'credits_250' | 'credits_1000';
   priceUsd: number;
   priceCents: number;
   credits: number;
@@ -26,19 +26,19 @@ export interface AiCreditTopUpPack {
 
 export const AI_CREDIT_TOPUP_PACKS: readonly AiCreditTopUpPack[] = [
   {
-    id: 'credits_500',
+    id: 'credits_250',
     priceUsd: 9,
     priceCents: 900,
-    credits: 500,
-    label: '$9 · +500 Credits',
+    credits: 250,
+    label: '$9 · +250 Credits',
     tagline: 'Starter boost for AI Council & Search Grounding',
   },
   {
-    id: 'credits_2000',
+    id: 'credits_1000',
     priceUsd: 29,
     priceCents: 2900,
-    credits: 2000,
-    label: '$29 · +2,000 Credits',
+    credits: 1000,
+    label: '$29 · +1,000 Credits',
     tagline: 'High-volume quant desk credit bundle (Best value)',
   },
 ] as const;
@@ -76,9 +76,9 @@ export function computeBillingCyclePrice(
   }
 
   if (billingCycle === 'annual') {
-    const effectiveMonthlyUsd = Math.round(safeBase * ANNUAL_DISCOUNT_MULTIPLIER * 100) / 100;
-    const annualTotalUsd = Math.round(effectiveMonthlyUsd * 12 * 100) / 100;
-    const annualSavingsUsd = Math.round((safeBase * 12 - annualTotalUsd) * 100) / 100;
+    const effectiveMonthlyUsd = Math.round(safeBase * ANNUAL_DISCOUNT_MULTIPLIER);
+    const annualTotalUsd = effectiveMonthlyUsd * 12;
+    const annualSavingsUsd = Math.max(0, safeBase * 12 - annualTotalUsd);
     return {
       billingCycle,
       monthlyBaseUsd: safeBase,

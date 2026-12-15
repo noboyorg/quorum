@@ -110,9 +110,9 @@ export const FeatureGate: React.FC<{
   const tierName =
     requiredTier === 'pro'
       ? 'Pro ($29/mo)'
-      : requiredTier === 'autopilot'
+      : requiredTier === 'quant' || requiredTier === 'autopilot'
         ? 'Quant ($99/mo)'
-        : requiredTier === 'lifetime'
+        : requiredTier === 'desk' || requiredTier === 'lifetime'
           ? 'Desk ($299/mo)'
           : 'Free ($0)';
   return (

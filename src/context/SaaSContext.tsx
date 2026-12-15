@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  BillingReadinessSummary,
+  CanonicalSaaSRole,
   DEFAULT_KALSHI_PROMO_CODE,
   DEFAULT_KALSHI_REFERRAL_URL,
   KALSHI_REFERRAL_CONFIG_STORAGE_KEY,
   KalshiReferralAndBillingConfig,
   KalshiReferralClaimResult,
+  OUT_OF_AI_CREDITS_MESSAGE,
   SAAS_PRICING_TIERS,
   SaaSGatedFeature,
   SaaSPricingTierSpec,
@@ -14,11 +17,18 @@ import {
   buildKalshiReferralClaimAction,
   evaluateAndDeductAiCredit,
   evaluateSaaSFeatureAccess,
+  generateDeterministicReferralCode,
   getMonthlyAiCreditsForRole,
+  normalizeSaaSRole,
   resolveDirectStripePaymentLink,
   resolveKalshiPromoCode,
   resolveKalshiReferralUrl,
 } from '../simulation/saasEngine';
+import {
+  buildUserReferralShareUrl,
+  getStoredAttribution,
+  trackGrowthEvent,
+} from '../utils/growthFunnel';
 import {
   auth,
   clearUserSecretVaultInFirestore,
@@ -50,6 +60,18 @@ export interface SaaSTierPermissions {
   canConfigureDiscordWebhooks: boolean;
   canConnectByokKeys: boolean;
   canDownloadSelfHostedScripts: boolean;
+  canUseVoiceCopilot: boolean;
+  canViewFull3dTelemetry: boolean;
+  canUseMultiMonitor: boolean;
+  canUseTeamSync: boolean;
+  canUseRemoteNode: boolean;
+  canManualCopyWhale: boolean;
+}
+
+export interface PendingCheckoutIntent {
+  planId: 'pro' | 'quant' | 'desk' | 'credits_250' | 'credits_1000';
+  billingCycle: 'monthly' | 'annual';
+  displayName: string;
 }
 
 export interface SaaSContextValue {
@@ -60,9 +82,20 @@ export interface SaaSContextValue {
   previewRole: UserTier;
   effectiveRole: UserTier;
   isActualOwner: boolean;
+  devTierPreviewAllowed: boolean;
+  billingStatus: string;
+  isPastDueBilling: boolean;
+  billingReadiness: BillingReadinessSummary;
+  pendingCheckoutIntent: PendingCheckoutIntent | null;
+  clearPendingCheckoutIntent: () => void;
+  userReferralCode: string | null;
+  userReferralShareUrl: string;
+  attributedInviterCode?: string;
   permissions: SaaSTierPermissions;
   aiCreditsRemaining: number;
   aiCreditsMonthlyQuota: number;
+  monthlyAiCreditsRemaining: number;
+  topUpAiCreditsRemaining: number;
   aiCreditsBadgeText: string;
   byokUnlimited: boolean;
   kalshiReferralUrl: string;
@@ -92,12 +125,23 @@ export interface SaaSContextValue {
   requireFeatureOrOpenPaywall: (feature: SaaSGatedFeature, customReason?: string) => boolean;
   consumeAiCredit: () => Promise<{ allowed: boolean; badgeText: string; error?: string }>;
   topUpAiCredits500: () => Promise<void>;
-  topUpAiCredits: (packId: 'credits_500' | 'credits_2000') => Promise<{
+  topUpAiCredits: (
+    packId: 'credits_250' | 'credits_1000' | 'credits_500' | 'credits_2000'
+  ) => Promise<{
     ok: boolean;
     message?: string;
   }>;
   startStripeCheckout: (
-    planId: 'pro' | 'autopilot' | 'lifetime' | 'credits_500' | 'credits_2000',
+    planId:
+      | 'pro'
+      | 'quant'
+      | 'desk'
+      | 'credits_250'
+      | 'credits_1000'
+      | 'autopilot'
+      | 'lifetime'
+      | 'credits_500'
+      | 'credits_2000',
     options?: { adminInstantTestUnlock?: boolean; billingCycle?: 'monthly' | 'annual' }
   ) => Promise<{
     ok: boolean;
@@ -143,7 +187,7 @@ export interface SaaSContextValue {
   }) => Promise<{ ok: boolean; message: string }>;
 }
 
-const PREVIEW_ROLE_STORAGE_KEY = 'krypt_admin_preview_tier_v1';
+const PREVIEW_ROLE_STORAGE_KEY = 'quorum_admin_preview_tier_v1';
 
 function createDefaultReferralAndBillingConfig(): KalshiReferralAndBillingConfig {
   const env = (import.meta as any).env || {};
@@ -209,10 +253,11 @@ function triggerExternalLinkNavigation(url: string): void {
 function createDefaultOwnerUser(): SaaSUserRecord {
   const nowIso = new Date().toISOString();
   return {
-    id: 'usr_owner_negri_v14',
-    email: 'owner@quorum.app',
+    id: 'usr_operator_session',
+    email: 'owner@quorums.ai.studio',
     displayName: 'Operator (VM Owner)',
     role: 'owner',
+    referralCode: generateDeterministicReferralCode('usr_operator_session', 'owner@quorums.ai.studio'),
     createdAt: nowIso,
     updatedAt: nowIso,
     ageVerified18Plus: true,
@@ -251,15 +296,11 @@ export const SaaSProvider: React.FC<{
   const [internalActualRole, setInternalActualRole] = useState<UserTier>('owner');
   const [internalPreviewRole, setInternalPreviewRole] = useState<UserTier>(() => {
     try {
-      const saved = window.sessionStorage.getItem(PREVIEW_ROLE_STORAGE_KEY) as UserTier | null;
-      if (
-        saved === 'owner' ||
-        saved === 'explorer' ||
-        saved === 'pro' ||
-        saved === 'autopilot' ||
-        saved === 'lifetime'
-      ) {
-        return saved;
+      const saved =
+        window.sessionStorage.getItem(PREVIEW_ROLE_STORAGE_KEY) ||
+        window.sessionStorage.getItem('krypt_admin_preview_tier_v1');
+      if (saved) {
+        return normalizeSaaSRole(saved);
       }
     } catch {
       // ignore
@@ -281,12 +322,12 @@ export const SaaSProvider: React.FC<{
     return () => registerAuthTokenResolver(null);
   }, []);
 
-  const [tierCreditsSpent, setTierCreditsSpent] = useState<Record<UserTier, number>>({
+  const [tierCreditsSpent, setTierCreditsSpent] = useState<Record<CanonicalSaaSRole, number>>({
     owner: 0,
-    explorer: 0,
+    free: 0,
     pro: 0,
-    autopilot: 0,
-    lifetime: 0,
+    quant: 0,
+    desk: 0,
   });
   const [extraTopUpCredits, setExtraTopUpCredits] = useState<number>(0);
 
@@ -303,26 +344,43 @@ export const SaaSProvider: React.FC<{
   const [pricingHighlightedPlan, setPricingHighlightedPlan] = useState<
     Exclude<UserTier, 'owner'> | null
   >(null);
+  const [billingReadiness, setBillingReadiness] = useState<BillingReadinessSummary>({
+    stripeSecretConfigured: false,
+    stripeWebhookConfigured: false,
+    stripePortalConfigured: false,
+    directLinksConfigured: 0,
+    configuredPriceIdsCount: 0,
+    liveBillingReady: false,
+    kalshiReferralActive: true,
+  });
+  const [pendingCheckoutIntent, setPendingCheckoutIntent] =
+    useState<PendingCheckoutIntent | null>(null);
+  const clearPendingCheckoutIntent = () => setPendingCheckoutIntent(null);
 
-  const actualRole: UserTier = externalActualRole ?? internalActualRole;
-  const previewRole: UserTier = externalPreviewRole ?? internalPreviewRole;
+  const actualRole: UserTier = normalizeSaaSRole(externalActualRole ?? internalActualRole);
+  const previewRole: UserTier = normalizeSaaSRole(externalPreviewRole ?? internalPreviewRole);
   const isActualOwner = actualRole === 'owner';
+  const devTierPreviewAllowed = isActualOwner;
   const effectiveRole: UserTier = isActualOwner ? previewRole : actualRole;
 
   const selectPreviewRole = (nextRole: UserTier) => {
-    if (onExternalSelectPreviewRole) {
-      onExternalSelectPreviewRole(nextRole);
+    if (!isActualOwner && Boolean((import.meta as any).env?.PROD)) {
+      return;
     }
-    setInternalPreviewRole(nextRole);
+    const normalized = normalizeSaaSRole(nextRole);
+    if (onExternalSelectPreviewRole) {
+      onExternalSelectPreviewRole(normalized);
+    }
+    setInternalPreviewRole(normalized);
     try {
-      window.sessionStorage.setItem(PREVIEW_ROLE_STORAGE_KEY, nextRole);
+      window.sessionStorage.setItem(PREVIEW_ROLE_STORAGE_KEY, normalized);
     } catch {
       // ignore
     }
     if (serverAuthenticated) {
       void kryptSecureFetch('/api/auth/switch-tier', {
         method: 'POST',
-        body: JSON.stringify({ role: nextRole }),
+        body: JSON.stringify({ role: normalized }),
       }).catch(() => {});
     }
   };
@@ -340,6 +398,9 @@ export const SaaSProvider: React.FC<{
       const res = await kryptSecureFetch('/api/auth/me');
       if (!res.ok) return;
       const data = await res.json();
+      if (data?.billingReadiness && typeof data.billingReadiness === 'object') {
+        setBillingReadiness(data.billingReadiness as BillingReadinessSummary);
+      }
       if (data?.referralAndBillingConfig) {
         setReferralAndBillingConfig((prev) => {
           const merged: KalshiReferralAndBillingConfig = {
@@ -351,6 +412,18 @@ export const SaaSProvider: React.FC<{
             ),
             stripeLinkPro: String(
               data.referralAndBillingConfig.stripeLinkPro || prev.stripeLinkPro || ''
+            ).trim(),
+            stripeLinkQuant: String(
+              data.referralAndBillingConfig.stripeLinkQuant || prev.stripeLinkQuant || ''
+            ).trim(),
+            stripeLinkDesk: String(
+              data.referralAndBillingConfig.stripeLinkDesk || prev.stripeLinkDesk || ''
+            ).trim(),
+            stripeLinkCredits250: String(
+              data.referralAndBillingConfig.stripeLinkCredits250 || prev.stripeLinkCredits250 || ''
+            ).trim(),
+            stripeLinkCredits1000: String(
+              data.referralAndBillingConfig.stripeLinkCredits1000 || prev.stripeLinkCredits1000 || ''
             ).trim(),
             stripeLinkAutopilot: String(
               data.referralAndBillingConfig.stripeLinkAutopilot || prev.stripeLinkAutopilot || ''
@@ -519,7 +592,7 @@ export const SaaSProvider: React.FC<{
       setServerAuthenticated(true);
       void ensureUserAccountInFirestore({
         uid: fbUser.uid,
-        email: fbUser.email || 'owner@quorum.app',
+        email: fbUser.email || 'owner@quorums.ai.studio',
         displayName: fbUser.displayName || undefined,
       }).then((acct) => {
         setInternalActualRole(acct.role);
@@ -557,34 +630,69 @@ export const SaaSProvider: React.FC<{
     };
   }, []);
 
+  const normalizedEffectiveRole = useMemo(
+    () => normalizeSaaSRole(effectiveRole),
+    [effectiveRole]
+  );
+
+  const billingStatus = useMemo(() => {
+    if (user?.subscriptionStatus) return user.subscriptionStatus;
+    return normalizedEffectiveRole === 'free' ? 'free' : 'active';
+  }, [user?.subscriptionStatus, normalizedEffectiveRole]);
+
+  const isPastDueBilling = billingStatus === 'past_due';
+
+  const baseMonthlyQuota = useMemo(
+    () => getMonthlyAiCreditsForRole(normalizedEffectiveRole),
+    [normalizedEffectiveRole]
+  );
+
+  const monthlyAiCreditsRemaining = useMemo(() => {
+    if (normalizedEffectiveRole === 'owner' || normalizedEffectiveRole === 'desk') {
+      return 999999;
+    }
+    const spent = tierCreditsSpent[normalizedEffectiveRole] || 0;
+    return Math.max(0, baseMonthlyQuota - spent);
+  }, [normalizedEffectiveRole, baseMonthlyQuota, tierCreditsSpent]);
+
+  const topUpAiCreditsRemaining = useMemo(
+    () => Math.max(0, extraTopUpCredits),
+    [extraTopUpCredits]
+  );
+
   const aiCreditsMonthlyQuota = useMemo(
-    () => getMonthlyAiCreditsForRole(effectiveRole) + extraTopUpCredits,
-    [effectiveRole, extraTopUpCredits]
+    () =>
+      normalizedEffectiveRole === 'owner' || normalizedEffectiveRole === 'desk'
+        ? 999999
+        : baseMonthlyQuota + topUpAiCreditsRemaining,
+    [normalizedEffectiveRole, baseMonthlyQuota, topUpAiCreditsRemaining]
   );
 
   const aiCreditsRemaining = useMemo(() => {
-    const spent = tierCreditsSpent[effectiveRole] || 0;
-    return Math.max(0, aiCreditsMonthlyQuota - spent);
-  }, [aiCreditsMonthlyQuota, tierCreditsSpent, effectiveRole]);
+    if (normalizedEffectiveRole === 'owner' || normalizedEffectiveRole === 'desk') {
+      return 999999;
+    }
+    return monthlyAiCreditsRemaining + topUpAiCreditsRemaining;
+  }, [normalizedEffectiveRole, monthlyAiCreditsRemaining, topUpAiCreditsRemaining]);
 
   const byokUnlimited = useMemo(() => {
-    if (effectiveRole === 'owner') return true;
-    if (effectiveRole === 'explorer' || effectiveRole === 'pro') return false;
+    if (normalizedEffectiveRole === 'owner' || normalizedEffectiveRole === 'desk') return true;
+    if (normalizedEffectiveRole === 'free' || normalizedEffectiveRole === 'pro') return false;
     return Boolean(user?.byokUnlimited);
-  }, [effectiveRole, user?.byokUnlimited]);
+  }, [normalizedEffectiveRole, user?.byokUnlimited]);
 
   const aiCreditsBadgeText = useMemo(() => {
-    if (effectiveRole === 'owner') {
+    if (normalizedEffectiveRole === 'owner') {
       return 'OWNER UNLIMITED';
     }
-    if (effectiveRole === 'explorer') {
-      return `${aiCreditsRemaining} / ${aiCreditsMonthlyQuota} Starter Credits`;
+    if (normalizedEffectiveRole === 'desk' || byokUnlimited) {
+      return 'BYOK Unlimited';
     }
-    if (byokUnlimited) {
-      return `BYOK Unlimited (${aiCreditsRemaining.toLocaleString('en-US')} / ${aiCreditsMonthlyQuota.toLocaleString('en-US')})`;
+    if (normalizedEffectiveRole === 'free' && aiCreditsRemaining === 0) {
+      return '0 AI Credits · Local Engine';
     }
     return `${aiCreditsRemaining.toLocaleString('en-US')} / ${aiCreditsMonthlyQuota.toLocaleString('en-US')} AI Credits`;
-  }, [effectiveRole, aiCreditsRemaining, aiCreditsMonthlyQuota, byokUnlimited]);
+  }, [normalizedEffectiveRole, aiCreditsRemaining, aiCreditsMonthlyQuota, byokUnlimited]);
 
   const openAuthModal = (tab: 'signin' | 'signup' = 'signin') => {
     setAuthModalInitialTab(tab);
@@ -599,9 +707,12 @@ export const SaaSProvider: React.FC<{
   ) => {
     setPricingModalReason(reason || null);
     setPricingHighlightedPlan(
-      highlightedPlan || (effectiveRole === 'explorer' ? 'pro' : 'autopilot')
+      highlightedPlan || (normalizedEffectiveRole === 'free' ? 'pro' : 'quant')
     );
     setPricingModalOpen(true);
+    void trackGrowthEvent('pricing_open', {
+      meta: { plan: highlightedPlan || 'pro' },
+    });
   };
 
   const closePricingModal = () => {
@@ -628,27 +739,45 @@ export const SaaSProvider: React.FC<{
     error?: string;
   }> => {
     const check = evaluateAndDeductAiCredit({
-      role: effectiveRole,
+      role: normalizedEffectiveRole,
       aiCreditsRemaining,
+      monthlyAiCreditsRemaining,
+      topUpAiCreditsRemaining,
       byokUnlimited,
       deductCount: 1,
     });
     if (!check.canProceed) {
       openPricingModal(
-        check.errorReason ||
-          'AI Compute Credits exhausted. Top up 500 credits ($10) or upgrade your plan.',
-        effectiveRole === 'explorer' ? 'pro' : 'autopilot'
+        check.errorReason || OUT_OF_AI_CREDITS_MESSAGE,
+        normalizedEffectiveRole === 'free' ? 'pro' : 'quant'
       );
       return {
         allowed: false,
         badgeText: check.statusBadgeText,
-        error: check.errorReason,
+        error: check.errorReason || OUT_OF_AI_CREDITS_MESSAGE,
       };
     }
-    setTierCreditsSpent((prev) => ({
-      ...prev,
-      [effectiveRole]: (prev[effectiveRole] || 0) + 1,
-    }));
+    // Burn monthly quota first, then pay-as-you-go top-up balance
+    if (check.burnedFrom === 'monthly') {
+      setTierCreditsSpent((prev) => ({
+        ...prev,
+        [normalizedEffectiveRole]: (prev[normalizedEffectiveRole] || 0) + 1,
+      }));
+    } else if (check.burnedFrom === 'topup') {
+      setExtraTopUpCredits((prev) => Math.max(0, prev - 1));
+    } else if (check.burnedFrom === 'split') {
+      const monthlyBurn = Math.max(0, check.monthlyCreditsBefore - check.monthlyCreditsAfter);
+      const topUpBurn = Math.max(0, check.topUpCreditsBefore - check.topUpCreditsAfter);
+      if (monthlyBurn > 0) {
+        setTierCreditsSpent((prev) => ({
+          ...prev,
+          [normalizedEffectiveRole]: (prev[normalizedEffectiveRole] || 0) + monthlyBurn,
+        }));
+      }
+      if (topUpBurn > 0) {
+        setExtraTopUpCredits((prev) => Math.max(0, prev - topUpBurn));
+      }
+    }
     if (serverAuthenticated) {
       void kryptSecureFetch('/api/credits/consume', {
         method: 'POST',
@@ -661,18 +790,29 @@ export const SaaSProvider: React.FC<{
   };
 
   const topUpAiCredits = async (
-    packId: 'credits_500' | 'credits_2000'
+    packId: 'credits_250' | 'credits_1000' | 'credits_500' | 'credits_2000'
   ): Promise<{ ok: boolean; message?: string }> => {
-    const res = await startStripeCheckout(packId);
+    const normalizedPack =
+      packId === 'credits_2000' || packId === 'credits_1000' ? 'credits_1000' : 'credits_250';
+    const res = await startStripeCheckout(normalizedPack);
     return { ok: res.ok, message: res.message };
   };
 
   const topUpAiCredits500 = async () => {
-    await topUpAiCredits('credits_500');
+    await topUpAiCredits('credits_250');
   };
 
   const startStripeCheckout = async (
-    planId: 'pro' | 'autopilot' | 'lifetime' | 'credits_500' | 'credits_2000',
+    rawPlanId:
+      | 'pro'
+      | 'quant'
+      | 'desk'
+      | 'credits_250'
+      | 'credits_1000'
+      | 'autopilot'
+      | 'lifetime'
+      | 'credits_500'
+      | 'credits_2000',
     options?: { adminInstantTestUnlock?: boolean; billingCycle?: 'monthly' | 'annual' }
   ): Promise<{
     ok: boolean;
@@ -681,35 +821,41 @@ export const SaaSProvider: React.FC<{
     isExternalRedirect?: boolean;
     message?: string;
   }> => {
+    const planId =
+      rawPlanId === 'autopilot'
+        ? 'quant'
+        : rawPlanId === 'lifetime'
+          ? 'desk'
+          : rawPlanId === 'credits_500'
+            ? 'credits_250'
+            : rawPlanId === 'credits_2000'
+              ? 'credits_1000'
+              : rawPlanId;
     const adminInstantTestUnlock = options?.adminInstantTestUnlock === true;
-    const billingCycle: 'monthly' | 'annual' = options?.billingCycle === 'annual' ? 'annual' : 'monthly';
+    const billingCycle: 'monthly' | 'annual' =
+      options?.billingCycle === 'annual' ? 'annual' : 'monthly';
     const planDisplayName =
-      planId === 'lifetime'
+      planId === 'desk'
         ? billingCycle === 'annual'
-          ? 'Desk ($239.20/mo billed annually)'
+          ? 'Desk ($239/mo · $2,868/yr)'
           : 'Desk ($299/mo)'
-        : planId === 'autopilot'
+        : planId === 'quant'
           ? billingCycle === 'annual'
-            ? 'Quant ($79.20/mo billed annually)'
+            ? 'Quant ($79/mo · $948/yr)'
             : 'Quant ($99/mo)'
           : planId === 'pro'
             ? billingCycle === 'annual'
-              ? 'Pro ($23.20/mo billed annually)'
+              ? 'Pro ($23/mo · $276/yr)'
               : 'Pro ($29/mo)'
-            : planId === 'credits_2000'
-              ? '+2,000 AI Credits ($29)'
-              : '+500 AI Credits ($9)';
+            : planId === 'credits_1000'
+              ? '+1,000 AI Credits ($29)'
+              : '+250 AI Credits ($9)';
+    const isCreditPack = planId === 'credits_250' || planId === 'credits_1000';
+    const creditDelta = planId === 'credits_1000' ? 1000 : 250;
 
     // Check client-side direct payment link if not adminInstantTestUnlock
     if (!adminInstantTestUnlock) {
-      const normalizedLinkPlan =
-        planId === 'credits_500' || planId === 'credits_2000'
-          ? 'ai_credits_500'
-          : (planId as 'pro' | 'autopilot' | 'lifetime');
-      const directLink = resolveDirectStripePaymentLink(
-        normalizedLinkPlan,
-        referralAndBillingConfig
-      );
+      const directLink = resolveDirectStripePaymentLink(planId, referralAndBillingConfig);
       if (directLink) {
         triggerExternalLinkNavigation(directLink);
         emitGlobalToast({
@@ -727,7 +873,7 @@ export const SaaSProvider: React.FC<{
     }
 
     const clientRequestId = buildDeterministicClientRequestId({
-      uid: user?.id || 'usr_owner_negri_v14',
+      uid: user?.id || 'usr_operator_session',
       action: adminInstantTestUnlock ? 'stripe_admin_unlock' : 'stripe_checkout',
       market: `${planId}_${billingCycle}`,
       leg: 'billing',
@@ -741,8 +887,12 @@ export const SaaSProvider: React.FC<{
       };
     }
 
+    void trackGrowthEvent('checkout_start', {
+      meta: { planId, billingCycle },
+    });
+
     if (!serverAuthenticated) {
-      if (adminInstantTestUnlock && isActualOwner && planId !== 'credits_500' && planId !== 'credits_2000') {
+      if (adminInstantTestUnlock && isActualOwner && !isCreditPack) {
         selectPreviewRole(planId);
         const unlockMsg = `Preview unlocked ${planDisplayName} locally. Configure STRIPE_SECRET_KEY to enable live Stripe Checkout.`;
         emitGlobalToast({
@@ -752,10 +902,25 @@ export const SaaSProvider: React.FC<{
         });
         return { ok: true, message: unlockMsg };
       }
-      if (planId === 'credits_500' || planId === 'credits_2000') {
-        const addedCredits = planId === 'credits_2000' ? 2000 : 500;
-        setExtraTopUpCredits((prev) => prev + addedCredits);
-        const creditMsg = `Stripe Checkout is not configured in preview mode (STRIPE_SECRET_KEY unset). Added +${addedCredits.toLocaleString('en-US')} preview credits for ${planDisplayName}.`;
+      if (billingReadiness.liveBillingReady) {
+        setPendingCheckoutIntent({
+          planId,
+          billingCycle,
+          displayName: planDisplayName,
+        });
+        setPricingModalOpen(false);
+        openAuthModal('signup');
+        const authPromptMsg = `Create or sign in to your free account to continue to Stripe Checkout for ${planDisplayName}.`;
+        emitGlobalToast({
+          kind: 'info',
+          title: 'Account Required for Billing Receipt',
+          message: authPromptMsg,
+        });
+        return { ok: false, message: authPromptMsg };
+      }
+      if (isCreditPack) {
+        setExtraTopUpCredits((prev) => prev + creditDelta);
+        const creditMsg = `Stripe Checkout is not configured in preview mode (STRIPE_SECRET_KEY unset). Added +${creditDelta.toLocaleString('en-US')} preview credits for ${planDisplayName}.`;
         emitGlobalToast({
           kind: 'info',
           title: 'Stripe Preview Notice',
@@ -773,7 +938,7 @@ export const SaaSProvider: React.FC<{
     }
 
     try {
-      const res = await kryptSecureFetch('/api/billing/create-checkout-session', {
+      const res = await kryptSecureFetch('/api/billing/checkout', {
         method: 'POST',
         body: JSON.stringify({
           planId,
@@ -788,7 +953,7 @@ export const SaaSProvider: React.FC<{
         // Graceful missing Stripe key / unauthenticated local preview notice (never crash or 500)
         if (res.status === 401 || res.status === 403 || res.status === 503) {
           const notice =
-            adminInstantTestUnlock && isActualOwner && planId !== 'credits_500' && planId !== 'credits_2000'
+            adminInstantTestUnlock && isActualOwner && !isCreditPack
               ? (() => {
                   selectPreviewRole(planId);
                   return `Preview unlocked ${planDisplayName} locally. Configure STRIPE_SECRET_KEY to enable live Stripe Checkout.`;
@@ -826,13 +991,12 @@ export const SaaSProvider: React.FC<{
         };
       }
 
-      if (planId === 'credits_500' || planId === 'credits_2000') {
-        const addedCredits = planId === 'credits_2000' ? 2000 : 500;
-        const packUsd = planId === 'credits_2000' ? '$29' : '$9';
-        setExtraTopUpCredits((prev) => prev + addedCredits);
+      if (isCreditPack) {
+        const packUsd = planId === 'credits_1000' ? '$29' : '$9';
+        setExtraTopUpCredits((prev) => prev + creditDelta);
         const creditMsg =
           data?.message ||
-          `Added +${addedCredits.toLocaleString('en-US')} AI Compute Credits (${packUsd} pack · preview mode while STRIPE_SECRET_KEY is unset).`;
+          `Added +${creditDelta.toLocaleString('en-US')} AI Compute Credits (${packUsd} pack · preview mode while STRIPE_SECRET_KEY is unset).`;
         emitGlobalToast({
           kind: 'success',
           title: 'AI Credits Added',
@@ -847,15 +1011,18 @@ export const SaaSProvider: React.FC<{
 
       if (data?.upgradedUser) {
         setUser(data.upgradedUser);
-      } else if (isActualOwner) {
+      } else if (isActualOwner && data?.configured !== false) {
         selectPreviewRole(planId);
       }
       const msg =
         data?.message ||
         `Activated ${planDisplayName} (${data?.sessionId || 'preview mode'}).`;
       emitGlobalToast({
-        kind: 'success',
-        title: `Upgraded to ${planDisplayName}`,
+        kind: data?.configured === false ? 'info' : 'success',
+        title:
+          data?.configured === false
+            ? 'Stripe Billing Preview'
+            : `Upgraded to ${planDisplayName}`,
         message: msg,
       });
       return {
@@ -882,7 +1049,7 @@ export const SaaSProvider: React.FC<{
 
   const openStripeBillingPortal = async () => {
     try {
-      const res = await kryptSecureFetch('/api/billing/create-portal-session', {
+      const res = await kryptSecureFetch('/api/billing/portal', {
         method: 'POST',
       });
       const data = await res.json();
@@ -921,6 +1088,15 @@ export const SaaSProvider: React.FC<{
     if (nextUser) {
       setInternalActualRole(nextUser.role);
       selectPreviewRole(nextUser.role);
+      if (pendingCheckoutIntent) {
+        const queued = pendingCheckoutIntent;
+        setPendingCheckoutIntent(null);
+        setTimeout(() => {
+          void startStripeCheckout(queued.planId, {
+            billingCycle: queued.billingCycle,
+          });
+        }, 120);
+      }
     }
   };
 
@@ -989,6 +1165,30 @@ export const SaaSProvider: React.FC<{
         effectiveRole,
         'self_hosted_bot_scripts_download'
       ).allowed,
+      canUseVoiceCopilot: evaluateSaaSFeatureAccess(
+        effectiveRole,
+        'voice_copilot'
+      ).allowed,
+      canViewFull3dTelemetry: evaluateSaaSFeatureAccess(
+        effectiveRole,
+        'full_3d_telemetry'
+      ).allowed,
+      canUseMultiMonitor: evaluateSaaSFeatureAccess(
+        effectiveRole,
+        'multi_monitor_terminal'
+      ).allowed,
+      canUseTeamSync: evaluateSaaSFeatureAccess(
+        effectiveRole,
+        'team_sync'
+      ).allowed,
+      canUseRemoteNode: evaluateSaaSFeatureAccess(
+        effectiveRole,
+        'remote_node_setup'
+      ).allowed,
+      canManualCopyWhale: evaluateSaaSFeatureAccess(
+        effectiveRole,
+        'whale_manual_copy'
+      ).allowed,
     }),
     [effectiveRole]
   );
@@ -1008,7 +1208,7 @@ export const SaaSProvider: React.FC<{
     netRoiPct?: number;
   }) => {
     await writeManualOrderToFirestore({
-      uid: user?.id || 'usr_owner_negri_v14',
+      uid: user?.id || 'usr_operator_session',
       market: order.ticker,
       leg: order.side,
       limit_price_cents: order.limitPriceCents,
@@ -1032,7 +1232,7 @@ export const SaaSProvider: React.FC<{
       }).catch(() => null);
       const data = res && res.ok ? await res.json().catch(() => null) : null;
       await upsertUserSecretVaultInFirestore({
-        uid: user?.id || 'usr_owner_negri_v14',
+        uid: user?.id || 'usr_operator_session',
         kalshiKeyIdMasked:
           data?.kalshiKeyIdMasked ||
           (input.kalshiKeyId ? `${input.kalshiKeyId.slice(0, 4)}...` : '2a78...68ae'),
@@ -1137,6 +1337,18 @@ export const SaaSProvider: React.FC<{
     }
   };
 
+  const userReferralCode = useMemo(
+    () =>
+      user?.referralCode ||
+      (user ? generateDeterministicReferralCode(user.id, user.email) : null),
+    [user]
+  );
+  const userReferralShareUrl = useMemo(
+    () => buildUserReferralShareUrl(userReferralCode),
+    [userReferralCode]
+  );
+  const attributedInviterCode = useMemo(() => getStoredAttribution()?.ref, []);
+
   const value: SaaSContextValue = {
     user,
     authenticated: Boolean(user),
@@ -1145,9 +1357,20 @@ export const SaaSProvider: React.FC<{
     previewRole,
     effectiveRole,
     isActualOwner,
+    devTierPreviewAllowed,
+    billingStatus,
+    isPastDueBilling,
+    billingReadiness,
+    pendingCheckoutIntent,
+    clearPendingCheckoutIntent,
+    userReferralCode,
+    userReferralShareUrl,
+    attributedInviterCode,
     permissions,
     aiCreditsRemaining,
     aiCreditsMonthlyQuota,
+    monthlyAiCreditsRemaining,
+    topUpAiCreditsRemaining,
     aiCreditsBadgeText,
     byokUnlimited,
     kalshiReferralUrl,
@@ -1203,6 +1426,23 @@ export function useSaaS(): SaaSContextValue {
       previewRole: 'owner',
       effectiveRole: 'owner',
       isActualOwner: true,
+      devTierPreviewAllowed: true,
+      billingStatus: 'active',
+      isPastDueBilling: false,
+      billingReadiness: {
+        stripeSecretConfigured: false,
+        stripeWebhookConfigured: false,
+        stripePortalConfigured: false,
+        directLinksConfigured: 0,
+        configuredPriceIdsCount: 0,
+        liveBillingReady: false,
+        kalshiReferralActive: true,
+      },
+      pendingCheckoutIntent: null,
+      clearPendingCheckoutIntent: () => {},
+      userReferralCode: 'QRM-OWNER1',
+      userReferralShareUrl: 'https://quorums.ai.studio/?ref=QRM-OWNER1',
+      attributedInviterCode: undefined,
       permissions: {
         canViewLive2sSignalsAndWhales: true,
         canExecuteManualAndAutoOrders: true,
@@ -1210,9 +1450,17 @@ export function useSaaS(): SaaSContextValue {
         canConfigureDiscordWebhooks: true,
         canConnectByokKeys: true,
         canDownloadSelfHostedScripts: true,
+        canUseVoiceCopilot: true,
+        canViewFull3dTelemetry: true,
+        canUseMultiMonitor: true,
+        canUseTeamSync: true,
+        canUseRemoteNode: true,
+        canManualCopyWhale: true,
       },
       aiCreditsRemaining: 999999,
       aiCreditsMonthlyQuota: 999999,
+      monthlyAiCreditsRemaining: 999999,
+      topUpAiCreditsRemaining: 0,
       aiCreditsBadgeText: 'OWNER UNLIMITED',
       byokUnlimited: true,
       kalshiReferralUrl: defaultCfg.kalshiReferralUrl,

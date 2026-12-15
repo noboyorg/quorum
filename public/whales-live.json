@@ -15,7 +15,7 @@
     },
     {
       "trade_id": "0724b4fd-6959-a424-5d36-13af387886bf",
-      "ticker": "KXLIGAMXTOTAL-26OCT24PUMTIG-3",
+      "ticker": "KXLIGAMXTOTAL-26OCT25PUMTIG-3",
       "created_time": "2026-10-25T04:51:24.200334Z",
       "count": 944.96,
       "yes_price_cents": 42,
@@ -25,7 +25,7 @@
     },
     {
       "trade_id": "0724b4fd-acd9-801d-96f6-f41d97d7b094",
-      "ticker": "KXLIGAMXGAME-26OCT24PUMTIG-TIE",
+      "ticker": "KXLIGAMXGAME-26OCT25PUMTIG-TIE",
       "created_time": "2026-10-25T04:51:24.191081Z",
       "count": 228.98,
       "yes_price_cents": 63,

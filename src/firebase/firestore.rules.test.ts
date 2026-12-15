@@ -7,7 +7,7 @@ import {
   isValidFirestoreId,
   sanitizeOperatorProfileInput,
   sanitizePortfolioSnapshotInput,
-} from './firebaseClient.ts';
+} from './firestoreValidators.ts';
 import {
   TRADING_BOOK_BLUEPRINT_LIMITS,
   computeOpenPositionsSyncDiff,
@@ -16,7 +16,7 @@ import {
   firestoreRecordToRestingOrderItem,
   sanitizeOpenPositionForFirestore,
   sanitizeRestingOrderForFirestore,
-} from '../services/tradingBookFirestoreSync.ts';
+} from '../services/tradingBookValidators.ts';
 
 interface RuleEvalContext {
   auth: {
@@ -481,7 +481,7 @@ test('firestore.rules and firebase-blueprint.json reject all Dirty Dozen adversa
   const validOpenPosition = {
     operatorId: 'uid_alice',
     id: 'pos-btc-1',
-    ticker: 'KXBTC15M-26OCT21-T1530',
+    ticker: 'KXBTC15M-26DEC14-T1530',
     side: 'YES',
     qty: 12,
     avgEntryCents: 64,
@@ -735,14 +735,14 @@ test('firestore.rules and firebase-blueprint.json reject all Dirty Dozen adversa
 test('tradingBookFirestoreSync sanitizes, converts, and diffs OpenPositionItem and RestingOrderItem state accurately', () => {
   const cleanPos = sanitizeOpenPositionForFirestore('uid_alice', {
     id: 'pos-btc-1',
-    ticker: 'kxbtc15m-26oct21',
+    ticker: 'kxbtc15m-26dec14',
     side: 'YES',
     qty: 12,
     avgEntryCents: 64,
     currentMarkCents: 120, // should clamp to 99¢
     expirySeconds: 412,
   });
-  assert.equal(cleanPos.ticker, 'KXBTC15M-26OCT21');
+  assert.equal(cleanPos.ticker, 'KXBTC15M-26DEC14');
   assert.equal(cleanPos.currentMarkCents, 99);
 
   const hydratedPos = firestoreRecordToOpenPositionItem(

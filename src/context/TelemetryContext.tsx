@@ -255,6 +255,22 @@ function clampCents(val: unknown, fallback: number): number {
   return Math.max(1, Math.min(99, cents));
 }
 
+const MONTH_ABBR = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+  'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+] as const;
+
+export function buildDynamic15mWindowTicker(seriesTicker: string, nowMs = Date.now()): string {
+  const windowCloseMs = Math.ceil((nowMs + 1000) / (15 * 60_000)) * (15 * 60_000);
+  const dt = new Date(windowCloseMs);
+  const yy = String(dt.getUTCFullYear()).slice(-2);
+  const mmm = MONTH_ABBR[dt.getUTCMonth()];
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  const hh = String(dt.getUTCHours()).padStart(2, '0');
+  const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+  return `${seriesTicker}-${yy}${mmm}${dd}${hh}${mm}-${mm}`;
+}
+
 function buildUnifiedMarkets(rawList: unknown[]): UnifiedMarketQuote[] {
   const bySeriesRaw = new Map<string, Record<string, unknown>>();
   for (const item of rawList) {
@@ -304,10 +320,19 @@ function buildUnifiedMarkets(rawList: unknown[]): UnifiedMarketQuote[] {
         ? Number((((spotUsd - strikeUsd) / strikeUsd) * 100).toFixed(2))
         : 0;
 
+    const rawTickerStr = String(raw?.ticker || '').trim();
+    const resolvedTicker =
+      rawTickerStr && !/26OCT(?:21|22|23|24|25)/i.test(rawTickerStr)
+        ? rawTickerStr
+        : buildDynamic15mWindowTicker(spec.seriesTicker);
+    const nextWindowIso = new Date(
+      Math.ceil((Date.now() + 1000) / (15 * 60_000)) * (15 * 60_000)
+    ).toISOString();
+
     return {
       symbol: spec.symbol,
       seriesTicker: spec.seriesTicker,
-      ticker: String(raw?.ticker || spec.seriesTicker),
+      ticker: resolvedTicker,
       title: String(raw?.title || spec.defaultTitle),
       yesBidCents,
       yesAskCents,
@@ -317,7 +342,10 @@ function buildUnifiedMarkets(rawList: unknown[]): UnifiedMarketQuote[] {
       feeCents,
       edgeCents,
       volume24h,
-      closeTime: String(raw?.close_time || raw?.expiration_time || ''),
+      closeTime:
+        rawTickerStr && !/26OCT/i.test(rawTickerStr) && (raw?.close_time || raw?.expiration_time)
+          ? String(raw?.close_time || raw?.expiration_time)
+          : nextWindowIso,
       spotUsd,
       strikeUsd,
       distancePct,
@@ -1138,14 +1166,14 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       recordSessionEvent(
         '[ORDER]',
         won ? 'EXEC' : 'WARN',
-        `SETTLED ${won ? 'WIN (100¢)' : 'LOSS (0¢)'}: ${settled.qty}x ${settled.side} ${settled.ticker} · Payout $${result.proceedsUsd.toFixed(2)} · Realized ${result.realizedDeltaUsd >= 0 ? '+$' : '-$'}${Math.abs(result.realizedDeltaUsd).toFixed(2)} · Equity $${result.nextState.equityUsd.toFixed(2)}.`
+        `SETTLED ${won ? 'WIN ($1.00)' : 'LOSS ($0.00)'}: ${settled.qty}x ${settled.side} ${settled.ticker} · Payout $${result.proceedsUsd.toFixed(2)} · Realized ${result.realizedDeltaUsd >= 0 ? '+$' : '-$'}${Math.abs(result.realizedDeltaUsd).toFixed(2)} · Equity $${result.nextState.equityUsd.toFixed(2)}.`
       );
       emitGlobalToast({
         kind: won ? 'success' : 'error',
         title: won
           ? `Contract Settled WIN (+$${Math.max(0, result.realizedDeltaUsd).toFixed(2)})`
           : `Contract Settled LOSS (-$${Math.abs(result.realizedDeltaUsd).toFixed(2)})`,
-        message: `${settled.qty}x ${settled.side} ${settled.ticker} settled @ ${won ? '100¢' : '0¢'}. Cash: $${result.nextState.cashUsd.toFixed(2)} · Equity: $${result.nextState.equityUsd.toFixed(2)}.`,
+        message: `${settled.qty}x ${settled.side} ${settled.ticker} settled @ ${won ? '$1.00' : '$0.00'}. Cash: $${result.nextState.cashUsd.toFixed(2)} · Equity: $${result.nextState.equityUsd.toFixed(2)}.`,
       });
       return result;
     },

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, MoreHorizontal, Radio, SlidersHorizontal, Zap } from 'lucide-react';
+import { Lock, MoreHorizontal, Radio, Share, SlidersHorizontal, Zap } from 'lucide-react';
+import { ShareCardModal } from '../ShareCardModal';
+import type { ShareCardPayload } from '../../utils/shareCardCanvas';
 import {
   CartesianGrid,
   Cell,
@@ -108,7 +110,8 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
   const [priceBand25To68, setPriceBand25To68] = useState<boolean>(
     () => getCurrentRuntimeFlags().price_band_25_68
   );
-  const { permissions, openPricingModal } = useSaaS();
+  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
+  const { permissions, openPricingModal, userReferralShareUrl, kalshiPromoCode } = useSaaS();
   const isFeedBlurred = !permissions.canViewLive2sSignalsAndWhales;
 
   useEffect(() => {
@@ -196,7 +199,8 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
     }
     if (!permissions.canExecuteManualAndAutoOrders) {
       openPricingModal(
-        'Upgrade to Autopilot ($79/mo) for live execution of signal orders.'
+        'Upgrade to Quant ($99/mo) for live execution of signal orders.',
+        'quant'
       );
       return;
     }
@@ -314,24 +318,24 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-mono-num font-medium text-[#A1A09A]">
               <Lock className="w-3.5 h-3.5" />
-              <span>Explorer tier ($0/mo) · Live signal scanner locked</span>
+              <span>Free tier ($0/mo) · Live signal scanner #3–#5 locked</span>
             </div>
             <h2 className="text-sm font-semibold text-[#F5F5F3]">
-              Unlock Council Pro ($29/mo) for live 2-second EV signals &amp; 4-of-6 vote tallies
+              Unlock Pro ($29/mo) for real-time 2s EV signals #1–#5 &amp; all 6 Council agents
             </h2>
             <p className="text-xs text-[#A1A09A]">
-              Upgrade to Council Pro ($29/mo) to view real-time multi-factor EV signals, or Autopilot ($79/mo) for 1-click Execute Buy order placement.
+              Signals #1–#2 are unlocked in Starter Sandbox. Upgrade to Pro ($29/mo) for signals #3–#5 &amp; 2s updates, or Quant ($99/mo) for 1-click live order execution.
             </p>
           </div>
           <button
             type="button"
             data-testid="signals-unlock-pro-btn"
             onClick={() =>
-              openPricingModal('Unlock Council Pro ($29/mo) to view real-time 2s EV signals.')
+              openPricingModal('Unlock Pro ($29/mo) to view real-time 2s EV signals #1–#5.', 'pro')
             }
             className="shrink-0 px-4 py-2 rounded font-mono-num text-xs font-semibold bg-[#10B981] text-[#0D0D0C] hover:bg-[#059669] transition-colors cursor-pointer"
           >
-            Unlock Council Pro ($29/mo)
+            Unlock Pro ($29/mo)
           </button>
         </div>
       )}
@@ -340,7 +344,7 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
         {/* Left 65% (7 cols): Live Qualified Signal Ledger Cards */}
         <div className="lg:col-span-7 space-y-3">
           {filteredSignals.map((sig, idx) => {
-            const blurRow = isFeedBlurred && idx > 0;
+            const blurRow = isFeedBlurred && idx >= 2;
             const isOutOfBand = !sig.inPriceBand;
             const isQualified = sig.inPriceBand && sig.claimedEdgeCents >= CANONICAL_MIN_EDGE_CENTS;
             return (
@@ -507,8 +511,34 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
                             ? `Below +${CANONICAL_MIN_EDGE_CENTS.toFixed(1)}¢`
                             : permissions.canExecuteManualAndAutoOrders
                               ? `Execute buy @ ${sig.marketAskCents}¢`
-                              : 'Execute buy (Autopilot $79)'}
+                              : 'Execute buy (Quant $99)'}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid={`signal-share-btn-${sig.id}`}
+                    title="Share signal card"
+                    aria-label={`Share signal card for ${sig.ticker}`}
+                    disabled={blurRow}
+                    onClick={() => {
+                      setShareCardPayload({
+                        title: 'Council EV Signal',
+                        subtitle: sig.title,
+                        ticker: sig.ticker,
+                        side: sig.side,
+                        priceCents: sig.marketAskCents,
+                        outcomeLabel: `Model Fair ${sig.modelFairProbPct.toFixed(1)}% · Fee ${sig.feeCents.toFixed(1)}¢`,
+                        edgeCents: sig.claimedEdgeCents,
+                        councilSummary: `Council ${sig.consensus}`,
+                        modeLabel: telemetry.kalshiVerified ? 'LIVE KALSHI' : 'PAPER SIM',
+                        referralUrl: userReferralShareUrl,
+                        kalshiPromoCode,
+                      });
+                    }}
+                    className="p-2 rounded-lg bg-[#141413] border border-[#242422] text-[#A1A09A] hover:text-[#10B981] hover:border-[#10B981] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Share className="w-3.5 h-3.5" />
                   </button>
 
                   <button
@@ -679,6 +709,12 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
         isLiveMode={telemetry.kalshiVerified}
         onCancel={() => setPendingTrade(null)}
         onConfirm={handleConfirmExecuteSignal}
+      />
+
+      <ShareCardModal
+        open={Boolean(shareCardPayload)}
+        onClose={() => setShareCardPayload(null)}
+        payload={shareCardPayload}
       />
     </section>
   );

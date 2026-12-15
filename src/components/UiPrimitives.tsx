@@ -19,7 +19,7 @@ import {
   Bell,
 } from 'lucide-react';
 
-// Helper to open the global Command Palette from anywhere in KRYPT TRADER
+// Helper to open the global Command Palette from anywhere in QUORUM
 export function openGlobalCommandPalette(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('krypt-open-command-palette'));

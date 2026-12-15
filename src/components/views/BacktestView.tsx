@@ -17,9 +17,12 @@ import {
   useTelemetry,
 } from '../../context/TelemetryContext';
 import { computeJournalBacktestMetrics } from '../../utils/telemetryHelpers';
+import { useSaaS } from '../../context/SaaSContext';
+import { FeatureGate } from '../DataViews';
 
 export const BacktestView: React.FC = () => {
   const telemetry = useTelemetry();
+  const { permissions } = useSaaS();
   const [strategyId, setStrategyId] = useState<string>('late_favorite_15m');
   const [lookbackDays, setLookbackDays] = useState<1 | 7 | 30>(7);
   const [startingCapital, setStartingCapital] = useState<number>(100);
@@ -53,6 +56,14 @@ export const BacktestView: React.FC = () => {
     >
       <DataSourceVerificationBanner compact />
 
+      <FeatureGate
+        allowed={permissions.canViewLive2sSignalsAndWhales}
+        requiredTier="pro"
+        title="Journal Replay & Strategy Backtest Require Pro ($29/mo)"
+        description="Upgrade to Pro ($29/mo) for historical 15-minute crypto journal replay, edge threshold sensitivity curves, and My Book 5-level depth."
+        ctaLabel="Upgrade to Pro ($29/mo)"
+        testId="backtest-pro-gate"
+      >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <FlaskConical className="w-5 h-5 text-[#A855F7]" />
@@ -307,6 +318,7 @@ export const BacktestView: React.FC = () => {
           </div>
         </div>
       </div>
+      </FeatureGate>
     </section>
   );
 };

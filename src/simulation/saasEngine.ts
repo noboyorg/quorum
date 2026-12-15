@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // QUORUM Commercial Multi-Tenant SaaS Engine
 // Pure, deterministic business logic for:
-//  - Module 1: Multi-Tenant Auth, Roles (owner, explorer, pro, autopilot, lifetime) & Rate Limiting
+//  - Module 1: Multi-Tenant Auth, Roles (owner, free, pro, quant, desk) & Rate Limiting
 //  - Module 2: 4-Tier Stripe Subscription Paywall, Checkout & Webhook Verification
 //  - Module 3: Granular Feature Locks Across All 18 Sidebar Views
 //  - Module 4: AES-256-GCM BYOK Credential Vault Encryption & Key Masking
@@ -11,8 +11,18 @@
 // ---------------------------------------------------------------------------
 import { calcKalshiFeeCents } from '../utils/kalshiMath';
 
-export type SaaSUserRole = 'owner' | 'explorer' | 'pro' | 'autopilot' | 'lifetime';
+export type CanonicalSaaSRole = 'owner' | 'free' | 'pro' | 'quant' | 'desk';
+export type SaaSUserRole = CanonicalSaaSRole | 'explorer' | 'autopilot' | 'lifetime';
 export type UserTier = SaaSUserRole;
+
+export function normalizeSaaSRole(role?: string | null): CanonicalSaaSRole {
+  const clean = typeof role === 'string' ? role.trim().toLowerCase() : '';
+  if (clean === 'owner') return 'owner';
+  if (clean === 'pro') return 'pro';
+  if (clean === 'quant' || clean === 'autopilot') return 'quant';
+  if (clean === 'desk' || clean === 'lifetime') return 'desk';
+  return 'free';
+}
 
 export interface SaaSUserRecord {
   id: string;
@@ -25,10 +35,12 @@ export interface SaaSUserRecord {
   termsAcceptedAt: string;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
-  subscriptionStatus: 'active' | 'free' | 'canceled' | 'past_due' | 'lifetime';
+  subscriptionStatus: 'active' | 'free' | 'canceled' | 'past_due' | 'trialing' | 'none' | 'lifetime';
   currentPeriodEnd?: string;
   aiCreditsRemaining: number;
   aiCreditsMonthlyQuota: number;
+  monthlyAiCreditsRemaining?: number;
+  topUpAiCreditsRemaining?: number;
   byokUnlimited: boolean;
   kalshiByokConfigured: boolean;
   kalshiByokKeyIdMasked?: string;
@@ -45,15 +57,19 @@ export interface SaaSUserRecord {
     utm_campaign?: string;
     ref?: string;
   };
+  referralCode?: string;
+  referredByCode?: string;
+  referralCount?: number;
+  referralCreditsEarned?: number;
 }
 
 export interface SaaSPricingTierSpec {
-  id: Exclude<SaaSUserRole, 'owner'>;
+  id: 'free' | 'pro' | 'quant' | 'desk';
   name: string;
   tagline: string;
   priceDisplay: string;
   priceAmountUsd: number;
-  billingPeriod: 'month' | 'once' | 'free';
+  billingPeriod: 'month' | 'free';
   stripePriceEnvVar: string;
   defaultStripePriceId: string;
   monthlyAiCredits: number;
@@ -64,100 +80,129 @@ export interface SaaSPricingTierSpec {
 
 export const SAAS_PRICING_TIERS: SaaSPricingTierSpec[] = [
   {
-    id: 'explorer',
+    id: 'free',
     name: 'Free',
-    tagline: 'Delayed Market Preview & 3D Visualizer',
+    tagline: 'Starter Sandbox · Delayed Market Preview & 3D Visualizer',
     priceDisplay: '$0 / mo',
     priceAmountUsd: 0,
     billingPeriod: 'free',
     stripePriceEnvVar: '',
     defaultStripePriceId: 'price_free_0_monthly',
-    monthlyAiCredits: 25,
+    monthlyAiCredits: 0,
     accentHex: '#A78BFA',
     features: [
       '15-minute delayed market snapshot',
-      '3D Agent Hub visualizer (Spaceship & Orbital Radar)',
-      'Public leaderboard stats & settled accuracy (WHO CALLED IT?)',
-      '25 starter AI Chat & Search Grounding preview credits',
+      '3D Agent Hub visualizer (Spaceship & Orbit)',
+      'Signals #1–#2 preview & settled accuracy (WHO CALLED IT?)',
+      '0 AI Chat Credits (Local Rule Engine included)',
     ],
   },
   {
     id: 'pro',
     name: 'Pro',
-    tagline: 'Real-Time 2s Crypto Feeds, Whale Tape & 6-Agent Council',
+    tagline: 'Pro Trader · Real-Time 2s Crypto Feeds, Whale Tape & 6-Agent Council',
     priceDisplay: '$29 / mo',
     priceAmountUsd: 29,
     billingPeriod: 'month',
-    stripePriceEnvVar: 'STRIPE_PRICE_PRO',
+    stripePriceEnvVar: 'STRIPE_PRICE_PRO_MONTHLY',
     defaultStripePriceId: 'price_pro_29_monthly',
-    monthlyAiCredits: 150,
+    monthlyAiCredits: 50,
     badgeText: 'POPULAR FOR ANALYSTS',
     accentHex: '#22D3EE',
     features: [
       'Real-time 2-second polling of 15-minute crypto markets (KXBTC15M, KXETH15M, KXSOL15M, KXDOGE15M, KXXRP15M)',
-      'Live Whale Alert tape (100+ contract prints unblurred)',
-      'Live Orderbook Imbalance Signals & EV Scatter Plot',
-      'Full 6-Agent Council vote table (QUANT, GREED, RISK, FOMO, PANIC, DOUBT)',
-      'My Book 5-level depth, Backtest replay & Discord whale alerts',
+      'Live Whale Alert tape (100+ contract prints) + manual 1-click Copy',
+      'Signals #1–#5 scanner & Full 6-Agent Council vote table',
+      '50 monthly AI Chat & Search Grounding credits',
+      'My Book 5-level depth, Backtest replay & Discord webhook alerts',
     ],
   },
   {
-    id: 'autopilot',
+    id: 'quant',
     name: 'Quant',
-    tagline: 'Live BYOK Kalshi Execution, 1-Click Whale Copy & Manual Ticket',
+    tagline: 'Quant Autopilot · Live BYOK Kalshi Execution, Whale Auto-Copy & Voice Co-Pilot',
     priceDisplay: '$99 / mo',
     priceAmountUsd: 99,
     billingPeriod: 'month',
-    stripePriceEnvVar: 'STRIPE_PRICE_QUANT',
+    stripePriceEnvVar: 'STRIPE_PRICE_QUANT_MONTHLY',
     defaultStripePriceId: 'price_quant_99_monthly',
     monthlyAiCredits: 500,
     badgeText: 'MOST POPULAR · LIVE TRADING',
     accentHex: '#00F59B',
     features: [
-      'Everything in Pro PLUS Bring-Your-Own-Key (BYOK) Kalshi live order execution',
-      '1-click BET WITH WHALE & Execute Signal Buy',
-      'Interactive Manual Trade Ticket & Runtime Feature Toggles (Disable Council / Manual-Only Mode)',
-      'v3.4 Weighted Council Strategy Presets & Multi-Monitor layouts',
-      '500 monthly AI Chat & Google Search Grounding credits',
+      'Everything in Pro PLUS Live Kalshi BYOK keys & order execution',
+      'Whale Auto-Copy, 1-click Execute Signal Buy & Manual Trade Ticket',
+      'Voice Co-Pilot (with $1/day spend fuse) & Full 3D telemetry',
+      'Runtime Feature Toggles (Disable Council / Manual-Only Mode)',
+      '500 monthly AI Chat & Search Grounding credits',
     ],
   },
   {
-    id: 'lifetime',
+    id: 'desk',
     name: 'Desk',
-    tagline: 'Institutional Priority Desk, 2,000 Monthly Credits & Self-Hosted Scripts',
+    tagline: 'Institutional Desk · Multi-Monitor, Team Sync, VPS Node & Unlimited AI',
     priceDisplay: '$299 / mo',
     priceAmountUsd: 299,
     billingPeriod: 'month',
-    stripePriceEnvVar: 'STRIPE_PRICE_DESK',
+    stripePriceEnvVar: 'STRIPE_PRICE_DESK_MONTHLY',
     defaultStripePriceId: 'price_desk_299_monthly',
-    monthlyAiCredits: 2000,
+    monthlyAiCredits: 999999,
     badgeText: 'INSTITUTIONAL · DESK',
     accentHex: '#F59E0B',
     features: [
-      'Full Quant Desk access · monthly or annual (-20%) billing, cancel anytime',
-      '2,000 monthly AI Chat & Search Grounding credits (or BYOK Unlimited)',
-      'Priority execution queue & low-latency Council routing',
-      'Downloadable self-hosted bot scripts (live_trader.py, botctl.py)',
+      'Everything in Quant · monthly or annual (-20%) billing, cancel anytime',
+      'Unlimited AI Chat Credits (BYOK + Server Quota)',
+      'Multi-Monitor Terminal & live Team Sync workspaces',
+      'Remote Node / VPS setup & self-hosted scripts (quorum-bot.service)',
     ],
   },
 ];
 
 export const DEFAULT_KALSHI_REFERRAL_URL =
-  'https://kalshi.com/sign-up/?referral=krypt-negri-runs';
+  'https://kalshi.com/sign-up/?referral=KRYPTNEGRI';
 
 export const DEFAULT_KALSHI_PROMO_CODE = 'KRYPTNEGRI';
 
 export const KALSHI_REFERRAL_CONFIG_STORAGE_KEY =
-  'krypt_kalshi_referral_billing_config_v1';
+  'quorum_kalshi_referral_billing_config_v1';
 
 export interface KalshiReferralAndBillingConfig {
   kalshiReferralUrl: string;
   kalshiPromoCode: string;
   stripeLinkPro: string;
+  stripeLinkQuant?: string;
+  stripeLinkDesk?: string;
+  stripeLinkCredits250?: string;
+  stripeLinkCredits1000?: string;
   stripeLinkAutopilot: string;
   stripeLinkLifetime: string;
   stripeLinkCredits: string;
   stripePortalUrl: string;
+}
+
+export interface BillingReadinessSummary {
+  stripeSecretConfigured: boolean;
+  stripeWebhookConfigured: boolean;
+  stripePortalConfigured: boolean;
+  directLinksConfigured: number;
+  configuredPriceIdsCount: number;
+  liveBillingReady: boolean;
+  kalshiReferralActive: boolean;
+}
+
+export const USER_REFERRAL_NEW_USER_BONUS_CREDITS = 50;
+export const USER_REFERRAL_INVITER_BONUS_CREDITS = 100;
+export const MAX_REFERRAL_BONUS_CREDITS_LIFETIME = 5000;
+
+export function generateDeterministicReferralCode(userId: string, email?: string): string {
+  const seed = `${userId || ''}:${(email || '').trim().toLowerCase()}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const suffix = (hash >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+  return `QRM-${suffix}`;
 }
 
 export function resolveKalshiReferralUrl(customEnvUrl?: string | null): string {
@@ -223,18 +268,28 @@ export function buildKalshiReferralClaimAction(
 }
 
 export function resolveDirectStripePaymentLink(
-  planId: 'pro' | 'autopilot' | 'lifetime' | 'ai_credits_500',
+  planId:
+    | 'pro'
+    | 'quant'
+    | 'desk'
+    | 'credits_250'
+    | 'credits_1000'
+    | 'autopilot'
+    | 'lifetime'
+    | 'ai_credits_500',
   config?: Partial<KalshiReferralAndBillingConfig> | null
 ): string | null {
   if (!config) return null;
   const candidate =
     planId === 'pro'
       ? config.stripeLinkPro
-      : planId === 'autopilot'
-        ? config.stripeLinkAutopilot
-        : planId === 'lifetime'
-          ? config.stripeLinkLifetime
-          : config.stripeLinkCredits;
+      : planId === 'quant' || planId === 'autopilot'
+        ? config.stripeLinkQuant || config.stripeLinkAutopilot
+        : planId === 'desk' || planId === 'lifetime'
+          ? config.stripeLinkDesk || config.stripeLinkLifetime
+          : planId === 'credits_1000'
+            ? config.stripeLinkCredits1000 || config.stripeLinkCredits
+            : config.stripeLinkCredits250 || config.stripeLinkCredits;
   const trimmed = typeof candidate === 'string' ? candidate.trim() : '';
   if (trimmed && (trimmed.startsWith('https://') || trimmed.startsWith('http://'))) {
     return trimmed;
@@ -242,33 +297,34 @@ export function resolveDirectStripePaymentLink(
   return null;
 }
 
-
 export function resolveRoleForEmail(
   email: string,
   ownerEmailEnv?: string | null,
-  requestedRole: SaaSUserRole = 'explorer'
-): SaaSUserRole {
+  requestedRole: SaaSUserRole = 'free'
+): CanonicalSaaSRole {
   const cleanEmail = (email || '').trim().toLowerCase();
-  const cleanOwner = (ownerEmailEnv || '').trim().toLowerCase();
-  if (cleanEmail && cleanOwner && cleanEmail === cleanOwner) {
+  const allowedOwners = String(ownerEmailEnv || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (cleanEmail && allowedOwners.includes(cleanEmail)) {
     return 'owner';
   }
-  return requestedRole;
+  return normalizeSaaSRole(requestedRole);
 }
 
 export function getMonthlyAiCreditsForRole(role: SaaSUserRole): number {
-  switch (role) {
+  switch (normalizeSaaSRole(role)) {
     case 'owner':
+    case 'desk':
       return 999999;
-    case 'lifetime':
-      return 2000;
-    case 'autopilot':
+    case 'quant':
       return 500;
     case 'pro':
-      return 150;
-    case 'explorer':
+      return 50;
+    case 'free':
     default:
-      return 25;
+      return 0;
   }
 }
 
@@ -280,16 +336,22 @@ export type SaaSGatedFeature =
   | 'my_book_5_level_depth'
   | 'backtest_replay'
   | 'discord_webhook_alerts'
+  | 'whale_manual_copy'
   | 'live_order_execution'
   | 'bet_with_whale_execution'
   | 'manual_trade_ticket_execution'
   | 'runtime_feature_toggles'
   | 'byok_kalshi_portfolio_sync'
+  | 'voice_copilot'
+  | 'full_3d_telemetry'
+  | 'multi_monitor_terminal'
+  | 'team_sync'
+  | 'remote_node_setup'
   | 'self_hosted_bot_scripts_download';
 
 export interface SaaSFeatureAccessResult {
   allowed: boolean;
-  requiredTier: 'pro' | 'autopilot' | 'lifetime';
+  requiredTier: 'pro' | 'quant' | 'desk';
   requiredTierLabel: string;
   requiredPriceLabel: string;
   lockTitle: string;
@@ -297,21 +359,21 @@ export interface SaaSFeatureAccessResult {
   ctaLabel: string;
 }
 
-const PRO_OR_ABOVE_ROLES: ReadonlySet<SaaSUserRole> = new Set([
+const PRO_OR_ABOVE_ROLES: ReadonlySet<CanonicalSaaSRole> = new Set([
   'pro',
-  'autopilot',
-  'lifetime',
+  'quant',
+  'desk',
   'owner',
 ]);
 
-const AUTOPILOT_OR_ABOVE_ROLES: ReadonlySet<SaaSUserRole> = new Set([
-  'autopilot',
-  'lifetime',
+const QUANT_OR_ABOVE_ROLES: ReadonlySet<CanonicalSaaSRole> = new Set([
+  'quant',
+  'desk',
   'owner',
 ]);
 
-const LIFETIME_OR_OWNER_ROLES: ReadonlySet<SaaSUserRole> = new Set([
-  'lifetime',
+const DESK_OR_OWNER_ROLES: ReadonlySet<CanonicalSaaSRole> = new Set([
+  'desk',
   'owner',
 ]);
 
@@ -319,7 +381,8 @@ export function evaluateSaaSFeatureAccess(
   role: SaaSUserRole,
   feature: SaaSGatedFeature
 ): SaaSFeatureAccessResult {
-  if (role === 'owner') {
+  const normalizedRole = normalizeSaaSRole(role);
+  if (normalizedRole === 'owner') {
     return {
       allowed: true,
       requiredTier: 'pro',
@@ -338,16 +401,17 @@ export function evaluateSaaSFeatureAccess(
     case 'live_council_votes':
     case 'my_book_5_level_depth':
     case 'backtest_replay':
-    case 'discord_webhook_alerts': {
-      const allowed = PRO_OR_ABOVE_ROLES.has(role);
+    case 'discord_webhook_alerts':
+    case 'whale_manual_copy': {
+      const allowed = PRO_OR_ABOVE_ROLES.has(normalizedRole);
       return {
         allowed,
         requiredTier: 'pro',
         requiredTierLabel: 'Pro',
         requiredPriceLabel: '$29/mo',
-        lockTitle: 'Live 100+ Contract Whale Tape & Orderbook Signals require Pro ($29/mo)',
+        lockTitle: 'Live 2s Feeds, Full 6-Agent Council & Whale Tape require Pro ($29/mo)',
         lockMessage:
-          'Unlock real-time 2-second 15m crypto polling, unblurred 100+ contract Whale Alert prints, live Orderbook Imbalance Signals, 6-Agent Council vote table, and Discord webhook alerts.',
+          'Unlock real-time 2-second 15m crypto polling, signals #1–#5, all 6 Council agents, unblurred 100+ contract Whale tape with manual Copy, and 50 monthly AI Chat Credits.',
         ctaLabel: 'Unlock Real-Time Feed',
       };
     }
@@ -356,30 +420,35 @@ export function evaluateSaaSFeatureAccess(
     case 'bet_with_whale_execution':
     case 'manual_trade_ticket_execution':
     case 'runtime_feature_toggles':
-    case 'byok_kalshi_portfolio_sync': {
-      const allowed = AUTOPILOT_OR_ABOVE_ROLES.has(role);
+    case 'byok_kalshi_portfolio_sync':
+    case 'voice_copilot':
+    case 'full_3d_telemetry': {
+      const allowed = QUANT_OR_ABOVE_ROLES.has(normalizedRole);
       return {
         allowed,
-        requiredTier: 'autopilot',
+        requiredTier: 'quant',
         requiredTierLabel: 'Quant',
         requiredPriceLabel: '$99/mo',
-        lockTitle: 'Upgrade to Quant ($99/mo) to Execute Live Orders',
+        lockTitle: 'Upgrade to Quant ($99/mo) for Live Execution & Voice Co-Pilot',
         lockMessage:
-          'Connect your own BYOK Kalshi API credentials, execute 1-click BET WITH WHALE & Signal orders, use the Manual Trade Ticket, and control live Runtime Feature Toggles.',
+          'Connect your own BYOK Kalshi API credentials, execute live & Whale Auto-Copy orders, unlock Voice Co-Pilot ($1/day fuse) & Full 3D telemetry, and get 500 monthly AI Chat Credits.',
         ctaLabel: 'Upgrade to Quant ($99/mo)',
       };
     }
 
+    case 'multi_monitor_terminal':
+    case 'team_sync':
+    case 'remote_node_setup':
     case 'self_hosted_bot_scripts_download': {
-      const allowed = LIFETIME_OR_OWNER_ROLES.has(role);
+      const allowed = DESK_OR_OWNER_ROLES.has(normalizedRole);
       return {
         allowed,
-        requiredTier: 'lifetime',
+        requiredTier: 'desk',
         requiredTierLabel: 'Desk',
         requiredPriceLabel: '$299/mo',
-        lockTitle: 'Self-Hosted Bot Scripts Require Desk ($299/mo)',
+        lockTitle: 'Institutional Desk ($299/mo) Required for Multi-Monitor, Team Sync & VPS Node',
         lockMessage:
-          'Unlock full Quant Desk access, 2,000 monthly AI credits, and downloadable Python execution scripts (monthly or annual -20%, cancel anytime).',
+          'Unlock Multi-Monitor Terminal, Team Sync, Remote Node / VPS setup & self-hosted scripts (quorum-bot.service), plus Unlimited AI Chat Credits (BYOK + Server Quota).',
         ctaLabel: 'Upgrade to Desk ($299/mo)',
       };
     }
@@ -467,46 +536,101 @@ export interface AiCreditCheckResult {
   isByokUnlimited: boolean;
   remainingCreditsBefore: number;
   remainingCreditsAfter: number;
+  monthlyCreditsBefore: number;
+  monthlyCreditsAfter: number;
+  topUpCreditsBefore: number;
+  topUpCreditsAfter: number;
+  burnedFrom: 'unlimited' | 'monthly' | 'topup' | 'split' | 'none';
   statusBadgeText: string;
   errorReason?: string;
 }
 
+export const OUT_OF_AI_CREDITS_MESSAGE =
+  'Out of AI Credits — Add 250 Credits ($9) or Switch to Free Local Engine';
+
 export function evaluateAndDeductAiCredit(input: {
   role: SaaSUserRole;
   aiCreditsRemaining: number;
+  monthlyAiCreditsRemaining?: number;
+  topUpAiCreditsRemaining?: number;
   byokUnlimited: boolean;
   deductCount?: number;
 }): AiCreditCheckResult {
-  const deduct = input.deductCount ?? 1;
-  if (input.byokUnlimited || input.role === 'owner') {
+  const deduct = Math.max(1, input.deductCount ?? 1);
+  const normalizedRole = normalizeSaaSRole(input.role);
+  const hasSplitBalances =
+    typeof input.monthlyAiCreditsRemaining === 'number' ||
+    typeof input.topUpAiCreditsRemaining === 'number';
+  const monthlyBefore = Math.max(
+    0,
+    Math.floor(
+      hasSplitBalances ? (input.monthlyAiCreditsRemaining ?? 0) : input.aiCreditsRemaining
+    )
+  );
+  const topUpBefore = Math.max(
+    0,
+    Math.floor(
+      hasSplitBalances
+        ? (input.topUpAiCreditsRemaining ??
+            Math.max(0, input.aiCreditsRemaining - monthlyBefore))
+        : 0
+    )
+  );
+  const totalBefore = hasSplitBalances
+    ? monthlyBefore + topUpBefore
+    : Math.max(0, Math.floor(input.aiCreditsRemaining));
+
+  if (input.byokUnlimited || normalizedRole === 'owner' || normalizedRole === 'desk') {
     return {
       canProceed: true,
       isByokUnlimited: true,
-      remainingCreditsBefore: input.aiCreditsRemaining,
-      remainingCreditsAfter: input.aiCreditsRemaining,
-      statusBadgeText: input.role === 'owner' ? 'OWNER UNLIMITED' : 'BYOK Unlimited',
+      remainingCreditsBefore: totalBefore,
+      remainingCreditsAfter: totalBefore,
+      monthlyCreditsBefore: monthlyBefore,
+      monthlyCreditsAfter: monthlyBefore,
+      topUpCreditsBefore: topUpBefore,
+      topUpCreditsAfter: topUpBefore,
+      burnedFrom: 'unlimited',
+      statusBadgeText: normalizedRole === 'owner' ? 'OWNER UNLIMITED' : 'BYOK Unlimited',
     };
   }
 
-  if (input.aiCreditsRemaining < deduct) {
+  if (totalBefore < deduct) {
     return {
       canProceed: false,
       isByokUnlimited: false,
-      remainingCreditsBefore: input.aiCreditsRemaining,
-      remainingCreditsAfter: input.aiCreditsRemaining,
+      remainingCreditsBefore: totalBefore,
+      remainingCreditsAfter: totalBefore,
+      monthlyCreditsBefore: monthlyBefore,
+      monthlyCreditsAfter: monthlyBefore,
+      topUpCreditsBefore: topUpBefore,
+      topUpCreditsAfter: topUpBefore,
+      burnedFrom: 'none',
       statusBadgeText: '0 AI Credits Left',
-      errorReason:
-        'Monthly AI Compute Credits exhausted. Top up 500 credits for $10 or save your own General AI Key in API Keys for BYOK Unlimited.',
+      errorReason: OUT_OF_AI_CREDITS_MESSAGE,
     };
   }
 
-  const after = Math.max(0, input.aiCreditsRemaining - deduct);
+  // Monthly quota burns first -> pay-as-you-go top-up balance burns second
+  const burnMonthly = Math.min(monthlyBefore, deduct);
+  const burnTopUp = deduct - burnMonthly;
+  const monthlyAfter = Math.max(0, monthlyBefore - burnMonthly);
+  const topUpAfter = Math.max(0, topUpBefore - burnTopUp);
+  const totalAfter = monthlyAfter + topUpAfter;
+  const burnedFrom =
+    burnMonthly > 0 && burnTopUp > 0 ? 'split' : burnMonthly > 0 ? 'monthly' : 'topup';
+
   return {
     canProceed: true,
     isByokUnlimited: false,
-    remainingCreditsBefore: input.aiCreditsRemaining,
-    remainingCreditsAfter: after,
-    statusBadgeText: `${after.toLocaleString('en-US')} AI Credits`,
+    remainingCreditsBefore: totalBefore,
+    remainingCreditsAfter: totalAfter,
+    monthlyCreditsBefore: monthlyBefore,
+    monthlyCreditsAfter: monthlyAfter,
+    topUpCreditsBefore: topUpBefore,
+    topUpCreditsAfter: topUpAfter,
+    burnedFrom,
+    statusBadgeText: `${totalAfter.toLocaleString('en-US')} AI Credits`,
   };
 }
 
@@ -571,7 +695,7 @@ export function buildDiscordWebhookAlertEmbed(input: {
           color: 0x00f59b,
           timestamp: new Date().toISOString(),
           footer: {
-            text: 'QUORUM v1.4 · Non-Custodial Analytics Alert',
+            text: 'QUORUM v3.4 · Non-Custodial Analytics Alert',
           },
         },
       ],
@@ -588,7 +712,7 @@ export function buildDiscordWebhookAlertEmbed(input: {
           color: 0xa855f7,
           timestamp: new Date().toISOString(),
           footer: {
-            text: 'QUORUM v1.4 · Non-Custodial Signal Alert',
+            text: 'QUORUM v3.4 · Non-Custodial Signal Alert',
           },
         },
       ],
@@ -605,7 +729,7 @@ export function buildDiscordWebhookAlertEmbed(input: {
         color: pnl >= 0 ? 0x00f59b : 0xff3b5c,
         timestamp: new Date().toISOString(),
         footer: {
-          text: 'QUORUM v1.4 · Self-Directed BYOK Fill Receipt',
+          text: 'QUORUM v3.4 · Self-Directed BYOK Fill Receipt',
         },
       },
     ],

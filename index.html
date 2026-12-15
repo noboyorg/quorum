@@ -21,13 +21,15 @@
     <meta property="og:description" content="Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time post-fee edge telemetry, RSA-PSS execution, and 3D Council quorum simulation." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://quorums.ai.studio/" />
-    <meta property="og:image" content="https://quorums.ai.studio/pwa-512x512.png" />
+    <meta property="og:image" content="https://quorums.ai.studio/og-banner.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="QUORUM – Autonomous Kalshi 15m Quant Terminal" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://quorums.ai.studio/" />
     <meta name="twitter:title" content="QUORUM – Autonomous Kalshi 15m Quant Terminal" />
     <meta name="twitter:description" content="Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time post-fee edge telemetry, RSA-PSS execution, and 3D Council quorum simulation." />
-    <meta name="twitter:image" content="https://quorums.ai.studio/pwa-512x512.png" />
+    <meta name="twitter:image" content="https://quorums.ai.studio/og-banner.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
@@ -99,7 +101,19 @@
     </script>
   </head>
   <body class="bg-[#0D0D0C] text-[#F5F5F3] antialiased selection:bg-[#10B981]/25 selection:text-[#F5F5F3] overflow-hidden">
-    <div id="root"></div>
+    <div id="root">
+      <noscript>
+        <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;color:#F5F5F3">
+          <h1>QUORUM – Autonomous Kalshi 15m Quant Terminal</h1>
+          <p>Autonomous Kalshi prediction-market and 15-minute crypto trading terminal powered by a 6-agent AI Council consensus engine, parabolic post-fee expected value telemetry, server-side RSA-PSS execution, and free risk-free paper trading simulation.</p>
+          <ul>
+            <li>Real-time 2s market scanning across KXBTC15M, KXETH15M, KXSOL15M, KXDOGE15M, and KXXRP15M contracts</li>
+            <li>+3.5 cent minimum post-fee edge enforcement inside the 25c-68c probability band</li>
+            <li>Starter Free Paper Sandbox ($0/mo), Pro ($29/mo), Quant ($99/mo), and Desk ($299/mo) tiers</li>
+          </ul>
+        </main>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

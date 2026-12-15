@@ -141,9 +141,17 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
         );
         return;
       }
-      if (!permissions.canExecuteManualAndAutoOrders) {
+      if (!permissions.canManualCopyWhale) {
         openPricingModal(
-          'Upgrade to Autopilot ($79/mo) for live execution of whale copy orders.'
+          'Upgrade to Pro ($29/mo) for manual Whale Copy, or Quant ($99/mo) for Whale Auto-Copy.',
+          'pro'
+        );
+        return;
+      }
+      if (telemetry.kalshiVerified && !permissions.canExecuteManualAndAutoOrders) {
+        openPricingModal(
+          'Upgrade to Quant ($99/mo) for live Kalshi execution of whale copy orders.',
+          'quant'
         );
         return;
       }
@@ -228,9 +236,17 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
   );
 
   const handleRideWithWhale = (w: WhalePrintItem) => {
-    if (!permissions.canExecuteManualAndAutoOrders) {
+    if (!permissions.canManualCopyWhale) {
       openPricingModal(
-        'Upgrade to Autopilot ($79/mo) for live execution of whale copy orders.'
+        'Upgrade to Pro ($29/mo) for manual Whale Copy, or Quant ($99/mo) for Whale Auto-Copy.',
+        'pro'
+      );
+      return;
+    }
+    if (telemetry.kalshiVerified && !permissions.canExecuteManualAndAutoOrders) {
+      openPricingModal(
+        'Upgrade to Quant ($99/mo) for live Kalshi execution of whale copy orders.',
+        'quant'
       );
       return;
     }
@@ -322,7 +338,7 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
                 return;
               }
               if (!permissions.canExecuteManualAndAutoOrders) {
-                openPricingModal('Upgrade to Autopilot ($79/mo) for live execution.');
+                openPricingModal('Upgrade to Quant ($99/mo) for Whale Auto-Copy live execution.', 'quant');
                 return;
               }
               setAutoCopyWhales((v) => !v);
@@ -357,24 +373,24 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-mono-num font-medium text-[#A1A09A]">
               <Lock className="w-3.5 h-3.5" />
-              <span>Explorer tier ($0/mo) · 15-minute delayed tape</span>
+              <span>Free tier ($0/mo) · 15-minute delayed tape</span>
             </div>
             <h2 className="text-sm font-semibold text-[#F5F5F3]">
-              Unlock Council Pro ($29/mo) for real-time 2-second whale sweeps
+              Unlock Pro ($29/mo) for real-time 2-second whale sweeps
             </h2>
             <p className="text-xs text-[#A1A09A]">
-              Live Leviathan ($10K+) and Whale ($2.5K+) orderbook sweeps are delayed on Explorer. Upgrade to Council Pro ($29/mo) to view real-time smart-money prints.
+              Live Leviathan ($10K+) and Whale ($2.5K+) orderbook sweeps are delayed on Free. Upgrade to Pro ($29/mo) for real-time smart-money prints &amp; manual Copy, or Quant ($99/mo) for Whale Auto-Copy.
             </p>
           </div>
           <button
             type="button"
             data-testid="whale-alert-unlock-pro-btn"
             onClick={() =>
-              openPricingModal('Unlock Council Pro ($29/mo) to view real-time 2s whale alerts.')
+              openPricingModal('Unlock Pro ($29/mo) to view real-time 2s whale alerts.', 'pro')
             }
             className="shrink-0 px-4 py-2 rounded font-mono-num text-xs font-semibold bg-[#10B981] text-[#0D0D0C] hover:bg-[#059669] transition-colors cursor-pointer"
           >
-            Unlock Council Pro ($29/mo)
+            Unlock Pro ($29/mo)
           </button>
         </div>
       )}
@@ -535,7 +551,7 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
                         className={`px-3 py-1 rounded font-mono-num text-[11px] font-medium whitespace-nowrap border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-end gap-1.5 ${
                           telemetry.executionHalted
                             ? 'bg-[#EF4444]/10 border-[#EF4444]/40 text-[#FCA5A5]'
-                            : permissions.canExecuteManualAndAutoOrders
+                            : permissions.canManualCopyWhale
                               ? 'bg-[#141413] border-[#242422] text-[#F5F5F3] hover:border-[#10B981] hover:text-[#10B981]'
                               : 'bg-[#141413] border-[#242422] text-[#A1A09A] hover:text-[#F5F5F3]'
                         }`}
@@ -547,7 +563,7 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
                             <Loader2 className="w-3 h-3 animate-spin text-[#10B981]" />
                             <span>Submitting order...</span>
                           </>
-                        ) : permissions.canExecuteManualAndAutoOrders ? (
+                        ) : permissions.canManualCopyWhale ? (
                           experienceMode === 'beginner' ? 'Copy This Whale' : 'Copy print'
                         ) : (
                           'Copy print (Pro)'

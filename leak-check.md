@@ -1,4 +1,4 @@
-# KRYPT TRADER · API Key Leak Audit & Bill-Protection Lock
+# QUORUM · API Key Leak Audit & Bill-Protection Lock
 
 ## 1. Frontend & Bundle Leak Audit (`src/**` & `index.html`)
 - **Scan Scope**: All TypeScript/TSX modules under `src/` and `index.html`.
@@ -28,4 +28,4 @@
 - **Global Daily AI Compute Cap & Token Bounds**:
   - Server enforces a daily AI call ceiling (`MAX_DAILY_AI_CALLS`, default `400` calls/24h), prompt length limit (`<= 600` chars), and bounded `maxOutputTokens` (`<= 512`) so external LLM billing cannot spike.
 - **Authoritative Server Billing Prices**:
-  - Checkout amounts are resolved strictly server-side from `AUTHORITATIVE_PLAN_PRICES_CENTS` (`pro: 2900`, `autopilot: 7900`, `lifetime: 29900`, `credits_500: 1000`). Client-submitted price or role overrides are rejected (`HTTP 400`).
+  - Checkout amounts are resolved strictly server-side from `AUTHORITATIVE_PLAN_PRICES_CENTS` (`pro: 2900`, `quant: 9900`, `desk: 29900`, `credits_250: 900`, `credits_1000: 2900`). Client-submitted price or role overrides are rejected (`HTTP 400`).

@@ -292,14 +292,14 @@ export const PositionsView: React.FC<PositionsViewProps> = ({
                               const res = telemetry.settlePosition(pos.id, true);
                               setActionBanner(
                                 res.ok
-                                  ? `Settled WIN (100¢) ${pos.ticker} · +$${res.proceedsUsd.toFixed(2)} credited to Cash`
+                                  ? `Settled WIN ($1.00) ${pos.ticker} · +$${res.proceedsUsd.toFixed(2)} credited to Cash`
                                   : res.error || 'Could not settle WIN.'
                               );
                             })
                           }
                           className="px-2 py-1 rounded bg-[#10B981]/15 border border-[#10B981]/45 text-[11px] font-mono-num text-[#34D399] hover:bg-[#10B981]/25 cursor-pointer transition-colors"
                         >
-                          Win 100¢
+                          Win ($1.00)
                         </button>
                         <button
                           type="button"

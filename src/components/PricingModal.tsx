@@ -8,6 +8,7 @@ import {
   computeBillingCyclePrice,
   formatTierDisplayName,
 } from '../utils/pricingMath';
+import { normalizeSaaSRole } from '../simulation/saasEngine';
 
 export interface PricingModalProps {
   themeMode?: 'dark' | 'light';
@@ -28,11 +29,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
     startStripeCheckout,
     openStripeBillingPortal,
     topUpAiCredits,
+    userReferralCode,
+    userReferralShareUrl,
+    attributedInviterCode,
   } = useSaaS();
 
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [receiptBanner, setReceiptBanner] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   const isLightMode =
     themeMode === 'light' ||
@@ -56,13 +61,26 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const handleCopyInviteLink = () => {
+    try {
+      void navigator.clipboard?.writeText(userReferralShareUrl);
+    } catch {
+      // ignore
+    }
+    setCopiedInvite(true);
+    setReceiptBanner(
+      `Copied invite link (${userReferralShareUrl})! Friends get +50 AI Credits and you earn +100 Credits per signup.`
+    );
+    window.setTimeout(() => setCopiedInvite(false), 2500);
+  };
+
+  return () => window.removeEventListener('keydown', onKeyDown);
   }, [pricingModalOpen, closePricingModal]);
 
   if (!pricingModalOpen) return null;
 
   const handleCheckout = (
-    planId: 'pro' | 'autopilot' | 'lifetime',
+    planId: 'pro' | 'quant' | 'desk',
     adminInstantTestUnlock = false
   ) => {
     void runBillingAction(async () => {
@@ -82,7 +100,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
     });
   };
 
-  const handleTopUpCredits = (packId: 'credits_500' | 'credits_2000') => {
+  const handleTopUpCredits = (packId: 'credits_250' | 'credits_1000') => {
     void runBillingAction(async () => {
       setBusyPlan(packId);
       setReceiptBanner(null);
@@ -90,9 +108,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
         const res = await topUpAiCredits(packId);
         setReceiptBanner(
           res.message ||
-            (packId === 'credits_2000'
-              ? 'Added +2,000 AI Compute Credits ($29 pack).'
-              : 'Added +500 AI Compute Credits ($9 pack).')
+            (packId === 'credits_1000'
+              ? 'Added +1,000 AI Compute Credits ($29 pack).'
+              : 'Added +250 AI Compute Credits ($9 pack).')
         );
       } finally {
         setBusyPlan(null);
@@ -119,6 +137,19 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
       const res = await claimKalshiReferralBonus('pricing_modal');
       setReceiptBanner(res.toastMessage);
     });
+  };
+
+  const handleCopyInviteLink = () => {
+    try {
+      void navigator.clipboard?.writeText(userReferralShareUrl);
+    } catch {
+      // ignore
+    }
+    setCopiedInvite(true);
+    setReceiptBanner(
+      `Copied invite link (${userReferralShareUrl})! Friends get +50 AI Credits and you earn +100 Credits per signup.`
+    );
+    window.setTimeout(() => setCopiedInvite(false), 2500);
   };
 
   return (
@@ -170,7 +201,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
               </span>
             </div>
             <p className={`text-[11px] mt-1 ${isLightMode ? 'text-zinc-600' : 'text-[#C4B5FD]'}`}>
-              Non-custodial analytics &amp; BYOK execution terminal. 14-day refund guarantee · 1-click cancellation anytime in Stripe Billing Portal.
+              Non-custodial analytics &amp; BYOK execution terminal · Promo codes accepted at Stripe Checkout · Cancel anytime in 1 click.
+              {attributedInviterCode ? ` (Invite ${attributedInviterCode}: +50 Bonus Credits active)` : ''}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -296,10 +328,26 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
         {/* 4-Tier Pricing Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {pricingTiers.map((tier) => {
-            const isCurrent = effectiveRole === tier.id;
-            const isHighlighted = pricingHighlightedPlan === tier.id || tier.id === 'autopilot';
+            const isCurrent = normalizeSaaSRole(effectiveRole) === tier.id;
+            const normalizedHighlighted = pricingHighlightedPlan
+              ? normalizeSaaSRole(pricingHighlightedPlan)
+              : null;
+            const isHighlighted = normalizedHighlighted === tier.id || tier.id === 'quant';
             const computedPrice = computeBillingCyclePrice(tier.priceAmountUsd, billingCycle);
-            return (
+            const handleCopyInviteLink = () => {
+    try {
+      void navigator.clipboard?.writeText(userReferralShareUrl);
+    } catch {
+      // ignore
+    }
+    setCopiedInvite(true);
+    setReceiptBanner(
+      `Copied invite link (${userReferralShareUrl})! Friends get +50 AI Credits and you earn +100 Credits per signup.`
+    );
+    window.setTimeout(() => setCopiedInvite(false), 2500);
+  };
+
+  return (
               <div
                 key={tier.id}
                 data-testid={`pricing-tier-card-${tier.id}`}
@@ -396,7 +444,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                 </div>
 
                 <div className="pt-2 space-y-1.5">
-                  {tier.id === 'explorer' ? (
+                  {tier.id === 'free' ? (
                     <button
                       type="button"
                       disabled={isCurrent}
@@ -416,14 +464,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                         data-testid={`pricing-checkout-btn-${tier.id}`}
                         disabled={billingSubmitting || busyPlan === tier.id}
                         onClick={() =>
-                          handleCheckout(tier.id as 'pro' | 'autopilot' | 'lifetime', false)
+                          handleCheckout(tier.id as 'pro' | 'quant' | 'desk', false)
                         }
                         className={`w-full py-2.5 px-3 rounded-lg font-bold uppercase tracking-wide cursor-pointer transition-colors disabled:opacity-50 ${
-                          tier.id === 'autopilot'
+                          tier.id === 'quant'
                             ? isLightMode
                               ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                               : 'bg-[#00F59B] hover:bg-[#10B981] text-[#04120a]'
-                            : tier.id === 'lifetime'
+                            : tier.id === 'desk'
                               ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#080512]'
                               : isLightMode
                                 ? 'bg-cyan-50 hover:bg-cyan-100 border border-cyan-600 text-cyan-800'
@@ -443,7 +491,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                           data-testid={`pricing-admin-instant-unlock-${tier.id}`}
                           disabled={billingSubmitting || busyPlan === `${tier.id}_admin`}
                           onClick={() =>
-                            handleCheckout(tier.id as 'pro' | 'autopilot' | 'lifetime', true)
+                            handleCheckout(tier.id as 'pro' | 'quant' | 'desk', true)
                           }
                           className={`w-full py-1 px-2 rounded border text-[10px] font-bold cursor-pointer transition-colors ${
                             isLightMode
@@ -494,14 +542,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                   key={pack.id}
                   type="button"
                   data-testid={
-                    pack.id === 'credits_500'
+                    pack.id === 'credits_250'
                       ? 'pricing-topup-credits-btn'
-                      : 'pricing-topup-credits-2000-btn'
+                      : 'pricing-topup-credits-1000-btn'
                   }
                   disabled={billingSubmitting || busyPlan === pack.id}
                   onClick={() => handleTopUpCredits(pack.id)}
                   className={`w-full px-2.5 py-1.5 rounded-lg border font-bold text-[11px] cursor-pointer disabled:opacity-50 transition-colors ${
-                    pack.id === 'credits_2000'
+                    pack.id === 'credits_1000'
                       ? isLightMode
                         ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700'
                         : 'bg-[#00F59B] border-[#00F59B] text-[#04120a] hover:bg-[#10B981]'
@@ -594,6 +642,37 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
               <ExternalLink className="w-3 h-3 shrink-0" />
             </button>
           </div>
+        </div>
+
+        {/* Peer-to-Peer Viral Referral Strip */}
+        <div
+          data-testid="pricing-referral-invite-strip"
+          className={`p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+            isLightMode
+              ? 'bg-emerald-50/70 border-emerald-200 text-zinc-800'
+              : 'bg-[#120926] border-[#10B981]/35 text-[#E2E8F0]'
+          }`}
+        >
+          <div className="min-w-0">
+            <strong className={isLightMode ? 'text-emerald-800' : 'text-[#00F59B]'}>
+              Invite Friends · Earn +100 AI Credits Each:
+            </strong>{' '}
+            Friends receive <strong>+50 Bonus AI Credits</strong> on signup via code{' '}
+            <code className="font-bold">{userReferralCode || 'QRM-INVITE'}</code>.
+          </div>
+          <button
+            type="button"
+            data-testid="pricing-copy-referral-btn"
+            onClick={handleCopyInviteLink}
+            className={`px-3 py-1 rounded-lg font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              isLightMode
+                ? 'bg-white border border-emerald-400 text-emerald-800 hover:bg-emerald-100'
+                : 'bg-[#080512] border border-[#00F59B]/55 text-[#00F59B] hover:bg-[#00F59B]/15'
+            }`}
+          >
+            <Copy className="w-3 h-3" />
+            <span>{copiedInvite ? 'Copied Invite URL ✓' : 'Copy Invite Link'}</span>
+          </button>
         </div>
       </div>
     </div>

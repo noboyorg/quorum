@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { FileCode2, Play, RotateCcw, Save, Upload } from 'lucide-react';
 import { validateSafeFileUpload } from '../../simulation/engine';
+import { useSaaS } from '../../context/SaaSContext';
+import { FeatureGate } from '../DataViews';
 
 const DEFAULT_SCRIPTS: Record<string, { title: string; code: string }> = {
   'late_favorite_15m.ts': {
@@ -82,6 +84,7 @@ export function tallyCouncilVerdict(votes: Record<string, boolean>, weights: Rec
 };
 
 export const ScriptsView: React.FC = () => {
+  const { permissions } = useSaaS();
   const [selectedFile, setSelectedFile] = useState<string>('late_favorite_15m.ts');
   const [scriptBuffers, setScriptBuffers] = useState<Record<string, string>>(() => ({
     'late_favorite_15m.ts': DEFAULT_SCRIPTS['late_favorite_15m.ts'].code,
@@ -160,6 +163,14 @@ export const ScriptsView: React.FC = () => {
       data-testid="scripts-view"
       className="h-full w-full overflow-y-auto p-4 md:p-5 space-y-4"
     >
+      <FeatureGate
+        allowed={permissions.canDownloadSelfHostedScripts}
+        requiredTier="desk"
+        title="Self-Hosted Bot Scripts & Sandbox Require Desk ($299/mo)"
+        description="Upgrade to Desk ($299/mo) for downloadable Python daemon scripts (quorum-bot.service), strategy hot-reload sandbox, and unlimited AI credits."
+        ctaLabel="Upgrade to Desk ($299/mo)"
+        testId="scripts-desk-gate"
+      >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <FileCode2 className="w-5 h-5 text-[#A855F7]" />
@@ -272,6 +283,7 @@ export const ScriptsView: React.FC = () => {
           </div>
         </div>
       </div>
+      </FeatureGate>
     </section>
   );
 };

@@ -39,8 +39,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Targets 25¢–68¢ favorable setups in the final 6 mins of each 15m window (+3.5¢ min net edge).',
     active: true,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 68.4,
-    tradesCount: 248,
+    winRatePct: 62.9,
+    tradesCount: 229,
   },
   {
     id: 'whale-shadow',
@@ -49,8 +49,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Mirrors institutional sweeps ≥ $5K inside the 25¢–68¢ band with Council approval (+3.5¢ min net edge).',
     active: true,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 64.2,
-    tradesCount: 94,
+    winRatePct: 60.0,
+    tradesCount: 90,
   },
   {
     id: 'imbalance-scalper',
@@ -59,8 +59,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Captures 3:1 bid/ask depth skews on KXBTC15M & KXETH15M inside 25¢–68¢ (+3.5¢ min net edge).',
     active: true,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 59.1,
-    tradesCount: 52,
+    winRatePct: 54.0,
+    tradesCount: 50,
   },
   {
     id: 'macro-momentum',
@@ -69,7 +69,7 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Event-driven momentum bursts across 15m crypto volatility windows inside 25¢–68¢ (+3.5¢ min net edge).',
     active: false,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 61.8,
+    winRatePct: 54.5,
     tradesCount: 22,
   },
 ];
@@ -134,7 +134,7 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
 
   const rows = (simState.liveProposals ?? [])
     .map((p, i) => {
-      const price = Math.round(p.price_cents);
+      const price = Math.min(99, Math.max(1, Math.round(p.price_cents)));
       const edgeCents = Number((p.edge_cents ?? 0).toFixed(1));
       const evalResult = evaluateStrategyRowVerdict(
         edgeCents,

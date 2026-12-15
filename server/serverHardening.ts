@@ -29,7 +29,9 @@ export const BASELINE_API_RATE_LIMIT_MAX_PER_MIN = 600;
 const HEAVY_READ_API_PATHS = new Set<string>([
   '/api/ground-market',
   '/api/council/evaluate',
+  '/api/ai/council',
   '/api/live-voice/session',
+  '/api/voice/session',
   '/api/chat',
   '/api/kalshi/demo-proxy-check',
 ]);

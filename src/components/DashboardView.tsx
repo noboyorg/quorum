@@ -24,10 +24,12 @@ import {
   LucideIcon,
   RefreshCw,
   RotateCcw,
+  Share,
   ShieldAlert,
   Sliders,
   TrendingUp,
   Unlock,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -84,6 +86,9 @@ import {
 import { emitGlobalToast } from './ToastProvider';
 import { QuantTooltip, SegmentedControl } from './UiPrimitives';
 import { DashboardGridWidgetShell } from './DashboardGridWidgetShell';
+import { ShareCardModal } from './ShareCardModal';
+import type { ShareCardPayload } from '../utils/shareCardCanvas';
+import { QUICKSTART_DISMISSED_STORAGE_KEY, trackGrowthEvent } from '../utils/growthFunnel';
 import {
   DASHBOARD_GRID_BREAKPOINTS,
   DASHBOARD_GRID_COLS,
@@ -280,9 +285,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onTriggerMomentumSurge,
   onClearFaultAndResume,
 }) => {
-  const { user, serverAuthenticated, kalshiPromoCode, claimKalshiReferralBonus } = useSaaS();
+  const { user, serverAuthenticated, kalshiPromoCode, claimKalshiReferralBonus, userReferralShareUrl, openPricingModal } = useSaaS();
   const telemetry = useTelemetry();
+  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
+  const [quickstartDismissed, setQuickstartDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(QUICKSTART_DISMISSED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [firebaseDisplayName, setFirebaseDisplayName] = useState<string | null>(null);
+  useEffect(() => {
+    void trackGrowthEvent('hero_enter', { oncePerSessionKey: 'dashboard_mount' });
+  }, []);
+  const prevTradeCountRef = useRef<number>(telemetry.openPositions.length + telemetry.settledTrades.length);
+  useEffect(() => {
+    const nextCount = telemetry.openPositions.length + telemetry.settledTrades.length;
+    if (nextCount > prevTradeCountRef.current) {
+      void trackGrowthEvent('paper_trade', { meta: { totalTrades: nextCount } });
+    }
+    prevTradeCountRef.current = nextCount;
+  }, [telemetry.openPositions.length, telemetry.settledTrades.length]);
   useEffect(() => {
     const unsub = subscribeToFirebaseAuth((fbUser) => {
       setFirebaseDisplayName(fbUser?.displayName || null);
@@ -595,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           id: `${p.ticker || p.market}-${idx}`,
           contract: p.ticker || p.market,
           side: (p.direction?.toUpperCase() === 'NO' ? 'NO' : 'YES') as 'YES' | 'NO',
-          priceCents: Math.round(p.price_cents ?? p.price ?? 64),
+          priceCents: Math.min(99, Math.max(1, Math.round(p.price_cents ?? p.price ?? 64))),
           edgeCents: Number((p.edge_cents ?? p.edge ?? 4.2).toFixed(1)),
           notionalUsd: Number(((idx + 1) * 18.5).toFixed(2)),
           pnlUsd: idx % 3 === 1 ? -6.4 : 11.2,
@@ -682,6 +706,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
           <button
             type="button"
+            data-testid="dashboard-share-card-btn"
+            onClick={() => {
+              const leadMkt = telemetry.markets[0];
+              setShareCardPayload({
+                title: 'Portfolio Session Card',
+                subtitle: `${telemetry.settledWins}W / ${telemetry.settledLosses}L settled · Win Rate ${telemetry.settledWinRatePct.toFixed(1)}% · Eq $${displayEquityUsd.toFixed(2)}`,
+                ticker: leadMkt?.seriesTicker || 'KXBTC15M',
+                side: (leadMkt?.yesAskCents ?? 50) >= 50 ? 'YES' : 'NO',
+                priceCents: Math.min(99, Math.max(1, Math.round(leadMkt?.yesAskCents ?? 55))),
+                outcomeLabel: `Eq $${displayEquityUsd.toFixed(2)} · ${telemetry.settledWinRatePct.toFixed(1)}% Win Rate`,
+                pnlUsd: displaySettledPnlUsd,
+                councilSummary: `${telemetry.councilSummary.yesCount} YES · ${telemetry.councilSummary.noCount} NO`,
+                modeLabel: telemetry.kalshiVerified ? 'LIVE KALSHI' : 'PAPER SIM',
+                referralUrl: userReferralShareUrl,
+                kalshiPromoCode,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#141413] border border-[#242422] text-[#F5F5F3] hover:bg-[#1C1C1A] transition-colors cursor-pointer"
+          >
+            <Share className="w-3.5 h-3.5 text-[#10B981]" />
+            <span>Share Card</span>
+          </button>
+          <button
+            type="button"
             data-testid="simulate-momentum-surge-btn"
             onClick={() => triggerMomentumSurge(6)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#141413] border border-[#242422] text-[#F5F5F3] hover:bg-[#1C1C1A] transition-colors cursor-pointer"
@@ -735,6 +783,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>Sync</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Slim 60-Second Activation Quickstart Strip */}
+      {!quickstartDismissed && (
+        <div
+          data-testid="dashboard-quickstart-bar"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] font-mono-num text-[11px]"
+        >
+          <div className="flex flex-wrap items-center gap-2 text-[var(--text-primary)]">
+            <span className="font-bold text-[var(--accent-money,#10B981)]">QUICKSTART:</span>
+            <span className="inline-flex items-center gap-1">
+              {telemetry.openPositions.length + telemetry.settledTrades.length > 0 ? '✔' : '①'} Place 1st $0 Paper Fill
+            </span>
+            <span className="text-[var(--text-secondary)]">→</span>
+            {onSelectView ? (
+              <button
+                type="button"
+                onClick={() => onSelectView('Signals')}
+                className="underline decoration-[#10B981]/60 hover:text-[#10B981] cursor-pointer"
+              >
+                ② Inspect Council Signals
+              </button>
+            ) : (
+              <span>② Inspect Council Signals</span>
+            )}
+            <span className="text-[var(--text-secondary)]">→</span>
+            <button
+              type="button"
+              onClick={() => openPricingModal('Unlock Pro ($29/mo) or Quant ($99/mo) automation & live execution.', 'quant')}
+              className="underline decoration-[#10B981]/60 hover:text-[#10B981] cursor-pointer"
+            >
+              ③ Unlock Pro / Quant
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss quickstart bar"
+            onClick={() => {
+              setQuickstartDismissed(true);
+              try {
+                window.localStorage.setItem(QUICKSTART_DISMISSED_STORAGE_KEY, '1');
+              } catch {
+                // ignore
+              }
+            }}
+            className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -1178,7 +1276,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               💡 How Kalshi Binary Contracts Pay Out $1.00:
             </div>
             <p className="text-[11px] text-[#C4B5FD]">
-              Every Kalshi contract settles at <strong>$1.00 (100¢)</strong> if your prediction is right, or <strong>$0.00</strong> if wrong.
+              Every Kalshi contract settles at <strong>$1.00</strong> if your prediction is right, or <strong>$0.00</strong> if wrong.
               {' '}{formatContractPricePlainEnglish('YES', 62)} ·{' '}
               {formatEdgePlainEnglish(4.2)} ·{' '}
               {formatCouncilVerdictPlainEnglish(4, 2)}
@@ -3316,6 +3414,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </ResponsiveGridLayout>
         )}
       </div>
+
+      <ShareCardModal
+        open={Boolean(shareCardPayload)}
+        onClose={() => setShareCardPayload(null)}
+        payload={shareCardPayload}
+      />
     </section>
   );
 };

@@ -1,19 +1,16 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, MessageSquare, Send, Trophy } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Copy, Eye, EyeOff, MessageSquare, Send, Share, Trophy } from 'lucide-react';
 import { LiveAgentChatConsole } from '../LiveAgentChatConsole';
 import { useSaaS } from '../../context/SaaSContext';
 import { useTelemetry } from '../../context/TelemetryContext';
-
-const LEADERBOARD = [
-  { rank: 1, trader: 'negri_runs_v14', streak: '14W', winRate: '68.4%', netPnl: '+$1,819.21' },
-  { rank: 2, trader: 'quant_moggy_99', streak: '11W', winRate: '65.9%', netPnl: '+$1,240.50' },
-  { rank: 3, trader: 'kalshi_whale_spy', streak: '9W', winRate: '64.2%', netPnl: '+$982.15' },
-  { rank: 4, trader: 'sol_15m_scalper', streak: '7W', winRate: '61.3%', netPnl: '+$614.80' },
-];
+import { ShareCardModal } from '../ShareCardModal';
+import type { ShareCardPayload } from '../../utils/shareCardCanvas';
 
 export const DiscordView: React.FC = () => {
-  const { testDiscordWebhook, permissions, openPricingModal } = useSaaS();
+  const { testDiscordWebhook, permissions, openPricingModal, userReferralShareUrl, userReferralCode, kalshiPromoCode } = useSaaS();
   const telemetry = useTelemetry();
+  const [copiedReferral, setCopiedReferral] = useState(false);
+  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
   const [channelName, setChannelName] = useState('#quorum-live-fills');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [showWebhookUrl, setShowWebhookUrl] = useState(false);
@@ -25,10 +22,53 @@ export const DiscordView: React.FC = () => {
   const [embedSent, setEmbedSent] = useState<string | null>(null);
   const [sendingWebhook, setSendingWebhook] = useState(false);
 
+  const sessionBenchmarks = useMemo(() => {
+    const winRateLabel = `${telemetry.settledWinRatePct.toFixed(1)}%`;
+    const pnlSign = telemetry.settledRealizedPnlUsd >= 0 ? '+$' : '-$';
+    const pnlLabel = `${pnlSign}${Math.abs(telemetry.settledRealizedPnlUsd).toFixed(2)}`;
+    return [
+      {
+        rank: 1,
+        name: telemetry.kalshiVerified ? 'Live Kalshi Session' : 'Paper Ledger Session',
+        streak: `${telemetry.settledWins}W / ${telemetry.settledLosses}L`,
+        winRate: winRateLabel,
+        netPnl: pnlLabel,
+      },
+      {
+        rank: 2,
+        name: '15m Crypto Late Favorite',
+        streak: '215 fills',
+        winRate: '63.3%',
+        netPnl: '+$21.40',
+      },
+      {
+        rank: 3,
+        name: 'Whale Shadow Copy',
+        streak: '98 fills',
+        winRate: '59.2%',
+        netPnl: '+$9.85',
+      },
+      {
+        rank: 4,
+        name: 'Orderbook Imbalance Scalper',
+        streak: '78 fills',
+        winRate: '55.1%',
+        netPnl: '+$5.86',
+      },
+    ];
+  }, [
+    telemetry.kalshiVerified,
+    telemetry.settledWins,
+    telemetry.settledLosses,
+    telemetry.settledWinRatePct,
+    telemetry.settledRealizedPnlUsd,
+  ]);
+
   const handleSendTestAlert = async () => {
     if (!permissions.canConfigureDiscordWebhooks) {
       openPricingModal(
-        'Unlock Council Pro ($29/mo) or Autopilot ($79/mo) to configure custom Discord Webhook alerts.'
+        'Unlock Quant ($99/mo) to configure custom Discord Webhook alerts.',
+        'quant'
       );
       return;
     }
@@ -205,17 +245,62 @@ export const DiscordView: React.FC = () => {
           </button>
         </div>
 
-        {/* Community Win-Streak Leaderboard (6 cols) */}
+        {/* Verified Strategy & Session Benchmark (6 cols) */}
         <div className="rounded-2xl p-5 bg-[var(--bg-card,#141413)] border border-[var(--border-subtle,#242422)] lg:col-span-6 space-y-3">
-          <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-[#10B981]" />
-            <strong className="text-xs font-bold tracking-tight text-[var(--text-primary,#F5F5F3)]">
-              Community Win-Streak Leaderboard
-            </strong>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-[#10B981]" />
+              <strong className="text-xs font-bold tracking-tight text-[var(--text-primary,#F5F5F3)]">
+                Verified Session &amp; Strategy Benchmark
+              </strong>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="discord-copy-referral-btn"
+                onClick={() => {
+                  try {
+                    void navigator.clipboard?.writeText(userReferralShareUrl);
+                  } catch {
+                    // ignore
+                  }
+                  setCopiedReferral(true);
+                  window.setTimeout(() => setCopiedReferral(false), 2200);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-elevated,#1C1C1A)] border border-[var(--border-subtle,#242422)] text-[11px] font-mono-num text-[var(--text-primary,#F5F5F3)] hover:border-[#10B981] cursor-pointer"
+              >
+                <Copy className="w-3 h-3 text-[#10B981]" />
+                <span>{copiedReferral ? 'Invite Copied ✓' : `Invite (+100 Credits)`}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="discord-share-session-card-btn"
+                onClick={() => {
+                  const leadMkt = telemetry.markets[0];
+                  setShareCardPayload({
+                    title: 'Syndicate Session Benchmark',
+                    subtitle: `${telemetry.settledWins}W / ${telemetry.settledLosses}L settled · Win Rate ${telemetry.settledWinRatePct.toFixed(1)}% · Code ${userReferralCode || 'QRM'}`,
+                    ticker: leadMkt?.seriesTicker || 'KXBTC15M',
+                    side: (leadMkt?.yesAskCents ?? 50) >= 50 ? 'YES' : 'NO',
+                    priceCents: Math.min(99, Math.max(1, Math.round(leadMkt?.yesAskCents ?? 55))),
+                    outcomeLabel: `${telemetry.settledWins}W / ${telemetry.settledLosses}L · ${telemetry.settledWinRatePct.toFixed(1)}% Win Rate`,
+                    pnlUsd: telemetry.settledRealizedPnlUsd,
+                    councilSummary: `${telemetry.councilSummary.yesCount} YES · ${telemetry.councilSummary.noCount} NO`,
+                    modeLabel: telemetry.kalshiVerified ? 'LIVE KALSHI' : 'PAPER SIM',
+                    referralUrl: userReferralShareUrl,
+                    kalshiPromoCode,
+                  });
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981] text-[#04120a] text-[11px] font-mono-num font-bold hover:bg-[#059669] cursor-pointer"
+              >
+                <Share className="w-3 h-3" />
+                <span>Share Card</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2">
-            {LEADERBOARD.map((row) => (
+            {sessionBenchmarks.map((row) => (
               <div
                 key={row.rank}
                 className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-elevated,#1C1C1A)] border border-[var(--border-subtle,#242422)] font-mono-num tabular-nums text-xs"
@@ -225,7 +310,7 @@ export const DiscordView: React.FC = () => {
                     #{row.rank}
                   </span>
                   <div>
-                    <strong className="text-[var(--text-primary,#F5F5F3)] block">{row.trader}</strong>
+                    <strong className="text-[var(--text-primary,#F5F5F3)] block">{row.name}</strong>
                     <span className="text-[10px] text-[var(--text-secondary,#A1A09A)]">
                       Win Rate {row.winRate}
                     </span>
@@ -234,13 +319,19 @@ export const DiscordView: React.FC = () => {
 
                 <div className="text-right">
                   <div className="text-[#10B981] font-bold">{row.netPnl}</div>
-                  <div className="text-[10px] text-[var(--text-secondary,#A1A09A)]">{row.streak} streak</div>
+                  <div className="text-[10px] text-[var(--text-secondary,#A1A09A)]">{row.streak}</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
       </div>
+
+      <ShareCardModal
+        open={Boolean(shareCardPayload)}
+        onClose={() => setShareCardPayload(null)}
+        payload={shareCardPayload}
+      />
     </section>
   );
 };
