@@ -114,6 +114,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (incoming().role == 'free' || incoming().role == 'explorer')
         && (incoming().aiCredits == 0 || incoming().aiCredits == 25)
+        && incoming().stripeCustomerId == ''
         && incoming().subscriptionStatus == 'free';
 
       // Block client-side writes from modifying protected billing/role fields (role, aiCredits, stripeCustomerId, subscriptionStatus)

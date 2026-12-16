@@ -852,3 +852,15 @@ test('tradingBookFirestoreSync sanitizes, converts, and diffs OpenPositionItem a
   assert.equal(ordDiff.toUpsert[0].limitPriceCents, 64);
   assert.deepEqual(ordDiff.toRemoveIds, ['ord-cancelled']);
 });
+
+test('firestore.rules enforces self-upgrade locks on /users/{uid} and server-only /entitlements', () => {
+  const rulesSrc = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+  assert.ok(rulesSrc.includes("incoming().stripeCustomerId == ''"));
+  assert.ok(rulesSrc.includes("incoming().subscriptionStatus == 'free'"));
+  assert.ok(rulesSrc.includes('incoming().role == existing().role'));
+  assert.ok(rulesSrc.includes('incoming().aiCredits == existing().aiCredits'));
+  assert.ok(rulesSrc.includes('incoming().stripeCustomerId == existing().stripeCustomerId'));
+  assert.ok(rulesSrc.includes('incoming().subscriptionStatus == existing().subscriptionStatus'));
+  assert.ok(rulesSrc.includes('match /entitlements/{entitlementId}'));
+  assert.ok(rulesSrc.includes('allow create, update, delete: if false;'));
+});
