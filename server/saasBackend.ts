@@ -2051,6 +2051,11 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
             form.set('metadata[planId]', planId);
             form.set('metadata[billingCycle]', billingCycle);
             form.set('metadata[userId]', clientReferenceId);
+            if (mode === 'subscription') {
+              form.set('subscription_data[metadata][planId]', planId);
+              form.set('subscription_data[metadata][billingCycle]', billingCycle);
+              form.set('subscription_data[metadata][userId]', clientReferenceId);
+            }
             form.set('success_url', `${origin}/?checkout=success&plan=${planId}`);
             form.set('cancel_url', `${origin}/?checkout=canceled`);
             const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {

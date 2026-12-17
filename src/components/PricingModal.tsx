@@ -201,7 +201,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
               </span>
             </div>
             <p className={`text-[11px] mt-1 ${isLightMode ? 'text-zinc-600' : 'text-[#C4B5FD]'}`}>
-              Non-custodial analytics &amp; BYOK execution terminal · Promo codes accepted at Stripe Checkout · Cancel anytime in 1 click.
+              Non-custodial analytics &amp; BYOK execution terminal · Cash App Pay, Apple Pay, Cards &amp; Promo codes accepted at Checkout · Cancel anytime in 1 click.
               {attributedInviterCode ? ` (Invite ${attributedInviterCode}: +50 Bonus Credits active)` : ''}
             </p>
           </div>
