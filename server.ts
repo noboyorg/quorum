@@ -261,12 +261,29 @@ function getCurrentEnvStore(): ServerApiKeyEnvStore {
 function syncEnvLocalFiles(): void {
   const store = getCurrentEnvStore();
   const formatted = formatEnvLocalFileContent(store);
+  const managedKeys = new Set(
+    formatted
+      .split(/\r?\n/)
+      .map((line) => line.match(/^([A-Z0-9_]+)=/)?.[1])
+      .filter((k): k is string => Boolean(k))
+  );
   for (const targetFile of [V1_LIVE_ENV_LOCAL_FILE, LOCAL_WORKSPACE_ENV_FILE]) {
     try {
-      if (fs.existsSync(targetFile) && fs.readFileSync(targetFile, 'utf8') === formatted) {
+      const existingRaw = fs.existsSync(targetFile) ? fs.readFileSync(targetFile, 'utf8') : '';
+      const preservedLines = existingRaw
+        .split(/\r?\n/)
+        .filter((line) => {
+          const match = line.match(/^([A-Z0-9_]+)=/);
+          return Boolean(match && !managedKeys.has(match[1]));
+        });
+      const nextContent =
+        preservedLines.length > 0
+          ? `${formatted.trimEnd()}\n\n# Preserved Workspace & Billing Variables\n${preservedLines.join('\n')}\n`
+          : formatted;
+      if (existingRaw === nextContent) {
         continue;
       }
-      writeChmod600File(targetFile, formatted);
+      writeChmod600File(targetFile, nextContent);
     } catch {
       // Ignore write failures on restricted filesystems
     }

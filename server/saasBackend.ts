@@ -422,15 +422,24 @@ export function applySignupReferralAttribution(input: {
   return { rewarded: false };
 }
 
+export function isConfiguredStripeSecretKey(secret: string): boolean {
+  const trimmed = secret.trim();
+  return (
+    Boolean(trimmed) &&
+    (trimmed.startsWith('sk_live_') ||
+      trimmed.startsWith('sk_test_') ||
+      trimmed.startsWith('rk_live_') ||
+      trimmed.startsWith('rk_test_')) &&
+    !trimmed.includes('replace_with')
+  );
+}
+
 export function computeBillingReadinessSummary(
   config: Partial<KalshiReferralAndBillingConfig> | null | undefined,
   env: Record<string, string | undefined> = process.env
 ): BillingReadinessSummary {
   const stripeSecret = (env.STRIPE_SECRET_KEY || '').trim();
-  const stripeSecretConfigured =
-    Boolean(stripeSecret) &&
-    (stripeSecret.startsWith('sk_live_') || stripeSecret.startsWith('sk_test_')) &&
-    !stripeSecret.includes('replace_with');
+  const stripeSecretConfigured = isConfiguredStripeSecretKey(stripeSecret);
   const webhookSecret = (env.STRIPE_WEBHOOK_SECRET || '').trim();
   const stripeWebhookConfigured =
     Boolean(webhookSecret) &&
@@ -2016,12 +2025,8 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
           return;
         }
 
-        // 2) If a live/test Stripe secret key is configured, create a real Stripe REST Checkout Session
-        if (
-          stripeSecret &&
-          (stripeSecret.startsWith('sk_live_') || stripeSecret.startsWith('sk_test_')) &&
-          !stripeSecret.includes('replace_with')
-        ) {
+        // 2) If a live/test Stripe secret or restricted key is configured, create a real Stripe REST Checkout Session
+        if (isConfiguredStripeSecretKey(stripeSecret)) {
           try {
             const origin = resolveDynamicBaseOrigin(req);
             const form = new URLSearchParams();
@@ -2170,12 +2175,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         return;
       }
 
-      if (
-        stripeSecret &&
-        (stripeSecret.startsWith('sk_live_') || stripeSecret.startsWith('sk_test_')) &&
-        !stripeSecret.includes('replace_with') &&
-        customerId
-      ) {
+      if (isConfiguredStripeSecretKey(stripeSecret) && customerId) {
         try {
           const origin = resolveDynamicBaseOrigin(req);
           const form = new URLSearchParams();
