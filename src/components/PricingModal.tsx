@@ -201,7 +201,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
               </span>
             </div>
             <p className={`text-[11px] mt-1 ${isLightMode ? 'text-zinc-600' : 'text-[#C4B5FD]'}`}>
-              Non-custodial analytics &amp; BYOK execution terminal · Cash App Pay, Apple Pay, Cards &amp; Promo codes accepted at Checkout · Cancel anytime in 1 click.
+              Non-custodial analytics &amp; BYOK execution terminal · Secure checkout powered by Whop · Cards, Apple Pay &amp; Promo codes accepted · Cancel anytime.
               {attributedInviterCode ? ` (Invite ${attributedInviterCode}: +50 Bonus Credits active)` : ''}
             </p>
           </div>
@@ -299,7 +299,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                   : 'bg-[#080512] text-[#00F59B]'
               }`}
             >
-              Stripe Checkout Ready
+              Whop Checkout Ready
             </span>
           </div>
         )}
@@ -479,7 +479,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                         }`}
                       >
                         {busyPlan === tier.id
-                          ? 'Opening Stripe Checkout...'
+                          ? 'Opening Checkout...'
                           : isCurrent
                             ? `Active · ${tier.name}`
                             : `Upgrade to ${tier.name}`}

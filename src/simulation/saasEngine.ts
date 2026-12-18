@@ -194,6 +194,14 @@ export const USER_REFERRAL_NEW_USER_BONUS_CREDITS = 50;
 export const USER_REFERRAL_INVITER_BONUS_CREDITS = 100;
 export const MAX_REFERRAL_BONUS_CREDITS_LIFETIME = 5000;
 
+export const DEFAULT_WHOP_CHECKOUT_LINKS = {
+  pro: 'https://whop.com/checkout/plan_sSTkz38ehTcBu',
+  quant: 'https://whop.com/checkout/plan_BJa2xj37YokQC',
+  desk: 'https://whop.com/checkout/plan_vwHGc0PwpLefN',
+  credits_250: 'https://whop.com/checkout/plan_FiDcW6rupO9bw',
+  credits_1000: 'https://whop.com/checkout/plan_jfS9OLODCXQ1i',
+} as const;
+
 export function generateDeterministicReferralCode(userId: string, email?: string): string {
   const seed = `${userId || ''}:${(email || '').trim().toLowerCase()}`;
   let hash = 2166136261;

@@ -4,6 +4,7 @@ import {
   CanonicalSaaSRole,
   DEFAULT_KALSHI_PROMO_CODE,
   DEFAULT_KALSHI_REFERRAL_URL,
+  DEFAULT_WHOP_CHECKOUT_LINKS,
   KALSHI_REFERRAL_CONFIG_STORAGE_KEY,
   KalshiReferralAndBillingConfig,
   KalshiReferralClaimResult,
@@ -198,10 +199,28 @@ function createDefaultReferralAndBillingConfig(): KalshiReferralAndBillingConfig
     kalshiPromoCode: resolveKalshiPromoCode(
       env.VITE_KALSHI_PROMO_CODE || DEFAULT_KALSHI_PROMO_CODE
     ),
-    stripeLinkPro: String(env.VITE_STRIPE_LINK_PRO || '').trim(),
-    stripeLinkAutopilot: String(env.VITE_STRIPE_LINK_AUTOPILOT || '').trim(),
-    stripeLinkLifetime: String(env.VITE_STRIPE_LINK_LIFETIME || '').trim(),
-    stripeLinkCredits: String(env.VITE_STRIPE_LINK_CREDITS || '').trim(),
+    stripeLinkPro: String(env.VITE_STRIPE_LINK_PRO || DEFAULT_WHOP_CHECKOUT_LINKS.pro).trim(),
+    stripeLinkQuant: String(
+      env.VITE_STRIPE_LINK_QUANT || DEFAULT_WHOP_CHECKOUT_LINKS.quant
+    ).trim(),
+    stripeLinkDesk: String(
+      env.VITE_STRIPE_LINK_DESK || DEFAULT_WHOP_CHECKOUT_LINKS.desk
+    ).trim(),
+    stripeLinkCredits250: String(
+      env.VITE_STRIPE_LINK_CREDITS_250 || DEFAULT_WHOP_CHECKOUT_LINKS.credits_250
+    ).trim(),
+    stripeLinkCredits1000: String(
+      env.VITE_STRIPE_LINK_CREDITS_1000 || DEFAULT_WHOP_CHECKOUT_LINKS.credits_1000
+    ).trim(),
+    stripeLinkAutopilot: String(
+      env.VITE_STRIPE_LINK_AUTOPILOT || DEFAULT_WHOP_CHECKOUT_LINKS.quant
+    ).trim(),
+    stripeLinkLifetime: String(
+      env.VITE_STRIPE_LINK_LIFETIME || DEFAULT_WHOP_CHECKOUT_LINKS.desk
+    ).trim(),
+    stripeLinkCredits: String(
+      env.VITE_STRIPE_LINK_CREDITS || DEFAULT_WHOP_CHECKOUT_LINKS.credits_250
+    ).trim(),
     stripePortalUrl: String(env.VITE_STRIPE_PORTAL_URL || '').trim(),
   };
   try {
@@ -215,15 +234,23 @@ function createDefaultReferralAndBillingConfig(): KalshiReferralAndBillingConfig
         kalshiPromoCode: resolveKalshiPromoCode(
           parsed.kalshiPromoCode || defaults.kalshiPromoCode
         ),
-        stripeLinkPro: String(parsed.stripeLinkPro ?? defaults.stripeLinkPro).trim(),
+        stripeLinkPro: String(parsed.stripeLinkPro || defaults.stripeLinkPro).trim(),
+        stripeLinkQuant: String(parsed.stripeLinkQuant || defaults.stripeLinkQuant).trim(),
+        stripeLinkDesk: String(parsed.stripeLinkDesk || defaults.stripeLinkDesk).trim(),
+        stripeLinkCredits250: String(
+          parsed.stripeLinkCredits250 || defaults.stripeLinkCredits250
+        ).trim(),
+        stripeLinkCredits1000: String(
+          parsed.stripeLinkCredits1000 || defaults.stripeLinkCredits1000
+        ).trim(),
         stripeLinkAutopilot: String(
-          parsed.stripeLinkAutopilot ?? defaults.stripeLinkAutopilot
+          parsed.stripeLinkAutopilot || defaults.stripeLinkAutopilot
         ).trim(),
         stripeLinkLifetime: String(
-          parsed.stripeLinkLifetime ?? defaults.stripeLinkLifetime
+          parsed.stripeLinkLifetime || defaults.stripeLinkLifetime
         ).trim(),
         stripeLinkCredits: String(
-          parsed.stripeLinkCredits ?? defaults.stripeLinkCredits
+          parsed.stripeLinkCredits || defaults.stripeLinkCredits
         ).trim(),
         stripePortalUrl: String(parsed.stripePortalUrl ?? defaults.stripePortalUrl).trim(),
       };
@@ -857,17 +884,20 @@ export const SaaSProvider: React.FC<{
     if (!adminInstantTestUnlock) {
       const directLink = resolveDirectStripePaymentLink(planId, referralAndBillingConfig);
       if (directLink) {
+        const providerLabel = directLink.includes('whop.com')
+          ? 'Whop Checkout'
+          : 'Checkout';
         triggerExternalLinkNavigation(directLink);
         emitGlobalToast({
           kind: 'success',
-          title: 'Redirecting to Stripe Checkout',
-          message: `Opening Stripe Payment Link for ${planDisplayName}...`,
+          title: `Redirecting to ${providerLabel}`,
+          message: `Opening ${providerLabel} for ${planDisplayName}...`,
         });
         return {
           ok: true,
           checkoutUrl: directLink,
           isExternalRedirect: true,
-          message: `Opened Stripe Payment Link for ${planDisplayName}.`,
+          message: `Opened ${providerLabel} for ${planDisplayName}.`,
         };
       }
     }

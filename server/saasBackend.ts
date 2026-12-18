@@ -7,6 +7,7 @@ import {
   type BillingReadinessSummary,
   buildDiscordWebhookAlertEmbed,
   DEFAULT_KALSHI_PROMO_CODE,
+  DEFAULT_WHOP_CHECKOUT_LINKS,
   evaluateAndDeductAiCredit,
   generateDeterministicReferralCode,
   getMonthlyAiCreditsForRole,
@@ -1436,11 +1437,23 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         process.env.VITE_KALSHI_PROMO_CODE ||
         DEFAULT_KALSHI_PROMO_CODE
     ),
-    stripeLinkPro: (process.env.STRIPE_LINK_PRO || process.env.VITE_STRIPE_LINK_PRO || '').trim(),
-    stripeLinkQuant: (process.env.STRIPE_LINK_QUANT || '').trim(),
-    stripeLinkDesk: (process.env.STRIPE_LINK_DESK || '').trim(),
-    stripeLinkCredits250: (process.env.STRIPE_LINK_CREDITS_250 || '').trim(),
-    stripeLinkCredits1000: (process.env.STRIPE_LINK_CREDITS_1000 || '').trim(),
+    stripeLinkPro: (
+      process.env.STRIPE_LINK_PRO ||
+      process.env.VITE_STRIPE_LINK_PRO ||
+      DEFAULT_WHOP_CHECKOUT_LINKS.pro
+    ).trim(),
+    stripeLinkQuant: (
+      process.env.STRIPE_LINK_QUANT || DEFAULT_WHOP_CHECKOUT_LINKS.quant
+    ).trim(),
+    stripeLinkDesk: (
+      process.env.STRIPE_LINK_DESK || DEFAULT_WHOP_CHECKOUT_LINKS.desk
+    ).trim(),
+    stripeLinkCredits250: (
+      process.env.STRIPE_LINK_CREDITS_250 || DEFAULT_WHOP_CHECKOUT_LINKS.credits_250
+    ).trim(),
+    stripeLinkCredits1000: (
+      process.env.STRIPE_LINK_CREDITS_1000 || DEFAULT_WHOP_CHECKOUT_LINKS.credits_1000
+    ).trim(),
     stripeLinkAutopilot: (
       process.env.STRIPE_LINK_AUTOPILOT ||
       process.env.VITE_STRIPE_LINK_AUTOPILOT ||
