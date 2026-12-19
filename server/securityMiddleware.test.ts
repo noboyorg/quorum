@@ -6,6 +6,7 @@ import {
   MAX_AI_OUTPUT_TOKENS,
   MAX_DAILY_AI_CALLS,
   MAX_PEM_KEY_BYTES,
+  OWNER_EMAIL,
   PASSWORD_RESET_TTL_MS,
   auditEnvForLeakedClientSecrets,
   buildHardenedCookieHeader,
@@ -219,15 +220,15 @@ describe('server/securityMiddleware — 27-Point Security & Leak Lock', () => {
     assert.equal(ALLOWED_ORIGINS.has('http://localhost:3000'), true);
     assert.equal(ALLOWED_ORIGINS.has('https://evil.example.com'), false);
 
-    assert.equal(isOwnerEmail('nasivemm@gmail.com'), true);
+    assert.equal(isOwnerEmail(OWNER_EMAIL), true);
     assert.equal(isOwnerEmail('random@example.com'), false);
 
     assert.deepEqual(AUTHORITATIVE_PLAN_PRICES_CENTS, {
       pro: 2900,
-      autopilot: 9900,
-      lifetime: 29900,
-      credits_500: 900,
-      credits_2000: 2900,
+      quant: 9900,
+      desk: 29900,
+      credits_250: 900,
+      credits_1000: 2900,
     });
   });
 

@@ -1267,11 +1267,11 @@ test('buildCouncilLatencySessionExportPayload and serializeCouncilLatencySession
   const cfg = createInitialAppConfig();
   const fixedIso = '2026-10-22T19:45:12.345Z';
   const filename = buildCouncilLatencyExportFilename(fixedIso);
-  assert.equal(filename, 'krypt-council-latency-session-2026-10-22T19-45-12Z.json');
+  assert.equal(filename, 'quorum-council-latency-session-2026-10-22T19-45-12Z.json');
 
   const payload = buildCouncilLatencySessionExportPayload(cfg, 8, fixedIso);
   assert.equal(payload.schemaVersion, '1.0');
-  assert.equal(payload.terminal, 'KRYPT TRADER v1.4 · Negri Runs');
+  assert.equal(payload.terminal, 'QUORUM v3.4');
   assert.equal(payload.exportedAt, fixedIso);
   assert.equal(payload.tickStep, 8);
   assert.equal(payload.activeCouncilModel, cfg.activeCouncilModel);
@@ -5588,26 +5588,26 @@ test('SaaS Preview-As-Tier role resolver, tier feature access, manual trade econ
   // Initial owner email check
   assert.equal(resolveRoleForEmail('owner@krypt.io', 'owner@krypt.io'), 'owner');
   assert.equal(getMonthlyAiCreditsForRole('owner'), 999999);
-  assert.equal(resolveRoleForEmail('trader@example.com', 'owner@krypt.io'), 'explorer');
-  assert.equal(getMonthlyAiCreditsForRole('explorer'), 25);
+  assert.equal(resolveRoleForEmail('trader@example.com', 'owner@krypt.io'), 'free');
+  assert.equal(getMonthlyAiCreditsForRole('free'), 0);
 
   // Tier capabilities matrix
-  assert.equal(evaluateSaaSFeatureAccess('explorer', 'unblurred_whale_tape').allowed, false);
-  assert.equal(evaluateSaaSFeatureAccess('explorer', 'live_order_execution').allowed, false);
+  assert.equal(evaluateSaaSFeatureAccess('free', 'unblurred_whale_tape').allowed, false);
+  assert.equal(evaluateSaaSFeatureAccess('free', 'live_order_execution').allowed, false);
 
   assert.equal(evaluateSaaSFeatureAccess('pro', 'unblurred_whale_tape').allowed, true);
   assert.equal(evaluateSaaSFeatureAccess('pro', 'live_order_execution').allowed, false);
 
-  assert.equal(evaluateSaaSFeatureAccess('autopilot', 'unblurred_whale_tape').allowed, true);
-  assert.equal(evaluateSaaSFeatureAccess('autopilot', 'live_order_execution').allowed, true);
-  assert.equal(getMonthlyAiCreditsForRole('autopilot'), 500);
+  assert.equal(evaluateSaaSFeatureAccess('quant', 'unblurred_whale_tape').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('quant', 'live_order_execution').allowed, true);
+  assert.equal(getMonthlyAiCreditsForRole('quant'), 500);
 
-  assert.equal(evaluateSaaSFeatureAccess('lifetime', 'live_order_execution').allowed, true);
+  assert.equal(evaluateSaaSFeatureAccess('desk', 'live_order_execution').allowed, true);
   assert.equal(
-    evaluateSaaSFeatureAccess('lifetime', 'self_hosted_bot_scripts_download').allowed,
+    evaluateSaaSFeatureAccess('desk', 'self_hosted_bot_scripts_download').allowed,
     true
   );
-  assert.equal(getMonthlyAiCreditsForRole('lifetime'), 2000);
+  assert.equal(getMonthlyAiCreditsForRole('desk'), 999999);
 
   // Manual trade economics (Kalshi fee + 25c-68c price band)
   const econ = calculateManualOrderEconomics(50, 10);
@@ -9067,7 +9067,7 @@ test('buildCouncilPinnedJitterHeatmapImageExport and triggerCouncilPinnedJitterH
 
   assert.equal(
     imgExport.filename,
-    'krypt-pinned-jitter-heatmap-quant-vs-risk-15m-2026-11-12T18-20-00.png'
+    'quorum-pinned-jitter-heatmap-quant-vs-risk-15m-2026-11-12T18-20-00.png'
   );
   assert.equal(imgExport.mimeType, 'image/png');
   assert.equal(imgExport.format, 'png');
