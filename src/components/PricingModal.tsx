@@ -38,6 +38,20 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [receiptBanner, setReceiptBanner] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [copiedCashApp, setCopiedCashApp] = useState(false);
+
+  const CASH_APP_TAG = '$Nasiveu';
+  const CASH_APP_URL = 'https://cash.app/$Nasiveu';
+
+  const handleCopyCashApp = async () => {
+    try {
+      await navigator.clipboard.writeText(CASH_APP_TAG);
+    } catch {
+      // Clipboard fallback ignored
+    }
+    setCopiedCashApp(true);
+    setTimeout(() => setCopiedCashApp(false), 2000);
+  };
 
   const isLightMode =
     themeMode === 'light' ||
@@ -641,6 +655,66 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
               <span className="truncate">Claim Kalshi Referral Bonus →</span>
               <ExternalLink className="w-3 h-3 shrink-0" />
             </button>
+          </div>
+        </div>
+
+        {/* Direct Beta Pay via Cash App ($Nasiveu) */}
+        <div
+          data-testid="pricing-cashapp-direct-strip"
+          className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2.5 text-[11px] ${
+            isLightMode
+              ? 'bg-emerald-50 border-emerald-300 text-zinc-900'
+              : 'bg-[#0b1f16] border-[#00D632]/50 text-[#E2E8F0]'
+          }`}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="font-bold flex flex-wrap items-center gap-1.5">
+              <span className={isLightMode ? 'text-emerald-700' : 'text-[#00D632]'}>
+                Pay Directly with Cash App:
+              </span>
+              <code
+                className={`px-1.5 py-0.5 rounded font-bold ${
+                  isLightMode
+                    ? 'bg-white border border-emerald-300 text-emerald-800'
+                    : 'bg-[#080512] border border-[#00D632]/40 text-[#00F59B]'
+                }`}
+              >
+                {CASH_APP_TAG}
+              </code>
+            </div>
+            <p className={`text-[10px] mt-0.5 ${isLightMode ? 'text-zinc-600' : 'text-zinc-300'}`}>
+              Send your plan amount ($29 Pro · $99 Quant · $299 Desk · $9/$29 Credits) and put your
+              QUORUM account email in the Cash App note for fast manual unlock.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="pricing-copy-cashapp-btn"
+              onClick={handleCopyCashApp}
+              className={`px-3 py-1.5 rounded-lg font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                isLightMode
+                  ? 'bg-white border border-emerald-500 text-emerald-800 hover:bg-emerald-100'
+                  : 'bg-[#080512] border border-[#00D632]/60 text-[#00F59B] hover:bg-[#00D632]/15'
+              }`}
+            >
+              <Copy className="w-3 h-3" />
+              <span>{copiedCashApp ? `Copied ${CASH_APP_TAG} ✓` : `Copy ${CASH_APP_TAG}`}</span>
+            </button>
+            <a
+              href={CASH_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="pricing-open-cashapp-link"
+              className={`px-3 py-1.5 rounded-lg font-bold inline-flex items-center gap-1.5 transition-colors ${
+                isLightMode
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-[#00D632] hover:bg-[#00b82b] text-[#04120a]'
+              }`}
+            >
+              <span>Open Cash App</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
           </div>
         </div>
 
