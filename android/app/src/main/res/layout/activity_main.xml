@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/quorum_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/quorum_bg">
+
+    <WebView
+        android:id="@+id/quorum_webview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:overScrollMode="never" />
+
+    <ProgressBar
+        android:id="@+id/quorum_progress_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:max="100"
+        android:progressTint="@color/quorum_emerald"
+        android:progressBackgroundTint="@color/quorum_surface"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/quorum_offline_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/quorum_bg"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.18"
+            android:text="@string/app_name"
+            android:textColor="@color/quorum_emerald"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="@string/offline_title"
+            android:textColor="@color/quorum_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/offline_body"
+            android:textColor="@color/quorum_text_muted"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/quorum_retry_button"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="24dp"
+            android:backgroundTint="@color/quorum_emerald"
+            android:paddingStart="28dp"
+            android:paddingEnd="28dp"
+            android:text="@string/retry_connection"
+            android:textAllCaps="false"
+            android:textColor="@color/quorum_bg"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+</FrameLayout>

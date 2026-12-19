@@ -76,6 +76,45 @@ test('mapKalshiMarketToLiveQuote maps fixed-point Kalshi market response accurat
   assert.equal(quote.open_interest, 5100.25);
 });
 
+test('mapKalshiMarketToLiveQuote clamps boundary 0c and 100c quotes strictly to 1c-99c with bid <= ask', () => {
+  const highExtreme = mapKalshiMarketToLiveQuote(
+    {
+      ticker: 'KXBTC15M-26DEC181500-00',
+      series_ticker: 'KXBTC15M',
+      yes_bid_cents: 100,
+      yes_ask_cents: 100,
+      no_bid_cents: 0,
+      no_ask_cents: 0,
+      last_price_cents: 100,
+    },
+    'KXBTC15M'
+  );
+  assert.equal(highExtreme.yes_bid_cents, 99);
+  assert.equal(highExtreme.yes_ask_cents, 99);
+  assert.equal(highExtreme.no_bid_cents, 1);
+  assert.equal(highExtreme.no_ask_cents, 1);
+  assert.equal(highExtreme.last_price_cents, 99);
+
+  const lowExtreme = mapKalshiMarketToLiveQuote(
+    {
+      ticker: 'KXSOL15M-26DEC181500-00',
+      series_ticker: 'KXSOL15M',
+      yes_bid_dollars: '0.0000',
+      yes_ask_dollars: '0.0000',
+      no_bid_dollars: '1.0000',
+      no_ask_dollars: '1.0000',
+      last_price_dollars: '0.0000',
+    },
+    'KXSOL15M'
+  );
+  assert.equal(lowExtreme.yes_bid_cents, 1);
+  assert.equal(lowExtreme.yes_ask_cents, 1);
+  assert.equal(lowExtreme.no_bid_cents, 99);
+  assert.equal(lowExtreme.no_ask_cents, 99);
+  assert.ok(lowExtreme.yes_bid_cents <= lowExtreme.yes_ask_cents);
+  assert.ok(lowExtreme.no_bid_cents <= lowExtreme.no_ask_cents);
+});
+
 test('mapKalshiTradeToWhaleItem computes notional dollars from taker side and fixed-point count', () => {
   const trade = mapKalshiTradeToWhaleItem({
     trade_id: 'trd-abc-123',
@@ -90,6 +129,31 @@ test('mapKalshiTradeToWhaleItem computes notional dollars from taker side and fi
   assert.equal(trade.count, 200);
   assert.equal(trade.yes_price_cents, 55);
   assert.equal(trade.notional_dollars, 110);
+});
+
+test('mapKalshiTradeToWhaleItem clamps boundary 0c and 100c prices strictly to 1c-99c', () => {
+  const zeroYes = mapKalshiTradeToWhaleItem({
+    trade_id: 'trd-zero',
+    ticker: 'KXSOL15M-26DEC181500-00',
+    count: 10,
+    yes_price: 0,
+    taker_side: 'yes',
+  });
+  assert.equal(zeroYes.yes_price_cents, 1);
+  assert.equal(zeroYes.no_price_cents, 99);
+  assert.equal(zeroYes.notional_dollars, 0.1);
+
+  const hundredYes = mapKalshiTradeToWhaleItem({
+    trade_id: 'trd-hundred',
+    ticker: 'KXBTC15M-26DEC181500-00',
+    count: 10,
+    yes_price_dollars: '1.0000',
+    no_price_dollars: '0.0000',
+    taker_side: 'no',
+  });
+  assert.equal(hundredYes.yes_price_cents, 99);
+  assert.equal(hundredYes.no_price_cents, 1);
+  assert.equal(hundredYes.notional_dollars, 0.1);
 });
 
 test('buildKalshiV2OrderPayload populates side-specific price and client_order_id', () => {

@@ -299,19 +299,36 @@ export async function fetchLiveMarkets15m(): Promise<LiveMarketQuoteItem[]> {
           ? data.markets
           : [];
         if (rawList.length > 0) {
-          return rawList.map((m: Record<string, unknown>) => ({
-            ticker: String(m.ticker || 'KXBTC15M-LIVE'),
-            series_ticker: String(
-              m.series_ticker || String(m.ticker || 'KXBTC15M').split('-')[0]
-            ),
-            title: typeof m.title === 'string' ? m.title : undefined,
-            yes_bid_cents: Number(m.yes_bid_cents ?? m.yes_bid ?? 50),
-            yes_ask_cents: Number(m.yes_ask_cents ?? m.yes_ask ?? 52),
-            no_bid_cents: Number(m.no_bid_cents ?? m.no_bid ?? 48),
-            no_ask_cents: Number(m.no_ask_cents ?? m.no_ask ?? 50),
-            last_price_cents: Number(m.last_price_cents ?? m.last_price ?? 51),
-            volume: typeof m.volume === 'number' ? m.volume : undefined,
-          }));
+          const clampCents = (val: unknown, fallback: number): number => {
+            const num = Number(val);
+            if (!Number.isFinite(num)) return Math.max(1, Math.min(99, Math.round(fallback)));
+            const cents = num > 0 && num < 1 ? num * 100 : num;
+            return Math.max(1, Math.min(99, Math.round(cents)));
+          };
+          return rawList.map((m: Record<string, unknown>) => {
+            const rawYesAsk = clampCents(m.yes_ask_cents ?? m.yes_ask, 52);
+            const rawYesBid = clampCents(m.yes_bid_cents ?? m.yes_bid, Math.max(1, rawYesAsk - 1));
+            const yesAsk = Math.max(rawYesBid, rawYesAsk);
+            const yesBid = Math.min(rawYesBid, rawYesAsk);
+            const rawNoAsk = clampCents(m.no_ask_cents ?? m.no_ask, 100 - yesBid);
+            const rawNoBid = clampCents(m.no_bid_cents ?? m.no_bid, 100 - yesAsk);
+            const noAsk = Math.max(rawNoBid, rawNoAsk);
+            const noBid = Math.min(rawNoBid, rawNoAsk);
+            const lastPrice = clampCents(m.last_price_cents ?? m.last_price, yesAsk);
+            return {
+              ticker: String(m.ticker || 'KXBTC15M-LIVE'),
+              series_ticker: String(
+                m.series_ticker || String(m.ticker || 'KXBTC15M').split('-')[0]
+              ),
+              title: typeof m.title === 'string' ? m.title : undefined,
+              yes_bid_cents: yesBid,
+              yes_ask_cents: yesAsk,
+              no_bid_cents: noBid,
+              no_ask_cents: noAsk,
+              last_price_cents: lastPrice,
+              volume: typeof m.volume === 'number' ? m.volume : undefined,
+            };
+          });
         }
       }
     } catch {

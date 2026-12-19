@@ -4550,11 +4550,146 @@ export function stepCouncilLimiterGrLedFrame(params: {
   };
 }
 
-/** Full-scale attenuation range (dB) for the real-time limiter GR metering bar. */
-export const COUNCIL_LIMITER_GR_METER_MAX_DB = 6.0;
+/** Full-scale attenuation range (dBFS) for the real-time limiter GR metering bar. */
+export const COUNCIL_LIMITER_GR_METER_MAX_DB = 18.0;
+
+/** Institutional deep-attenuation warning threshold (dBFS) triggering the subtle GR meter warning LED blink. */
+export const COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB = -12.0;
 
 /** Discrete micro-LED segment count rendered across the GR attenuation metering bar. */
 export const COUNCIL_LIMITER_GR_METER_SEGMENTS = 6;
+
+export type CouncilLimiterWarnBlinkMode = 'slow' | 'normal' | 'rapid';
+
+export const DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE: CouncilLimiterWarnBlinkMode =
+  'normal';
+
+export const COUNCIL_LIMITER_WARN_BLINK_STORAGE_KEY =
+  'quorum.council.limiterWarnBlinkMode.v1';
+
+export const COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME =
+  'councilSlaLimiterGrMeterWarnLedSinePulse';
+
+export interface CouncilLimiterWarnLedSineSample {
+  phase: number;
+  waveWeight: number;
+  opacity: number;
+  scale: number;
+  glowRadiusPx: number;
+  glowAlpha: number;
+}
+
+/**
+ * Evaluates a smooth raised-cosine / sine-squared pulse wave
+ * `w(t) = 0.5 * (1 - cos(2πt)) = sin²(πt)` over `t ∈ [0, 1]` matching
+ * `@keyframes councilSlaLimiterGrMeterWarnLedSinePulse`.
+ */
+export function sampleCouncilLimiterWarnLedSineWave(
+  phase01: number
+): CouncilLimiterWarnLedSineSample {
+  const raw = Number(phase01);
+  const wrapped = Number.isFinite(raw) ? ((raw % 1) + 1) % 1 : 0;
+  const waveWeight = Number(
+    (0.5 * (1 - Math.cos(2 * Math.PI * wrapped))).toFixed(4)
+  );
+  const opacity = Number((0.3 + 0.7 * waveWeight).toFixed(3));
+  const scale = Number((0.9 + 0.24 * waveWeight).toFixed(3));
+  const glowRadiusPx = Number((1.5 + 4.7 * waveWeight).toFixed(2));
+  const glowAlpha = Number((0.3 + 0.68 * waveWeight).toFixed(3));
+  return {
+    phase: Number(wrapped.toFixed(4)),
+    waveWeight,
+    opacity,
+    scale,
+    glowRadiusPx,
+    glowAlpha,
+  };
+}
+
+export interface CouncilLimiterWarnBlinkSpec {
+  mode: CouncilLimiterWarnBlinkMode;
+  label: string;
+  shortLabel: string;
+  fullLabel: string;
+  frequencyHz: number;
+  periodSec: number;
+  periodCss: string;
+  waveform: 'sine';
+  keyframeName: string;
+  accentHex: string;
+}
+
+export const COUNCIL_LIMITER_WARN_BLINK_MODES: readonly CouncilLimiterWarnBlinkSpec[] =
+  [
+    {
+      mode: 'slow',
+      label: 'Slow',
+      shortLabel: '1Hz',
+      fullLabel: 'Slow 1Hz',
+      frequencyHz: 1,
+      periodSec: 1.0,
+      periodCss: '1s',
+      waveform: 'sine',
+      keyframeName: COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME,
+      accentHex: '#FBBF24',
+    },
+    {
+      mode: 'normal',
+      label: 'Normal',
+      shortLabel: '2Hz',
+      fullLabel: 'Normal 2Hz',
+      frequencyHz: 2,
+      periodSec: 0.5,
+      periodCss: '0.5s',
+      waveform: 'sine',
+      keyframeName: COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME,
+      accentHex: '#FF4D6D',
+    },
+    {
+      mode: 'rapid',
+      label: 'Rapid',
+      shortLabel: '4Hz',
+      fullLabel: 'Rapid 4Hz',
+      frequencyHz: 4,
+      periodSec: 0.25,
+      periodCss: '0.25s',
+      waveform: 'sine',
+      keyframeName: COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME,
+      accentHex: '#FF2E55',
+    },
+  ] as const;
+
+export function normalizeCouncilLimiterWarnBlinkMode(
+  value: unknown,
+  fallback: CouncilLimiterWarnBlinkMode = DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE
+): CouncilLimiterWarnBlinkMode {
+  const raw = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  if (raw === 'slow' || raw === '1' || raw === '1hz') return 'slow';
+  if (raw === 'normal' || raw === '2' || raw === '2hz') return 'normal';
+  if (raw === 'rapid' || raw === '4' || raw === '4hz') return 'rapid';
+  return fallback;
+}
+
+export function resolveCouncilLimiterWarnBlinkSpec(
+  mode: CouncilLimiterWarnBlinkMode
+): CouncilLimiterWarnBlinkSpec {
+  const normalized = normalizeCouncilLimiterWarnBlinkMode(mode);
+  return (
+    COUNCIL_LIMITER_WARN_BLINK_MODES.find((entry) => entry.mode === normalized) ??
+    COUNCIL_LIMITER_WARN_BLINK_MODES[1]
+  );
+}
+
+export function cycleCouncilLimiterWarnBlinkMode(
+  current: CouncilLimiterWarnBlinkMode
+): CouncilLimiterWarnBlinkMode {
+  const normalized = normalizeCouncilLimiterWarnBlinkMode(current);
+  if (normalized === 'slow') return 'normal';
+  if (normalized === 'normal') return 'rapid';
+  return 'slow';
+}
 
 export type CouncilLimiterGrMeterState =
   | 'muted'
@@ -4563,6 +4698,195 @@ export type CouncilLimiterGrMeterState =
   | 'attenuating'
   | 'heavy-attenuation';
 
+export type CouncilLimiterGrReadoutTone =
+  | 'muted'
+  | 'idle'
+  | 'attenuating'
+  | 'heavy'
+  | 'warning-12db'
+  | 'clip-bypass';
+
+export type CouncilLimiterWarnLedAuraBurstTier =
+  | 'off'
+  | 'attenuation-burst'
+  | 'deep-warning-burst'
+  | 'clip-overload-burst';
+
+export const COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME =
+  'councilSlaLimiterGrMeterWarnLedAuraSinePulse';
+
+export interface CouncilLimiterWarnLedAuraSpec {
+  burstTier: CouncilLimiterWarnLedAuraBurstTier;
+  isActive: boolean;
+  isPulsating: boolean;
+  intensity: number;
+  pulseDurationSec: number;
+  pulseDurationCss: string;
+  keyframeName: string;
+  minScale: number;
+  peakScale: number;
+  minOpacity: number;
+  peakOpacity: number;
+  radialGradientCss: string;
+  cssVars: Record<string, string>;
+}
+
+/**
+ * Computes a smooth pulsating CSS radial-gradient aura around the gain-reduction
+ * warning LED during active attenuation bursts. Scales glow intensity, scale
+ * envelope, color spectrum, and pulsation cadence across moderate attenuation
+ * bursts, deep > -12 dBFS warning bursts (phase-locked to 1Hz/2Hz/4Hz blink rate),
+ * and bypassed clip-overload bursts, while honoring reduced-motion preferences.
+ */
+export function resolveCouncilLimiterWarnLedAuraSpec(params: {
+  meterState: CouncilLimiterGrMeterState;
+  attenuationRatio: number;
+  isDeepAttenuationWarning: boolean;
+  warnBlinkPeriodSec: number;
+  warnBlinkPeriodCss: string;
+  prefersReducedMotion?: boolean;
+}): CouncilLimiterWarnLedAuraSpec {
+  const {
+    meterState,
+    isDeepAttenuationWarning,
+    warnBlinkPeriodSec,
+    warnBlinkPeriodCss,
+    prefersReducedMotion = false,
+  } = params;
+  const ratio = Math.max(0, Math.min(1, Number(params.attenuationRatio) || 0));
+
+  if (meterState === 'muted' || meterState === 'idle' || ratio <= 0) {
+    return {
+      burstTier: 'off',
+      isActive: false,
+      isPulsating: false,
+      intensity: 0,
+      pulseDurationSec: 0,
+      pulseDurationCss: '0s',
+      keyframeName: COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME,
+      minScale: 0.72,
+      peakScale: 0.72,
+      minOpacity: 0,
+      peakOpacity: 0,
+      radialGradientCss: 'none',
+      cssVars: {
+        '--gr-warn-aura-duration': '0s',
+        '--gr-warn-aura-scale-min': '0.72',
+        '--gr-warn-aura-scale-peak': '0.72',
+        '--gr-warn-aura-opacity-min': '0',
+        '--gr-warn-aura-opacity-peak': '0',
+      },
+    };
+  }
+
+  if (meterState === 'clip-bypass') {
+    const intensity = Number(Math.max(0.65, Math.min(1, 0.58 + ratio * 0.42)).toFixed(3));
+    const pulseDurationSec = 0.42;
+    const pulseDurationCss = '0.42s';
+    const minScale = 0.88;
+    const peakScale = Number((1.34 + intensity * 0.28).toFixed(2));
+    const minOpacity = 0.34;
+    const peakOpacity = Number(Math.min(0.96, 0.76 + intensity * 0.2).toFixed(2));
+    const radialGradientCss =
+      'radial-gradient(circle, rgba(255, 228, 232, 0.86) 0%, rgba(255, 46, 85, 0.74) 34%, rgba(225, 29, 72, 0.3) 66%, rgba(225, 29, 72, 0) 100%)';
+
+    return {
+      burstTier: 'clip-overload-burst',
+      isActive: true,
+      isPulsating: !prefersReducedMotion,
+      intensity,
+      pulseDurationSec: prefersReducedMotion ? 0 : pulseDurationSec,
+      pulseDurationCss: prefersReducedMotion ? '0s' : pulseDurationCss,
+      keyframeName: COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME,
+      minScale,
+      peakScale,
+      minOpacity,
+      peakOpacity,
+      radialGradientCss,
+      cssVars: {
+        '--gr-warn-aura-duration': prefersReducedMotion ? '0s' : pulseDurationCss,
+        '--gr-warn-aura-scale-min': String(minScale),
+        '--gr-warn-aura-scale-peak': String(peakScale),
+        '--gr-warn-aura-opacity-min': String(minOpacity),
+        '--gr-warn-aura-opacity-peak': String(peakOpacity),
+      },
+    };
+  }
+
+  if (isDeepAttenuationWarning) {
+    const intensity = Number(Math.max(0.74, Math.min(1, 0.64 + ratio * 0.36)).toFixed(3));
+    const safeSec = Math.max(0.2, Number(warnBlinkPeriodSec) || 0.5);
+    const safeCss = warnBlinkPeriodCss || `${safeSec}s`;
+    const minScale = 0.86;
+    const peakScale = Number((1.42 + intensity * 0.32).toFixed(2));
+    const minOpacity = 0.32;
+    const peakOpacity = Number(Math.min(1, 0.8 + intensity * 0.2).toFixed(2));
+    const radialGradientCss =
+      'radial-gradient(circle, rgba(255, 241, 242, 0.9) 0%, rgba(255, 77, 109, 0.78) 32%, rgba(225, 29, 72, 0.36) 64%, rgba(225, 29, 72, 0) 100%)';
+
+    return {
+      burstTier: 'deep-warning-burst',
+      isActive: true,
+      isPulsating: !prefersReducedMotion,
+      intensity,
+      pulseDurationSec: prefersReducedMotion ? 0 : safeSec,
+      pulseDurationCss: prefersReducedMotion ? '0s' : safeCss,
+      keyframeName: COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME,
+      minScale,
+      peakScale,
+      minOpacity,
+      peakOpacity,
+      radialGradientCss,
+      cssVars: {
+        '--gr-warn-aura-duration': prefersReducedMotion ? '0s' : safeCss,
+        '--gr-warn-aura-scale-min': String(minScale),
+        '--gr-warn-aura-scale-peak': String(peakScale),
+        '--gr-warn-aura-opacity-min': String(minOpacity),
+        '--gr-warn-aura-opacity-peak': String(peakOpacity),
+      },
+    };
+  }
+
+  // Active attenuation burst below the -12 dBFS warning threshold: warm amber-to-coral radial glow
+  const isHeavy = meterState === 'heavy-attenuation';
+  const intensity = Number(
+    Math.max(0.28, Math.min(0.84, 0.24 + ratio * 0.72)).toFixed(3)
+  );
+  const pulseDurationSec = Number(
+    Math.max(0.56, Math.min(0.96, 0.96 - intensity * 0.38)).toFixed(2)
+  );
+  const pulseDurationCss = `${pulseDurationSec}s`;
+  const minScale = 0.76;
+  const peakScale = Number((1.08 + intensity * 0.34).toFixed(2));
+  const minOpacity = Number((0.18 + intensity * 0.14).toFixed(2));
+  const peakOpacity = Number(Math.min(0.84, 0.44 + intensity * 0.42).toFixed(2));
+  const radialGradientCss = isHeavy
+    ? 'radial-gradient(circle, rgba(255, 237, 213, 0.78) 0%, rgba(255, 122, 24, 0.62) 38%, rgba(255, 77, 109, 0.24) 68%, rgba(255, 77, 109, 0) 100%)'
+    : 'radial-gradient(circle, rgba(254, 243, 199, 0.74) 0%, rgba(251, 191, 36, 0.56) 40%, rgba(255, 122, 24, 0.2) 70%, rgba(255, 122, 24, 0) 100%)';
+
+  return {
+    burstTier: 'attenuation-burst',
+    isActive: true,
+    isPulsating: !prefersReducedMotion,
+    intensity,
+    pulseDurationSec: prefersReducedMotion ? 0 : pulseDurationSec,
+    pulseDurationCss: prefersReducedMotion ? '0s' : pulseDurationCss,
+    keyframeName: COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME,
+    minScale,
+    peakScale,
+    minOpacity,
+    peakOpacity,
+    radialGradientCss,
+    cssVars: {
+      '--gr-warn-aura-duration': prefersReducedMotion ? '0s' : pulseDurationCss,
+      '--gr-warn-aura-scale-min': String(minScale),
+      '--gr-warn-aura-scale-peak': String(peakScale),
+      '--gr-warn-aura-opacity-min': String(minOpacity),
+      '--gr-warn-aura-opacity-peak': String(peakOpacity),
+    },
+  };
+}
+
 export interface CouncilLimiterGrMeterFrame {
   meterState: CouncilLimiterGrMeterState;
   attenuationRatio: number;
@@ -4570,6 +4894,23 @@ export interface CouncilLimiterGrMeterFrame {
   peakHoldRatio: number;
   peakHoldPct: number;
   attenuationDb: number;
+  peakHoldDb: number;
+  attenuationReadoutValue: string;
+  attenuationReadoutUnit: string;
+  attenuationReadoutLabel: string;
+  readoutTone: CouncilLimiterGrReadoutTone;
+  readoutColorHex: string;
+  warningThresholdDb: number;
+  warningMarkPct: number;
+  isDeepAttenuationWarning: boolean;
+  warningLedColorHex: string;
+  warnBlinkMode: CouncilLimiterWarnBlinkMode;
+  warnBlinkHz: number;
+  warnBlinkPeriodSec: number;
+  warnBlinkPeriodCss: string;
+  warnBlinkWaveform: 'sine';
+  warnBlinkKeyframeName: string;
+  warnLedAura: CouncilLimiterWarnLedAuraSpec;
   litSegments: number;
   isAttenuating: boolean;
   fillGradientCss: string;
@@ -4578,9 +4919,32 @@ export interface CouncilLimiterGrMeterFrame {
 }
 
 /**
+ * Formats a limiter gain-reduction attenuation depth strictly as a compact
+ * negative dBFS numerical readout (e.g. "-0.0 dBFS", "-4.2 dBFS", "-17.1 dBFS").
+ */
+export function formatCouncilLimiterGrAttenuationDbfs(attenuationDb: number): {
+  value: string;
+  unit: string;
+  label: string;
+} {
+  const safeNum = Number(attenuationDb);
+  const mag = Number.isFinite(safeNum) ? Math.abs(safeNum) : 0;
+  const clampedMag = Math.min(99.9, mag);
+  const value = `-${clampedMag.toFixed(1)}`;
+  const unit = 'dBFS';
+  return {
+    value,
+    unit,
+    label: `${value} ${unit}`,
+  };
+}
+
+/**
  * Maps live limiter peak-detector ballistics and static soft-clip gain reduction
- * into normalized right-to-left attenuation meter geometry (0..6 dB full scale),
- * discrete segment count, 300ms peak-hold needle position, and thermal glow styling.
+ * into normalized right-to-left attenuation meter geometry (0..-18 dBFS full scale),
+ * discrete segment count, 300ms peak-hold needle position, -12 dBFS deep-attenuation
+ * warning LED state with selectable 1Hz/2Hz/4Hz blink cadence, compact negative dBFS
+ * readout, and thermal glow styling.
  */
 export function resolveCouncilLimiterGrMeterFrame(params: {
   ledFrame: Pick<
@@ -4592,14 +4956,37 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
     'isEnabled' | 'mode' | 'gainReductionDb'
   >;
   maxScaleDb?: number;
+  warningThresholdDb?: number;
+  warnBlinkMode?: CouncilLimiterWarnBlinkMode;
+  prefersReducedMotion?: boolean;
 }): CouncilLimiterGrMeterFrame {
   const maxScaleDb = Math.max(
     1,
     Number(params.maxScaleDb) || COUNCIL_LIMITER_GR_METER_MAX_DB
   );
+  const warningThresholdDb = -Math.abs(
+    Number(params.warningThresholdDb) || COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB
+  );
+  const warningMagnitudeDb = Math.abs(warningThresholdDb);
+  const warningMarkPct = Number(
+    Math.min(100, Math.max(0, (warningMagnitudeDb / maxScaleDb) * 100)).toFixed(1)
+  );
+  const blinkSpec = resolveCouncilLimiterWarnBlinkSpec(
+    params.warnBlinkMode ?? DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE
+  );
+  const prefersReducedMotion = Boolean(params.prefersReducedMotion);
   const { ledFrame, limiterState } = params;
+  const zeroReadout = formatCouncilLimiterGrAttenuationDbfs(0);
 
   if (limiterState.mode === 'muted' || ledFrame.ledMode === 'off') {
+    const warnLedAura = resolveCouncilLimiterWarnLedAuraSpec({
+      meterState: 'muted',
+      attenuationRatio: 0,
+      isDeepAttenuationWarning: false,
+      warnBlinkPeriodSec: blinkSpec.periodSec,
+      warnBlinkPeriodCss: blinkSpec.periodCss,
+      prefersReducedMotion,
+    });
     return {
       meterState: 'muted',
       attenuationRatio: 0,
@@ -4607,6 +4994,23 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
       peakHoldRatio: 0,
       peakHoldPct: 0,
       attenuationDb: 0,
+      peakHoldDb: 0,
+      attenuationReadoutValue: zeroReadout.value,
+      attenuationReadoutUnit: zeroReadout.unit,
+      attenuationReadoutLabel: zeroReadout.label,
+      readoutTone: 'muted',
+      readoutColorHex: '#64748B',
+      warningThresholdDb,
+      warningMarkPct,
+      isDeepAttenuationWarning: false,
+      warningLedColorHex: '#64748B',
+      warnBlinkMode: blinkSpec.mode,
+      warnBlinkHz: blinkSpec.frequencyHz,
+      warnBlinkPeriodSec: blinkSpec.periodSec,
+      warnBlinkPeriodCss: blinkSpec.periodCss,
+      warnBlinkWaveform: blinkSpec.waveform,
+      warnBlinkKeyframeName: blinkSpec.keyframeName,
+      warnLedAura,
       litSegments: 0,
       isAttenuating: false,
       fillGradientCss: 'none',
@@ -4638,6 +5042,14 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
           Math.round(overloadRatio * COUNCIL_LIMITER_GR_METER_SEGMENTS)
         )
       );
+      const warnLedAura = resolveCouncilLimiterWarnLedAuraSpec({
+        meterState: 'clip-bypass',
+        attenuationRatio: overloadRatio,
+        isDeepAttenuationWarning: false,
+        warnBlinkPeriodSec: blinkSpec.periodSec,
+        warnBlinkPeriodCss: blinkSpec.periodCss,
+        prefersReducedMotion,
+      });
       return {
         meterState: 'clip-bypass',
         attenuationRatio: overloadRatio,
@@ -4645,6 +5057,23 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
         peakHoldRatio: peakRatio,
         peakHoldPct: Math.round(peakRatio * 100),
         attenuationDb: 0,
+        peakHoldDb: 0,
+        attenuationReadoutValue: zeroReadout.value,
+        attenuationReadoutUnit: zeroReadout.unit,
+        attenuationReadoutLabel: zeroReadout.label,
+        readoutTone: 'clip-bypass',
+        readoutColorHex: '#FDA4AF',
+        warningThresholdDb,
+        warningMarkPct,
+        isDeepAttenuationWarning: false,
+        warningLedColorHex: '#64748B',
+        warnBlinkMode: blinkSpec.mode,
+        warnBlinkHz: blinkSpec.frequencyHz,
+        warnBlinkPeriodSec: blinkSpec.periodSec,
+        warnBlinkPeriodCss: blinkSpec.periodCss,
+        warnBlinkWaveform: blinkSpec.waveform,
+        warnBlinkKeyframeName: blinkSpec.keyframeName,
+        warnLedAura,
         litSegments,
         isAttenuating: true,
         fillGradientCss:
@@ -4654,6 +5083,14 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
       };
     }
 
+    const warnLedAura = resolveCouncilLimiterWarnLedAuraSpec({
+      meterState: 'muted',
+      attenuationRatio: 0,
+      isDeepAttenuationWarning: false,
+      warnBlinkPeriodSec: blinkSpec.periodSec,
+      warnBlinkPeriodCss: blinkSpec.periodCss,
+      prefersReducedMotion,
+    });
     return {
       meterState: 'muted',
       attenuationRatio: 0,
@@ -4661,6 +5098,23 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
       peakHoldRatio: 0,
       peakHoldPct: 0,
       attenuationDb: 0,
+      peakHoldDb: 0,
+      attenuationReadoutValue: zeroReadout.value,
+      attenuationReadoutUnit: zeroReadout.unit,
+      attenuationReadoutLabel: zeroReadout.label,
+      readoutTone: 'muted',
+      readoutColorHex: '#64748B',
+      warningThresholdDb,
+      warningMarkPct,
+      isDeepAttenuationWarning: false,
+      warningLedColorHex: '#64748B',
+      warnBlinkMode: blinkSpec.mode,
+      warnBlinkHz: blinkSpec.frequencyHz,
+      warnBlinkPeriodSec: blinkSpec.periodSec,
+      warnBlinkPeriodCss: blinkSpec.periodCss,
+      warnBlinkWaveform: blinkSpec.waveform,
+      warnBlinkKeyframeName: blinkSpec.keyframeName,
+      warnLedAura,
       litSegments: 0,
       isAttenuating: false,
       fillGradientCss: 'none',
@@ -4672,17 +5126,16 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
   // Active limiter: combine static soft-clip GR with dynamic real-time transient GR
   const staticGrMag = Math.max(0, -Number(limiterState.gainReductionDb || 0));
   const liveGrMag = Math.max(0, -Number(ledFrame.instantGrDb || 0));
-  const instantDepthDb = ledFrame.grDepth * 4.2;
   const combinedInstantDb = Math.min(
     maxScaleDb,
-    Math.max(staticGrMag, instantDepthDb * 0.88 + staticGrMag * 0.45)
+    staticGrMag + Math.max(0, ledFrame.grDepth) * 12.2
   );
   const combinedPeakDb = Math.min(
     maxScaleDb,
     Math.max(
       combinedInstantDb,
       liveGrMag,
-      ledFrame.peakHoldDepth * 4.2 + staticGrMag * 0.45
+      staticGrMag + Math.max(0, ledFrame.peakHoldDepth) * 12.2
     )
   );
 
@@ -4692,6 +5145,14 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
     ledFrame.ledMode === 'gr-active';
 
   if (!isAttenuating) {
+    const warnLedAura = resolveCouncilLimiterWarnLedAuraSpec({
+      meterState: 'idle',
+      attenuationRatio: 0,
+      isDeepAttenuationWarning: false,
+      warnBlinkPeriodSec: blinkSpec.periodSec,
+      warnBlinkPeriodCss: blinkSpec.periodCss,
+      prefersReducedMotion,
+    });
     return {
       meterState: 'idle',
       attenuationRatio: 0,
@@ -4699,6 +5160,23 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
       peakHoldRatio: 0,
       peakHoldPct: 0,
       attenuationDb: 0,
+      peakHoldDb: 0,
+      attenuationReadoutValue: zeroReadout.value,
+      attenuationReadoutUnit: zeroReadout.unit,
+      attenuationReadoutLabel: zeroReadout.label,
+      readoutTone: 'idle',
+      readoutColorHex: '#94A3B8',
+      warningThresholdDb,
+      warningMarkPct,
+      isDeepAttenuationWarning: false,
+      warningLedColorHex: '#64748B',
+      warnBlinkMode: blinkSpec.mode,
+      warnBlinkHz: blinkSpec.frequencyHz,
+      warnBlinkPeriodSec: blinkSpec.periodSec,
+      warnBlinkPeriodCss: blinkSpec.periodCss,
+      warnBlinkWaveform: blinkSpec.waveform,
+      warnBlinkKeyframeName: blinkSpec.keyframeName,
+      warnLedAura,
       litSegments: 0,
       isAttenuating: false,
       fillGradientCss: 'none',
@@ -4716,6 +5194,8 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
   const attenuationPct = Math.round(attenuationRatio * 100);
   const peakHoldPct = Math.round(peakHoldRatio * 100);
   const attenuationDb = Number((-combinedInstantDb).toFixed(2));
+  const peakHoldDb = Number((-combinedPeakDb).toFixed(2));
+  const readout = formatCouncilLimiterGrAttenuationDbfs(attenuationDb);
   const litSegments = Math.max(
     1,
     Math.min(
@@ -4724,23 +5204,73 @@ export function resolveCouncilLimiterGrMeterFrame(params: {
     )
   );
 
-  const isHeavy = attenuationRatio >= 0.52 || combinedInstantDb >= 3.0;
+  const isDeepAttenuationWarning =
+    combinedInstantDb > warningMagnitudeDb || combinedPeakDb > warningMagnitudeDb;
+  const isHeavy =
+    isDeepAttenuationWarning || attenuationRatio >= 0.48 || combinedInstantDb >= 7.5;
+  const meterState: CouncilLimiterGrMeterState = isHeavy
+    ? 'heavy-attenuation'
+    : 'attenuating';
+  const warnLedAura = resolveCouncilLimiterWarnLedAuraSpec({
+    meterState,
+    attenuationRatio,
+    isDeepAttenuationWarning,
+    warnBlinkPeriodSec: blinkSpec.periodSec,
+    warnBlinkPeriodCss: blinkSpec.periodCss,
+    prefersReducedMotion,
+  });
+  const readoutTone: CouncilLimiterGrReadoutTone = isDeepAttenuationWarning
+    ? 'warning-12db'
+    : isHeavy
+      ? 'heavy'
+      : 'attenuating';
+  const readoutColorHex = isDeepAttenuationWarning
+    ? '#FFE4E8'
+    : isHeavy
+      ? '#FDBA74'
+      : '#FDE68A';
+
   return {
-    meterState: isHeavy ? 'heavy-attenuation' : 'attenuating',
+    meterState,
     attenuationRatio,
     attenuationPct,
     peakHoldRatio,
     peakHoldPct,
     attenuationDb,
+    peakHoldDb,
+    attenuationReadoutValue: readout.value,
+    attenuationReadoutUnit: readout.unit,
+    attenuationReadoutLabel: readout.label,
+    readoutTone,
+    readoutColorHex,
+    warningThresholdDb,
+    warningMarkPct,
+    isDeepAttenuationWarning,
+    warningLedColorHex: isDeepAttenuationWarning ? '#FF4D6D' : '#64748B',
+    warnBlinkMode: blinkSpec.mode,
+    warnBlinkHz: blinkSpec.frequencyHz,
+    warnBlinkPeriodSec: blinkSpec.periodSec,
+    warnBlinkPeriodCss: blinkSpec.periodCss,
+    warnBlinkWaveform: blinkSpec.waveform,
+    warnBlinkKeyframeName: blinkSpec.keyframeName,
+    warnLedAura,
     litSegments,
     isAttenuating: true,
-    fillGradientCss: isHeavy
-      ? 'linear-gradient(270deg, #34D399 0%, #FBBF24 38%, #FF7A18 75%, #FF3B5C 100%)'
-      : 'linear-gradient(270deg, #34D399 0%, #FBBF24 58%, #FF7A18 100%)',
-    glowColorCss: isHeavy
-      ? '0 0 6px rgba(255, 107, 43, 0.85)'
-      : '0 0 5px rgba(251, 191, 36, 0.72)',
-    peakPipColorHex: isHeavy ? '#FFF7ED' : '#FEF3C7',
+    fillGradientCss: isDeepAttenuationWarning
+      ? 'linear-gradient(270deg, #34D399 0%, #FBBF24 34%, #FF7A18 66%, #FF3B5C 100%)'
+      : isHeavy
+        ? 'linear-gradient(270deg, #34D399 0%, #FBBF24 42%, #FF7A18 82%, #FF4D6D 100%)'
+        : 'linear-gradient(270deg, #34D399 0%, #FBBF24 58%, #FF7A18 100%)',
+    glowColorCss: isDeepAttenuationWarning
+      ? '0 0 6px rgba(255, 77, 109, 0.85)'
+      : isHeavy
+        ? '0 0 6px rgba(255, 107, 43, 0.82)'
+        : '0 0 5px rgba(251, 191, 36, 0.72)',
+    peakPipColorHex: isDeepAttenuationWarning
+      ? '#FFE4E8'
+      : isHeavy
+        ? '#FFF7ED'
+        : '#FEF3C7',
   };
 }
 

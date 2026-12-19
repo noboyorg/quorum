@@ -197,8 +197,20 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
             <h1 className="text-xl font-bold text-white tracking-tight">Terminal</h1>
             <p className="text-xs text-[#A78BFA]">
               Interactive CLI & real-time Kalshi execution stream · Engine:{' '}
-              <span className={simState.botAlive ? 'text-[#00F59B] font-semibold' : 'text-[#FF3B5C] font-semibold'}>
-                {simState.botAlive ? 'RUNNING' : simState.botStatus || 'FAULT LATCHED'}
+              <span
+                className={
+                  simState.botAlive
+                    ? 'text-[#00F59B] font-semibold'
+                    : simState.apiOk && /FAULT|KILL/i.test(String(simState.botStatus || ''))
+                      ? 'text-[#FF3B5C] font-semibold'
+                      : 'text-amber-400 font-semibold'
+                }
+              >
+                {simState.botAlive
+                  ? 'RUNNING'
+                  : simState.apiOk && /FAULT|KILL/i.test(String(simState.botStatus || ''))
+                    ? simState.botStatus
+                    : 'PAPER STANDBY'}
               </span>
             </p>
           </div>

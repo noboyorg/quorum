@@ -253,11 +253,14 @@ export function sanitizeLiveVoiceContext(
     .replace(/[^A-Z0-9_-]/g, '')
     .slice(0, 32);
   const activeTicker = tickerRaw || 'KXBTC15M';
-  const yesAskCents = Math.max(1, Math.min(99, Math.round(Number(raw?.yesAskCents) || 54)));
-  const noAskCents = Math.max(
-    1,
-    Math.min(99, Math.round(Number(raw?.noAskCents) || 100 - yesAskCents))
-  );
+  const rawYesAsk = Number(raw?.yesAskCents);
+  const yesAskCents = Number.isFinite(rawYesAsk)
+    ? Math.max(1, Math.min(99, Math.round(rawYesAsk)))
+    : 54;
+  const rawNoAsk = Number(raw?.noAskCents);
+  const noAskCents = Number.isFinite(rawNoAsk)
+    ? Math.max(1, Math.min(99, Math.round(rawNoAsk)))
+    : Math.max(1, Math.min(99, 100 - yesAskCents));
   const councilVote = String(raw?.councilVote || 'HOLD')
     .replace(/[\r\n<>]/g, '')
     .trim()

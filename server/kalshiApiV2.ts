@@ -129,55 +129,48 @@ export function mapKalshiMarketToLiveQuote(
     raw.event_ticker || ticker.split('-').slice(0, 2).join('-') || seriesTicker
   ).trim();
 
-  const lastPriceCents = parseKalshiPriceCents(
-    raw.last_price ?? raw.last_price_cents,
-    raw.last_price_dollars,
-    50
-  );
-  const yesBid = Math.max(
-    1,
-    Math.min(
-      99,
-      parseKalshiPriceCents(
-        raw.yes_bid ?? raw.yes_bid_cents,
-        raw.yes_bid_dollars,
-        Math.max(1, lastPriceCents - 1)
-      )
+  const clampQuoteCents = (val: number) => Math.max(1, Math.min(99, Math.round(val)));
+
+  const lastPriceCents = clampQuoteCents(
+    parseKalshiPriceCents(
+      raw.last_price ?? raw.last_price_cents,
+      raw.last_price_dollars,
+      50
     )
   );
-  const yesAsk = Math.max(
-    1,
-    Math.min(
-      99,
-      parseKalshiPriceCents(
-        raw.yes_ask ?? raw.yes_ask_cents,
-        raw.yes_ask_dollars,
-        Math.min(99, Math.max(yesBid, lastPriceCents))
-      )
+  const rawYesBid = clampQuoteCents(
+    parseKalshiPriceCents(
+      raw.yes_bid ?? raw.yes_bid_cents,
+      raw.yes_bid_dollars,
+      Math.max(1, lastPriceCents - 1)
     )
   );
-  const noBid = Math.max(
-    1,
-    Math.min(
-      99,
-      parseKalshiPriceCents(
-        raw.no_bid ?? raw.no_bid_cents,
-        raw.no_bid_dollars,
-        Math.max(1, 100 - yesAsk)
-      )
+  const rawYesAsk = clampQuoteCents(
+    parseKalshiPriceCents(
+      raw.yes_ask ?? raw.yes_ask_cents,
+      raw.yes_ask_dollars,
+      Math.min(99, Math.max(rawYesBid, lastPriceCents))
     )
   );
-  const noAsk = Math.max(
-    1,
-    Math.min(
-      99,
-      parseKalshiPriceCents(
-        raw.no_ask ?? raw.no_ask_cents,
-        raw.no_ask_dollars,
-        Math.min(99, 100 - yesBid)
-      )
+  const yesBid = Math.min(rawYesBid, rawYesAsk);
+  const yesAsk = Math.max(rawYesBid, rawYesAsk);
+
+  const rawNoBid = clampQuoteCents(
+    parseKalshiPriceCents(
+      raw.no_bid ?? raw.no_bid_cents,
+      raw.no_bid_dollars,
+      Math.max(1, 100 - yesAsk)
     )
   );
+  const rawNoAsk = clampQuoteCents(
+    parseKalshiPriceCents(
+      raw.no_ask ?? raw.no_ask_cents,
+      raw.no_ask_dollars,
+      Math.min(99, 100 - yesBid)
+    )
+  );
+  const noBid = Math.min(rawNoBid, rawNoAsk);
+  const noAsk = Math.max(rawNoBid, rawNoAsk);
 
   const volume = parseKalshiQuantity(raw.volume ?? raw.volume_24h, raw.volume_fp ?? raw.volume_24h_fp, 0);
   const openInterest = parseKalshiQuantity(raw.open_interest, raw.open_interest_fp, 0);
@@ -219,15 +212,27 @@ export function mapKalshiTradeToWhaleItem(raw: Record<string, unknown>): LiveKal
   const tradeId = String(raw.trade_id || `trd_${ticker}_${Date.now()}`).trim();
   const createdTime = String(raw.created_time || new Date().toISOString());
   const count = parseKalshiQuantity(raw.count, raw.count_fp, 1);
-  const yesPriceCents = parseKalshiPriceCents(
-    raw.yes_price ?? raw.yes_price_cents,
-    raw.yes_price_dollars,
-    50
+  const yesPriceCents = Math.max(
+    1,
+    Math.min(
+      99,
+      parseKalshiPriceCents(
+        raw.yes_price ?? raw.yes_price_cents,
+        raw.yes_price_dollars,
+        50
+      )
+    )
   );
-  const noPriceCents = parseKalshiPriceCents(
-    raw.no_price ?? raw.no_price_cents,
-    raw.no_price_dollars,
-    Math.max(0, 100 - yesPriceCents)
+  const noPriceCents = Math.max(
+    1,
+    Math.min(
+      99,
+      parseKalshiPriceCents(
+        raw.no_price ?? raw.no_price_cents,
+        raw.no_price_dollars,
+        Math.max(1, Math.min(99, 100 - yesPriceCents))
+      )
+    )
   );
   const takerSide: 'yes' | 'no' =
     String(raw.taker_side || 'yes').trim().toLowerCase() === 'no' ? 'no' : 'yes';
@@ -426,13 +431,23 @@ export async function fetchKalshiOpenCrypto15mMarkets(options?: {
         const json = (await resp.json()) as { markets?: Record<string, unknown>[] };
         const rawMarkets = Array.isArray(json.markets) ? json.markets : [];
         if (rawMarkets.length === 0) return null;
-        // Prefer the nearest closing open contract for the 15-minute series
+        // Prefer the nearest closing open contract that is still tradable (not pinned at 1-2c/98-99c and >60s left)
         const sorted = [...rawMarkets].sort((a, b) => {
           const ta = Date.parse(String(a.close_time || '')) || Number.MAX_SAFE_INTEGER;
           const tb = Date.parse(String(b.close_time || '')) || Number.MAX_SAFE_INTEGER;
           return ta - tb;
         });
-        return mapKalshiMarketToLiveQuote(sorted[0], series);
+        const mappedCandidates = sorted.map((m) => ({
+          quote: mapKalshiMarketToLiveQuote(m, series),
+          closeMs: Date.parse(String(m.close_time || '')) || Number.MAX_SAFE_INTEGER,
+        }));
+        const tradable = mappedCandidates.find(
+          (c) =>
+            c.closeMs - nowMs > 60_000 &&
+            c.quote.yes_ask_cents > 2 &&
+            c.quote.yes_ask_cents < 98
+        );
+        return (tradable ?? mappedCandidates[0]).quote;
       } finally {
         clearTimeout(timer);
       }

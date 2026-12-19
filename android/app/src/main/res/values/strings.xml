@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QUORUM</string>
+    <string name="offline_title">Connection Paused</string>
+    <string name="offline_body">QUORUM requires an active connection to stream Kalshi 15m telemetry and execute orders safely.</string>
+    <string name="retry_connection">Retry Connection</string>
+    <string name="shortcut_dashboard_short">Dashboard</string>
+    <string name="shortcut_dashboard_long">Open QUORUM Dashboard</string>
+    <string name="shortcut_signals_short">Signals</string>
+    <string name="shortcut_signals_long">Scan 15m EV Signals</string>
+    <string name="shortcut_hub_short">3D Hub</string>
+    <string name="shortcut_hub_long">Open 3D Agent Hub</string>
+</resources>

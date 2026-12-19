@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ChevronDown,
+  Download,
   Loader2,
   Menu,
   MessageSquare,
@@ -31,6 +32,9 @@ import {
 } from '../services/regimeTransitionAudioService';
 import { moveFocusWithinContainer } from '../utils/responsiveDeviceGuards';
 import { getUpgradePillMetadata } from '../utils/upgradeCta';
+import { OPEN_ANDROID_MODAL_EVENT } from './PWAInstallButton';
+import { LivePnlTicker } from './LivePnlTicker';
+import { useSettlementPulse } from '../hooks/useSettlementPulse';
 
 function getCommandPaletteShortcutLabel(): '⌘K' | 'Ctrl K' {
   if (typeof navigator === 'undefined') return 'Ctrl K';
@@ -115,6 +119,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const upgradePill = getUpgradePillMetadata(resolvedEffectiveRole);
   const unifiedEquityUsd = telemetry.equityUsd;
   const unifiedRealizedPnl = telemetry.settledRealizedPnlUsd;
+  const { activePulse: settlementPulse } = useSettlementPulse();
   const shortcutLabel = getCommandPaletteShortcutLabel();
   const envBadge = resolveTopBarKalshiEnvBadge({
     kalshiEnv,
@@ -185,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   useEffect(() => {
     if (!compactMenuOpen) return;
     const updatePosition = () => {
-      if (window.innerWidth >= 1280) {
+      if (window.innerWidth >= 1536) {
         setCompactMenuOpen(false);
         return;
       }
@@ -407,21 +412,26 @@ export const TopBar: React.FC<TopBarProps> = ({
             </strong>
           </div>
 
-          <div className="hidden sm:flex items-baseline gap-1 pl-2 border-l border-[var(--border-subtle)]">
+          <div
+            data-testid="topbar-pnl-pill"
+            data-settlement-pulse={settlementPulse ? settlementPulse.tone : 'idle'}
+            className={`hidden sm:flex items-center gap-1.5 pl-2 border-l border-[var(--border-subtle)] rounded-r transition-colors ${
+              settlementPulse
+                ? settlementPulse.tone === 'win'
+                  ? 'text-[#10B981]'
+                  : 'text-[#EF4444]'
+                : ''
+            }`}
+          >
             <span className="text-[var(--text-secondary)]">P&amp;L</span>
-            <strong
-              data-testid="topbar-realized-pnl"
-              className={`font-semibold ${
-                unifiedRealizedPnl < 0 ? 'text-[#EF4444]' : 'text-[#10B981]'
-              }`}
-            >
-              {streamerMode
-                ? '$•••.••'
-                : `${unifiedRealizedPnl < 0 ? '-$' : '+$'}${Math.abs(unifiedRealizedPnl).toLocaleString('en-US', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}`}
-            </strong>
+            <LivePnlTicker
+              value={unifiedRealizedPnl}
+              variant="topbar"
+              streamerMode={streamerMode}
+              pulse={settlementPulse}
+              dataTestId="topbar-realized-pnl"
+              className="font-semibold"
+            />
           </div>
         </div>
 
@@ -486,11 +496,11 @@ export const TopBar: React.FC<TopBarProps> = ({
             </span>
           </button>
 
-          {/* Desktop Secondary Controls (Core controls visible xl+; lower-priority Chime at 1440px+ and Intro at 2xl+) */}
+          {/* Desktop Secondary Controls (Core controls visible xl+; lower-priority Chime/Intro/Download at 2xl+) */}
           <div className="hidden xl:flex flex-nowrap items-center gap-1 2xl:gap-1.5 shrink-0">
             <div
               ref={chimeTriggerRef}
-              className={`hidden min-[1440px]:inline-flex items-center rounded border text-[11px] font-medium shrink-0 whitespace-nowrap overflow-hidden transition-colors ${
+              className={`hidden 2xl:inline-flex items-center rounded border text-[11px] font-medium shrink-0 whitespace-nowrap overflow-hidden transition-colors ${
                 regimeAudioState.enabled
                   ? 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[#10B981]'
                   : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
@@ -618,6 +628,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <span>Intro</span>
               </button>
             )}
+            <button
+              type="button"
+              data-testid="topbar-download-android-btn"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent(OPEN_ANDROID_MODAL_EVENT));
+              }}
+              title="Download QUORUM Android App (.zip) or Install on Phone"
+              className="hidden 2xl:inline-flex items-center gap-1 px-2 py-1 rounded bg-[#10B981]/10 border border-[#10B981]/40 text-[11px] font-medium text-[#10B981] hover:bg-[#10B981]/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Download</span>
+            </button>
           </div>
 
           {/* Overflow Actions Menu Trigger (Houses Chime/Intro below 1440px/2xl, plus Pause/Kill/Control Center below xl) */}
@@ -669,11 +691,13 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[var(--text-secondary)]">Realized P&amp;L</span>
-              <strong className={unifiedRealizedPnl < 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>
-                {streamerMode
-                  ? '$•••.••'
-                  : `${unifiedRealizedPnl < 0 ? '-$' : '+$'}${Math.abs(unifiedRealizedPnl).toFixed(2)}`}
-              </strong>
+              <LivePnlTicker
+                value={unifiedRealizedPnl}
+                variant="inline"
+                streamerMode={streamerMode}
+                pulse={settlementPulse}
+                className="font-semibold"
+              />
             </div>
           </div>
           <button
@@ -681,7 +705,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             role="menuitem"
             data-testid="topbar-compact-chime-toggle-btn"
             onClick={() => regimeTransitionAudioService.toggleEnabled()}
-            className="min-[1440px]:hidden w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-[var(--bg-elevated)] text-left cursor-pointer transition-colors"
+            className="2xl:hidden w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-[var(--bg-elevated)] text-left cursor-pointer transition-colors"
           >
             <span className="inline-flex items-center gap-1.5">
               {regimeAudioState.enabled ? (
@@ -741,6 +765,23 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <Sliders className="w-3.5 h-3.5 text-[#10B981]" />
             <span>Control Center</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="topbar-compact-download-android-btn"
+            onClick={() => {
+              setCompactMenuOpen(false);
+              window.dispatchEvent(new CustomEvent(OPEN_ANDROID_MODAL_EVENT));
+            }}
+            className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded text-[#10B981] hover:bg-[#10B981]/10 text-left font-medium cursor-pointer transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Download App</span>
+            </span>
+            <span className="text-[10px] opacity-80">ZIP / APK</span>
           </button>
 
           {onReplayLaunchIntro && (

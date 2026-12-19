@@ -31,7 +31,7 @@ export interface DashboardWidgetMeta {
 export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetMeta[] = [
   { id: 'hero-summary', title: 'Portfolio Summary', category: 'Overview' },
   { id: 'win-rate-gauge', title: 'Journal Win Rate', category: 'Overview' },
-  { id: 'kpi-strip', title: 'Telemetry KPIs', category: 'Overview' },
+  { id: 'kpi-strip', title: 'Telemetry KPIs', category: 'Overview', beginnerHidden: true },
   {
     id: 'quick-start',
     title: 'Quick Start Presets',
@@ -40,13 +40,13 @@ export const DASHBOARD_WIDGET_REGISTRY: readonly DashboardWidgetMeta[] = [
   },
   { id: 'manual-trade', title: 'Quick Trade Ticket', category: 'Trading' },
   { id: 'equity-kpis', title: 'Equity & Session P&L', category: 'Overview' },
-  { id: 'agent-accuracy', title: 'Agent Call Accuracy', category: 'Analytics' },
-  { id: 'recent-settlements', title: 'Recent Settlements', category: 'Analytics' },
-  { id: 'council-latency', title: 'Council Latency Budget', category: 'Risk & Ops' },
-  { id: 'market-momentum', title: 'Market Momentum', category: 'Analytics' },
-  { id: 'risk-metrics', title: 'Risk Metrics & VaR', category: 'Risk & Ops' },
-  { id: 'equity-curve', title: 'Equity Curve', category: 'Analytics' },
-  { id: 'system-status', title: 'System Status', category: 'Risk & Ops' },
+  { id: 'agent-accuracy', title: 'Agent Call Accuracy', category: 'Analytics', beginnerHidden: true },
+  { id: 'recent-settlements', title: 'Recent Settlements', category: 'Analytics', beginnerHidden: true },
+  { id: 'council-latency', title: 'Council Latency Budget', category: 'Risk & Ops', beginnerHidden: true },
+  { id: 'market-momentum', title: 'Market Momentum', category: 'Analytics', beginnerHidden: true },
+  { id: 'risk-metrics', title: 'Risk Metrics & VaR', category: 'Risk & Ops', beginnerHidden: true },
+  { id: 'equity-curve', title: 'Equity Curve', category: 'Analytics', beginnerHidden: true },
+  { id: 'system-status', title: 'System Status', category: 'Risk & Ops', beginnerHidden: true },
 ] as const;
 
 export const DASHBOARD_WIDGET_META_MAP: Record<DashboardWidgetId, DashboardWidgetMeta> =
@@ -237,13 +237,24 @@ export function createPresetResponsiveLayouts(
   };
 }
 
+export const BEGINNER_ADVANCED_WIDGET_COUNT = DASHBOARD_WIDGET_REGISTRY.filter(
+  (w) => w.beginnerHidden
+).length;
+
 export function getVisibleDashboardWidgetIds(
   experienceMode: ExperienceMode,
-  hiddenWidgetIds: readonly DashboardWidgetId[]
+  hiddenWidgetIds: readonly DashboardWidgetId[],
+  options?: {
+    showBeginnerAdvancedDetails?: boolean;
+  }
 ): DashboardWidgetId[] {
   const hiddenSet = new Set<DashboardWidgetId>(hiddenWidgetIds);
+  const showBeginnerDetails = Boolean(options?.showBeginnerAdvancedDetails);
   const eligible = DASHBOARD_WIDGET_REGISTRY.filter((w) => {
     if (w.hideInAdvanced && experienceMode === 'advanced') return false;
+    if (w.beginnerHidden && experienceMode === 'beginner' && !showBeginnerDetails) {
+      return false;
+    }
     return true;
   });
   const visible = eligible.filter((w) => !hiddenSet.has(w.id)).map((w) => w.id);

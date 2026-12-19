@@ -100,6 +100,23 @@ test('visibility filtering respects experienceMode, never empties the grid, and 
 
   const begVisible = getVisibleDashboardWidgetIds('beginner', []);
   assert.equal(begVisible.includes('quick-start'), true);
+  assert.equal(begVisible.includes('hero-summary'), true);
+  assert.equal(begVisible.includes('manual-trade'), true);
+  assert.equal(begVisible.includes('risk-metrics'), false);
+  assert.equal(begVisible.includes('system-status'), false);
+  assert.equal(begVisible.includes('market-momentum'), false);
+  assert.equal(begVisible.length, 5);
+
+  const begExpanded = getVisibleDashboardWidgetIds('beginner', [], {
+    showBeginnerAdvancedDetails: true,
+  });
+  assert.equal(begExpanded.length, DASHBOARD_WIDGET_REGISTRY.length);
+  assert.equal(begExpanded.includes('risk-metrics'), true);
+  assert.equal(begExpanded.includes('system-status'), true);
+
+  // Medium mode continues showing all widgets by default
+  const medVisible = getVisibleDashboardWidgetIds('medium', []);
+  assert.equal(medVisible.length, DASHBOARD_WIDGET_REGISTRY.length);
 
   // Hiding every widget keeps at least 1 visible widget
   const allIds = DASHBOARD_WIDGET_REGISTRY.map((w) => w.id);

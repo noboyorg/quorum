@@ -23,6 +23,7 @@ import {
   normalizeSixAgentQuorum,
   normalizeYesNoCentsPair,
   parseKalshiTickerDateIso,
+  resolveSystemStatusPresentation,
   resolveTopBarKalshiEnvBadge,
   roundDisplayFloat,
   validateOrderAffordability,
@@ -365,6 +366,74 @@ test('binary settlement P&L math, DOWN->NO inversion, active settlement days, an
   assert.equal(clampIntegerInput(1.5, 1, 25, 1), 2);
   assert.equal(clampIntegerInput('', 1, 99, 50), 50);
   assert.equal(clampIntegerInput('abc', 1, 25, 1), 1);
+});
+
+test('resolveSystemStatusPresentation eliminates bot-down and fault contradictions across Paper, Paused, Fault, and Live states', () => {
+  // Paper / Snapshot mode with stale snapshot "Bot down" or "FAULT LATCHED" never shows red fault contradiction
+  const paper = resolveSystemStatusPresentation({
+    kalshiVerified: false,
+    botAlive: false,
+    botStatus: 'Bot down — supervisor gate has not restarted it',
+    killSwitchActive: false,
+    tradingPaused: false,
+    marketsLiveFromKalshi: true,
+    minEdgeThresholdCents: 3.5,
+    stopFloorUsd: 0.5,
+  });
+  assert.equal(paper.mode, 'paper-ready');
+  assert.equal(paper.botBannerTone, 'amber');
+  assert.equal(paper.showClearFaultButton, false);
+  assert.ok(!paper.botBannerText.toLowerCase().includes('bot down'));
+  assert.ok(paper.checks.some((c) => c.ok && c.label.toLowerCase().includes('no fault')));
+
+  // User Kill Switch always overrides and reports consistent fault state
+  const killed = resolveSystemStatusPresentation({
+    kalshiVerified: false,
+    botAlive: false,
+    killSwitchActive: true,
+    minEdgeThresholdCents: 3.5,
+    stopFloorUsd: 0.5,
+  });
+  assert.equal(killed.mode, 'fault');
+  assert.equal(killed.botBannerTone, 'red');
+  assert.equal(killed.showClearFaultButton, true);
+  assert.ok(killed.checks.some((c) => !c.ok && c.label.toLowerCase().includes('kill switch')));
+
+  // User Paused shows amber paused with no fault latch
+  const paused = resolveSystemStatusPresentation({
+    kalshiVerified: false,
+    botAlive: false,
+    tradingPaused: true,
+    minEdgeThresholdCents: 3.5,
+    stopFloorUsd: 0.5,
+  });
+  assert.equal(paused.mode, 'paused');
+  assert.equal(paused.botBannerTone, 'amber');
+  assert.ok(paused.checks.some((c) => c.ok && c.label.toLowerCase().includes('no fault')));
+
+  // Verified Live + fault latch reports fault consistently
+  const liveFault = resolveSystemStatusPresentation({
+    kalshiVerified: true,
+    botAlive: false,
+    botStatus: 'FAULT LATCHED — bot down',
+    minEdgeThresholdCents: 3.5,
+    stopFloorUsd: 0.5,
+  });
+  assert.equal(liveFault.mode, 'fault');
+  assert.equal(liveFault.showClearFaultButton, true);
+  assert.ok(liveFault.checks.every((c) => !c.label.toLowerCase().includes('no fault')));
+
+  // Verified Live + online reports all checks passed
+  const liveOk = resolveSystemStatusPresentation({
+    kalshiVerified: true,
+    botAlive: true,
+    marketsLiveFromKalshi: true,
+    minEdgeThresholdCents: 3.5,
+    stopFloorUsd: 0.5,
+  });
+  assert.equal(liveOk.mode, 'live-online');
+  assert.equal(liveOk.summaryTone, 'emerald');
+  assert.ok(liveOk.checks.every((c) => c.ok));
 });
 
 

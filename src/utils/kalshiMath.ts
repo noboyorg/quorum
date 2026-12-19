@@ -22,8 +22,11 @@ export function roundUsd(value: number): number {
 }
 
 export function clampContractCents(priceCents: number, fallback = 50): number {
+  const safeFallback = Number.isFinite(Number(fallback))
+    ? Math.max(1, Math.min(99, Math.round(Number(fallback))))
+    : 50;
   const n = Number(priceCents);
-  if (!Number.isFinite(n)) return Math.max(1, Math.min(99, Math.round(fallback)));
+  if (!Number.isFinite(n)) return safeFallback;
   return Math.max(1, Math.min(99, Math.round(n)));
 }
 
@@ -141,9 +144,14 @@ export function computeBoundedMeanRevertingTickCents(params: {
 }): number {
   const current = clampContractCents(params.currentCents);
   const anchor = clampContractCents(params.anchorCents);
-  const maxDev = Math.max(2, Math.min(12, Math.round(params.maxDeviationCents ?? 6)));
-  const seed = Math.round(params.seedOffset ?? 0);
-  const step = Math.round(params.stepIndex || 0);
+  const rawMaxDev = Number(params.maxDeviationCents);
+  const maxDev = Number.isFinite(rawMaxDev)
+    ? Math.max(2, Math.min(12, Math.round(rawMaxDev)))
+    : 6;
+  const rawSeed = Number(params.seedOffset);
+  const seed = Number.isFinite(rawSeed) ? Math.round(rawSeed) : 0;
+  const rawStep = Number(params.stepIndex);
+  const step = Number.isFinite(rawStep) ? Math.round(rawStep) : 0;
 
   const distance = current - anchor;
   // Strong mean-reversion pull once price moves >= 3¢ away from anchor fair value
@@ -171,4 +179,121 @@ export function computeBoundedMeanRevertingTickCents(params: {
   const candidate = current + delta;
   const bounded = Math.max(anchor - maxDev, Math.min(anchor + maxDev, candidate));
   return clampContractCents(bounded);
+}
+
+export interface NormalizedKalshiQuoteCents {
+  yesBidCents: number;
+  yesAskCents: number;
+  noBidCents: number;
+  noAskCents: number;
+  lastPriceCents: number;
+}
+
+function toRawQuoteCents(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  // Kalshi v2 API occasionally returns fractional dollar prices (0 < n < 1)
+  if (n > 0 && n < 1) return clampContractCents(n * 100);
+  return clampContractCents(n);
+}
+
+/**
+ * Normalizes raw Kalshi binary contract quote fields into strictly clamped
+ * integer cents in [1, 99], enforcing bid <= ask and YES + NO = 100¢ parity
+ * fallbacks when a side is omitted or invalid.
+ */
+export function normalizeKalshiQuoteCents(raw: {
+  yesBid?: unknown;
+  yesAsk?: unknown;
+  noBid?: unknown;
+  noAsk?: unknown;
+  lastPrice?: unknown;
+  fallbackYesAsk?: number;
+  fallbackSpreadCents?: number;
+}): NormalizedKalshiQuoteCents {
+  const safeFallbackAsk = clampContractCents(raw.fallbackYesAsk ?? 50, 50);
+  const rawSpread = Number(raw.fallbackSpreadCents);
+  const spread = Number.isFinite(rawSpread) ? Math.max(0, Math.min(10, Math.round(rawSpread))) : 1;
+
+  const parsedYesAsk = toRawQuoteCents(raw.yesAsk);
+  const parsedYesBid = toRawQuoteCents(raw.yesBid);
+  const parsedNoAsk = toRawQuoteCents(raw.noAsk);
+  const parsedNoBid = toRawQuoteCents(raw.noBid);
+  const parsedLast = toRawQuoteCents(raw.lastPrice);
+
+  let yesAsk =
+    parsedYesAsk ??
+    (parsedNoBid !== null ? clampContractCents(100 - parsedNoBid) : null) ??
+    parsedLast ??
+    safeFallbackAsk;
+  let yesBid =
+    parsedYesBid ??
+    (parsedNoAsk !== null ? clampContractCents(100 - parsedNoAsk) : null) ??
+    clampContractCents(yesAsk - spread);
+
+  if (yesBid > yesAsk) {
+    const tmp = yesBid;
+    yesBid = yesAsk;
+    yesAsk = tmp;
+  }
+
+  let noAsk =
+    parsedNoAsk ?? clampContractCents(100 - yesBid);
+  let noBid =
+    parsedNoBid ?? clampContractCents(100 - yesAsk);
+
+  if (noBid > noAsk) {
+    const tmp = noBid;
+    noBid = noAsk;
+    noAsk = tmp;
+  }
+
+  const lastPrice = parsedLast ?? yesAsk;
+
+  return {
+    yesBidCents: clampContractCents(yesBid),
+    yesAskCents: clampContractCents(yesAsk),
+    noBidCents: clampContractCents(noBid),
+    noAskCents: clampContractCents(noAsk),
+    lastPriceCents: clampContractCents(lastPrice),
+  };
+}
+
+export interface CanonicalContractEdge {
+  askCents: number;
+  fairValueCents: number;
+  feeCents: number;
+  edgeCents: number;
+}
+
+/**
+ * Computes canonical fair value ([2, 98]), parabolic Kalshi taker fee per contract,
+ * and post-fee net edge (rounded to 1 decimal place) for a binary contract ask in [1, 99].
+ */
+export function computeCanonicalContractEdge(params: {
+  askCents: number;
+  fairValueCents?: number;
+  edgeOffsetCents?: number;
+  count?: number;
+}): CanonicalContractEdge {
+  const askCents = clampContractCents(params.askCents);
+  const qty = clampContractCount(params.count ?? 1, 1);
+
+  const rawFair =
+    typeof params.fairValueCents === 'number' && Number.isFinite(params.fairValueCents)
+      ? params.fairValueCents
+      : askCents + (typeof params.edgeOffsetCents === 'number' && Number.isFinite(params.edgeOffsetCents) ? params.edgeOffsetCents : 0);
+
+  const fairValueCents = Math.max(2, Math.min(98, Number(rawFair.toFixed(1))));
+  const feeCents = Number((calcKalshiFeeCents(askCents, qty) / qty).toFixed(2));
+  const edgeCents = Number(((fairValueCents - askCents) - feeCents).toFixed(1));
+
+  return {
+    askCents,
+    fairValueCents,
+    feeCents,
+    edgeCents,
+  };
 }

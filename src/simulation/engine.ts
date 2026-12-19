@@ -3,6 +3,11 @@ import {
   getBackgroundAudioDuckMultiplier,
   registerBackgroundGainNodeForDucking,
 } from '../services/backgroundAudioDuckBus.ts';
+import {
+  clampContractCents,
+  computeBoundedMeanRevertingTickCents,
+  normalizeKalshiQuoteCents,
+} from '../utils/kalshiMath.ts';
 
 export type HubMode = 'ship' | 'council' | 'cine';
 
@@ -113,44 +118,44 @@ export interface OrbitalPlanet {
 }
 
 export const MARKETS = [
-  'KXBTC15M-26APR192115-15',
-  'KXETH15M-26APR192115-15',
-  'KXSOL15M-26APR192115-15',
-  'KXDOGE15M-26APR192115-15',
-  'KXXRP15M-26APR192115-15',
+  'KXBTC15M',
+  'KXETH15M',
+  'KXSOL15M',
+  'KXDOGE15M',
+  'KXXRP15M',
 ];
 
 export const CREW_SPEECH_POOL = [
-  'SCAN: KXBTC15M YES @ 95¢ · Vol 1.18M',
-  '237W / 154L (60.6%) · +$37.11 realized',
+  'SCAN: KXBTC15M YES @ 54¢ · Vol 1.18M',
+  '237W / 154L (60.6%) · +$37.10 realized',
   'Floor $0.50 · Price band 25¢–68¢ · Net edge >= 3.5¢',
-  '🐋 $28K WHALE: KXBTC15M YES @ 95¢',
+  '🐋 $28K WHALE: KXBTC15M YES @ 54¢',
   'SETTLED: KXDOGE15M +$1.00',
   'Cash $2.01 · 58 vetoes (+$2.81)',
   'BOT ONLINE · Watching 5 open 15m crypto markets',
-  'SCAN: KXSOL15M NO @ 96¢ · Spread 1¢',
-  'SCAN: KXETH15M NO @ 93¢ · Vol 113.5K',
-  'SCAN: KXXRP15M NO @ 96¢ · Vol 37.9K',
+  'SCAN: KXSOL15M NO @ 52¢ · Spread 2¢',
+  'SCAN: KXETH15M NO @ 49¢ · Vol 113.5K',
+  'SCAN: KXXRP15M NO @ 50¢ · Vol 37.9K',
 ];
 
 export const COUNCIL_PROPOSALS: Omit<CouncilProposal, 'id' | 'header'>[] = [
   {
-    question: 'KXDOGE15M-26APR192015-15 · DOGE DOWN 15m Binary',
+    question: 'KXDOGE15M · DOGE DOWN 15m Binary',
     metrics: 'NO @ 46¢ · edge -7.6¢ · journal decision: council_reject',
     edge: '-7.6',
   },
   {
-    question: 'KXBTC15M-26APR192115-15 · BTC UP 15m Binary',
+    question: 'KXBTC15M · BTC UP 15m Binary',
     metrics: 'YES @ 62¢ · 🐋 $28K whale · edge +5.4¢ · journal decision: council_approve',
     edge: '5.4',
   },
   {
-    question: 'KXSOL15M-26APR192115-15 · SOL DOWN 15m Binary',
+    question: 'KXSOL15M · SOL DOWN 15m Binary',
     metrics: 'NO @ 54¢ · 🐋 $19K whale · edge +4.8¢ · journal decision: council_approve',
     edge: '4.8',
   },
   {
-    question: 'KXETH15M-26APR192115-15 · ETH UP 15m Binary',
+    question: 'KXETH15M · ETH UP 15m Binary',
     metrics: 'YES @ 48¢ · 📈 momentum · edge +3.9¢ · journal decision: council_approve',
     edge: '3.9',
   },
@@ -8030,11 +8035,21 @@ export function buildMarketMomentumSnapshot(
           ? live.ticker
           : item.ticker;
       const yesAskCents = live
-        ? Math.max(1, Math.min(99, Math.round(live.yesAskCents)))
-        : Math.max(1, Math.min(99, item.baseYesCents + Math.round(waveA * 0.35)));
+        ? clampContractCents(live.yesAskCents, item.baseYesCents)
+        : computeBoundedMeanRevertingTickCents({
+            currentCents: item.baseYesCents,
+            anchorCents: item.baseYesCents,
+            stepIndex: tickStep,
+            seedOffset: idx + 1,
+            maxDeviationCents: 4,
+          });
+      const clampedYesBid =
+        live && typeof live.yesBidCents === 'number' && Number.isFinite(live.yesBidCents)
+          ? Math.min(yesAskCents, clampContractCents(live.yesBidCents, yesAskCents - item.baseSpreadCents))
+          : clampContractCents(yesAskCents - item.baseSpreadCents);
       const spreadCents =
         live && typeof live.yesBidCents === 'number'
-          ? Math.max(1, Math.min(6, Math.abs(yesAskCents - live.yesBidCents) || 1))
+          ? Math.max(1, Math.min(6, Math.abs(yesAskCents - clampedYesBid) || 1))
           : item.baseSpreadCents;
 
       const baseSpot = live?.spotUsd && live.spotUsd > 0 ? live.spotUsd : item.baseSpotUsd;
@@ -8232,186 +8247,247 @@ export function buildDashboardRiskMetricsSnapshot(
     confidenceLevel?: RiskConfidenceLevel;
     stressShockActive?: boolean;
     tickStep?: number;
+    openExposureUsd?: number;
   }
 ): DashboardRiskMetricsSnapshot {
   const confidenceLevel: RiskConfidenceLevel = options?.confidenceLevel ?? '95%';
   const stressShockActive = Boolean(options?.stressShockActive);
   const tickStep = Math.max(0, Math.floor(options?.tickStep ?? 0));
 
-  // Reference risk equity base: use actual balance when funded, or desk baseline ($2,819.21)
-  // when viewing a minimal-cash live snapshot so USD VaR and exposure notional remain meaningful.
-  const rawBalance = Number.isFinite(simState.balance) ? simState.balance : 2819.21;
-  const referenceEquityUsd = rawBalance >= 100 ? rawBalance : 2819.21;
+  // Always use the real account equity (never substitute a fake $2,819.21 baseline for small accounts).
+  const referenceEquityUsd =
+    Number.isFinite(simState.balance) && simState.balance > 0 ? simState.balance : 0;
 
-  const effectiveOpenPositions =
-    simState.openPositions > 0 ? simState.openPositions : 4;
+  const effectiveOpenPositions = Math.max(0, Math.round(simState.openPositions || 0));
   const maxPositions = Math.max(
+    1,
     effectiveOpenPositions,
-    simState.maxPositions && simState.maxPositions >= 4 ? simState.maxPositions : 8
+    simState.maxPositions && simState.maxPositions >= 1 ? Math.round(simState.maxPositions) : 1
   );
-  const effectivePendingOrders =
-    simState.pendingOrders > 0 ? simState.pendingOrders : 2;
+  const effectivePendingOrders = Math.max(0, Math.round(simState.pendingOrders || 0));
+
+  const explicitExposureUsd =
+    typeof options?.openExposureUsd === 'number' && Number.isFinite(options.openExposureUsd)
+      ? Math.max(0, options.openExposureUsd)
+      : null;
+
+  const isFlatBook =
+    effectiveOpenPositions === 0 &&
+    effectivePendingOrders === 0 &&
+    (explicitExposureUsd === null || explicitExposureUsd <= 0);
 
   const rawAlloc = simState.allocations ?? {
-    general: 45,
-    crypto: 30,
-    tennis: 15,
-    soccer: 10,
+    general: 0,
+    crypto: 0,
+    tennis: 0,
+    soccer: 0,
   };
-  const alloc =
-    rawAlloc.crypto > 0
-      ? rawAlloc
-      : { general: 45, crypto: 30, tennis: 15, soccer: 10 };
   const totalAlloc = Math.max(
-    1,
-    alloc.general + alloc.crypto + alloc.tennis + alloc.soccer
+    0,
+    rawAlloc.general + rawAlloc.crypto + rawAlloc.tennis + rawAlloc.soccer
   );
-  const cryptoSharePct = (alloc.crypto / totalAlloc) * 100;
-  const generalSharePct = (alloc.general / totalAlloc) * 100;
+  const cryptoSharePct = totalAlloc > 0 ? (rawAlloc.crypto / totalAlloc) * 100 : 0;
+  const generalSharePct = totalAlloc > 0 ? (rawAlloc.general / totalAlloc) * 100 : 0;
 
   // Momentum surge contribution (works for both baseline 142 and live 30582)
   const baselineAnchor = simState.momentumSeen >= 10000 ? 30582 : 142;
   const momentumDelta = Math.max(0, simState.momentumSeen - baselineAnchor);
-  const surgeBoostPct = Math.min(22, momentumDelta * 1.35);
-  const tickWavePct = Math.sin(tickStep * 0.65) * 1.4;
+  const surgeBoostPct = isFlatBook ? 0 : Math.min(22, momentumDelta * 1.35);
+  const tickWavePct = isFlatBook ? 0 : Math.sin(tickStep * 0.65) * 1.4;
   const stressMultiplier = stressShockActive ? 1.32 : 1.0;
 
-  // --- 1. EXPOSURE RATIOS ---
-  const rawSlotFillPct = (effectiveOpenPositions / maxPositions) * 100;
-  const grossExposureRatioPct = Number(
-    Math.min(
-      98.5,
-      Math.max(
-        18.0,
-        (36.0 +
-          rawSlotFillPct * 0.42 +
-          effectivePendingOrders * 2.4 +
-          surgeBoostPct * 0.55 +
-          tickWavePct) *
-          (stressShockActive ? 1.18 : 1.0)
-      )
-    ).toFixed(1)
-  );
-
-  const netDirectionalExposurePct = Number(
-    Math.min(
-      96.0,
-      Math.max(
-        12.0,
-        (24.5 +
-          (generalSharePct - 25) * 0.45 +
-          effectiveOpenPositions * 3.8 +
-          surgeBoostPct * 0.4 +
-          Math.cos(tickStep * 0.5) * 1.1) *
-          (stressShockActive ? 1.15 : 1.0)
-      )
-    ).toFixed(1)
-  );
-
-  const cryptoConcentrationRatioPct = Number(
-    Math.min(
-      97.0,
-      Math.max(
-        15.0,
-        (cryptoSharePct * 1.45 +
-          14.0 +
-          surgeBoostPct * 0.65 +
-          Math.sin(tickStep * 0.4 + 1) * 1.2) *
-          (stressShockActive ? 1.14 : 1.0)
-      )
-    ).toFixed(1)
-  );
-
-  // --- 2. LEVERAGE UTILIZATION ---
   const maxLeverageCap = 3.0;
-  const rawLeverage =
-    (0.85 +
-      (grossExposureRatioPct / 100) * 1.35 +
-      (cryptoConcentrationRatioPct / 100) * 0.35 +
-      (surgeBoostPct / 100) * 0.45) *
-    (stressShockActive ? 1.22 : 1.0);
-  const effectiveLeverage = Number(
-    Math.min(maxLeverageCap, Math.max(0.35, rawLeverage)).toFixed(2)
-  );
-  const leverageUtilizationPct = Number(
-    Math.min(100, Math.max(8, (effectiveLeverage / maxLeverageCap) * 100)).toFixed(1)
-  );
-
-  const portfolioNotionalUsd = Number(
-    (referenceEquityUsd * effectiveLeverage).toFixed(2)
-  );
-
-  const marginUtilizationPct = Number(
-    Math.min(
-      98.0,
-      Math.max(
-        14.0,
-        leverageUtilizationPct * 0.88 +
-          effectivePendingOrders * 3.1 +
-          (stressShockActive ? 9.5 : 0)
-      )
-    ).toFixed(1)
-  );
-
-  const slotUtilizationPct = Number(
-    Math.min(
-      100,
-      Math.max(
-        12.5,
-        ((effectiveOpenPositions + effectivePendingOrders * 0.35) / maxPositions) *
-          100
-      )
-    ).toFixed(1)
-  );
-
-  // --- 3. VALUE AT RISK (VaR) & EXPECTED SHORTFALL (CVaR) ---
-  // Parametric Z-score: 95% confidence = 1.645, 99% confidence = 2.326
-  const zMultiplier = confidenceLevel === '99%' ? 1.414 : 1.0;
-  const dailyPortfolioVolPct =
-    1.85 +
-    (effectiveLeverage / maxLeverageCap) * 2.15 +
-    (cryptoConcentrationRatioPct / 100) * 1.45 +
-    (surgeBoostPct / 100) * 1.9;
-
-  const varPct = Number(
-    Math.min(
-      24.5,
-      Math.max(
-        1.1,
-        dailyPortfolioVolPct * zMultiplier * stressMultiplier
-      )
-    ).toFixed(2)
-  );
-  const varUsd = Number(((referenceEquityUsd * varPct) / 100).toFixed(2));
-
-  // Expected Shortfall (CVaR) captures tail loss beyond the VaR cutoff
-  const cvarRatio = confidenceLevel === '99%' ? 1.29 : 1.24;
-  const cvarPct = Number((varPct * cvarRatio).toFixed(2));
-  const cvarUsd = Number(((referenceEquityUsd * cvarPct) / 100).toFixed(2));
-
-  // Desk daily VaR Risk Budget Cap is 8.00% of equity
   const varRiskBudgetCapPct = 8.0;
-  const varLimitBudgetUtilizationPct = Number(
-    Math.min(100, Math.max(10, (varPct / varRiskBudgetCapPct) * 100)).toFixed(1)
-  );
-
-  // Desk CVaR Tail Hard Limit is 11.00% of equity
   const cvarHardCapPct = 11.0;
-  const cvarBudgetUtilizationPct = Number(
-    Math.min(100, Math.max(12, (cvarPct / cvarHardCapPct) * 100)).toFixed(1)
-  );
-
-  // Drawdown Stop-Out Proximity (distance to daily 12% circuit-breaker stop)
   const dailyStopLimitPct = 12.0;
-  const drawdownStopProximityPct = Number(
-    Math.min(
-      99.0,
-      Math.max(14.0, ((cvarPct * 0.92) / dailyStopLimitPct) * 100)
-    ).toFixed(1)
-  );
-  const tailBufferRemainingPct = Number(
-    Math.max(1.0, 100 - drawdownStopProximityPct).toFixed(1)
-  );
+
+  // --- 1. EXPOSURE RATIOS ---
+  let grossExposureRatioPct = 0;
+  let netDirectionalExposurePct = 0;
+  let cryptoConcentrationRatioPct = 0;
+  let effectiveLeverage = 0;
+  let leverageUtilizationPct = 0;
+  let portfolioNotionalUsd = 0;
+  let marginUtilizationPct = 0;
+  let slotUtilizationPct = 0;
+  let varPct = 0;
+  let varUsd = 0;
+  let cvarPct = 0;
+  let cvarUsd = 0;
+  let varLimitBudgetUtilizationPct = 0;
+  let cvarBudgetUtilizationPct = 0;
+  let drawdownStopProximityPct = 0;
+  let tailBufferRemainingPct = 100;
+
+  if (!isFlatBook && referenceEquityUsd > 0) {
+    if (explicitExposureUsd !== null) {
+      // Exact unified-ledger exposure mode: notional, gross ratio, and leverage reflect real open exposure
+      portfolioNotionalUsd = Number(
+        (explicitExposureUsd * (stressShockActive ? 1.18 : 1.0)).toFixed(2)
+      );
+      effectiveLeverage = Number(
+        Math.min(maxLeverageCap, portfolioNotionalUsd / referenceEquityUsd).toFixed(2)
+      );
+      grossExposureRatioPct = Number(
+        Math.min(100, (portfolioNotionalUsd / referenceEquityUsd) * 100).toFixed(1)
+      );
+      netDirectionalExposurePct = Number(
+        Math.min(100, grossExposureRatioPct * 0.85 * (stressShockActive ? 1.1 : 1.0)).toFixed(1)
+      );
+      cryptoConcentrationRatioPct = effectiveOpenPositions > 0 ? 100.0 : 0.0;
+      leverageUtilizationPct = Number(
+        Math.min(100, (effectiveLeverage / maxLeverageCap) * 100).toFixed(1)
+      );
+      marginUtilizationPct = Number(
+        Math.min(100, grossExposureRatioPct).toFixed(1)
+      );
+      slotUtilizationPct = Number(
+        Math.min(
+          100,
+          ((effectiveOpenPositions + effectivePendingOrders * 0.35) / maxPositions) * 100
+        ).toFixed(1)
+      );
+
+      const zMultiplier = confidenceLevel === '99%' ? 1.414 : 1.0;
+      const dailyVolPct =
+        (grossExposureRatioPct / 100) * 6.5 + (surgeBoostPct / 100) * 1.1;
+      varPct = Number(
+        Math.min(grossExposureRatioPct, dailyVolPct * zMultiplier * stressMultiplier).toFixed(2)
+      );
+      varUsd = Number(((referenceEquityUsd * varPct) / 100).toFixed(2));
+      const cvarRatio = confidenceLevel === '99%' ? 1.29 : 1.24;
+      cvarPct = Number(Math.min(grossExposureRatioPct, varPct * cvarRatio).toFixed(2));
+      cvarUsd = Number(((referenceEquityUsd * cvarPct) / 100).toFixed(2));
+      varLimitBudgetUtilizationPct = Number(
+        Math.min(100, (varPct / varRiskBudgetCapPct) * 100).toFixed(1)
+      );
+      cvarBudgetUtilizationPct = Number(
+        Math.min(100, (cvarPct / cvarHardCapPct) * 100).toFixed(1)
+      );
+      drawdownStopProximityPct = Number(
+        Math.min(100, ((cvarPct * 0.92) / dailyStopLimitPct) * 100).toFixed(1)
+      );
+      tailBufferRemainingPct = Number(
+        Math.max(0, 100 - drawdownStopProximityPct).toFixed(1)
+      );
+    } else {
+      const rawSlotFillPct = (effectiveOpenPositions / maxPositions) * 100;
+      grossExposureRatioPct = Number(
+        Math.min(
+          98.5,
+          Math.max(
+            0,
+            (36.0 +
+              rawSlotFillPct * 0.42 +
+              effectivePendingOrders * 2.4 +
+              surgeBoostPct * 0.55 +
+              tickWavePct) *
+              (stressShockActive ? 1.18 : 1.0)
+          )
+        ).toFixed(1)
+      );
+
+      netDirectionalExposurePct = Number(
+        Math.min(
+          96.0,
+          Math.max(
+            0,
+            (24.5 +
+              (generalSharePct - 25) * 0.45 +
+              effectiveOpenPositions * 3.8 +
+              surgeBoostPct * 0.4 +
+              Math.cos(tickStep * 0.5) * 1.1) *
+              (stressShockActive ? 1.15 : 1.0)
+          )
+        ).toFixed(1)
+      );
+
+      cryptoConcentrationRatioPct = Number(
+        Math.min(
+          97.0,
+          Math.max(
+            0,
+            (cryptoSharePct * 1.45 +
+              14.0 +
+              surgeBoostPct * 0.65 +
+              Math.sin(tickStep * 0.4 + 1) * 1.2) *
+              (stressShockActive ? 1.14 : 1.0)
+          )
+        ).toFixed(1)
+      );
+
+      // --- 2. LEVERAGE UTILIZATION ---
+      const rawLeverage =
+        (0.85 +
+          (grossExposureRatioPct / 100) * 1.35 +
+          (cryptoConcentrationRatioPct / 100) * 0.35 +
+          (surgeBoostPct / 100) * 0.45) *
+        (stressShockActive ? 1.22 : 1.0);
+      effectiveLeverage = Number(
+        Math.min(maxLeverageCap, Math.max(0.1, rawLeverage)).toFixed(2)
+      );
+      leverageUtilizationPct = Number(
+        Math.min(100, (effectiveLeverage / maxLeverageCap) * 100).toFixed(1)
+      );
+
+      portfolioNotionalUsd = Number(
+        (referenceEquityUsd * effectiveLeverage).toFixed(2)
+      );
+
+      marginUtilizationPct = Number(
+        Math.min(
+          98.0,
+          Math.max(
+            0,
+            leverageUtilizationPct * 0.88 +
+              effectivePendingOrders * 3.1 +
+              (stressShockActive ? 9.5 : 0)
+          )
+        ).toFixed(1)
+      );
+
+      slotUtilizationPct = Number(
+        Math.min(
+          100,
+          ((effectiveOpenPositions + effectivePendingOrders * 0.35) / maxPositions) *
+            100
+        ).toFixed(1)
+      );
+
+      // --- 3. VALUE AT RISK (VaR) & EXPECTED SHORTFALL (CVaR) ---
+      const zMultiplier = confidenceLevel === '99%' ? 1.414 : 1.0;
+      const dailyPortfolioVolPct =
+        1.85 +
+        (effectiveLeverage / maxLeverageCap) * 2.15 +
+        (cryptoConcentrationRatioPct / 100) * 1.45 +
+        (surgeBoostPct / 100) * 1.9;
+
+      varPct = Number(
+        Math.min(
+          24.5,
+          Math.max(0.1, dailyPortfolioVolPct * zMultiplier * stressMultiplier)
+        ).toFixed(2)
+      );
+      varUsd = Number(((referenceEquityUsd * varPct) / 100).toFixed(2));
+
+      const cvarRatio = confidenceLevel === '99%' ? 1.29 : 1.24;
+      cvarPct = Number((varPct * cvarRatio).toFixed(2));
+      cvarUsd = Number(((referenceEquityUsd * cvarPct) / 100).toFixed(2));
+
+      varLimitBudgetUtilizationPct = Number(
+        Math.min(100, (varPct / varRiskBudgetCapPct) * 100).toFixed(1)
+      );
+      cvarBudgetUtilizationPct = Number(
+        Math.min(100, (cvarPct / cvarHardCapPct) * 100).toFixed(1)
+      );
+      drawdownStopProximityPct = Number(
+        Math.min(99.0, ((cvarPct * 0.92) / dailyStopLimitPct) * 100).toFixed(1)
+      );
+      tailBufferRemainingPct = Number(
+        Math.max(1.0, 100 - drawdownStopProximityPct).toFixed(1)
+      );
+    }
+  }
 
   const buildBar = (params: {
     id: string;
@@ -8453,6 +8529,14 @@ export function buildDashboardRiskMetricsSnapshot(
     };
   };
 
+  const formattedGrossNotional =
+    portfolioNotionalUsd < 100
+      ? `$${portfolioNotionalUsd.toFixed(2)} gross`
+      : `$${portfolioNotionalUsd.toLocaleString('en-US', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        })} gross`;
+
   const exposureMetrics: RiskProgressBarMetric[] = [
     buildBar({
       id: 'gross-exposure',
@@ -8460,10 +8544,7 @@ export function buildDashboardRiskMetricsSnapshot(
       label: 'Gross Exposure Ratio',
       sublabel: 'Total active & resting notional vs equity',
       formattedValue: `${grossExposureRatioPct.toFixed(1)}%`,
-      secondaryValue: `$${portfolioNotionalUsd.toLocaleString('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      })} gross`,
+      secondaryValue: formattedGrossNotional,
       progressPct: grossExposureRatioPct,
       limitThresholdPct: 80,
       limitLabel: '80% Desk Cap',
@@ -8491,7 +8572,7 @@ export function buildDashboardRiskMetricsSnapshot(
       label: 'Crypto Sector Concentration',
       sublabel: '15m strike crypto weight vs multi-asset book',
       formattedValue: `${cryptoConcentrationRatioPct.toFixed(1)}%`,
-      secondaryValue: `${alloc.crypto}% target alloc`,
+      secondaryValue: `${Math.round(cryptoSharePct)}% book alloc`,
       progressPct: cryptoConcentrationRatioPct,
       limitThresholdPct: 70,
       limitLabel: '70% Sector Cap',
@@ -11460,40 +11541,50 @@ export function buildLiveAgentSystemPromptContext(data: {
   const rawMarkets = Array.isArray(ml?.markets) ? ml.markets : [];
   const topMarkets: LiveCryptoMarketSummaryItem[] = rawMarkets
     .slice(0, 6)
-    .map((m: Record<string, any>) => ({
-      ticker: String(m.ticker || 'KXBTC15M-26OCT250100-00'),
-      seriesTicker: String(m.series_ticker || 'KXBTC15M'),
-      title: String(m.title || '15m Crypto Strike'),
-      yesBidCents: Number(m.yes_bid_cents ?? 72),
-      yesAskCents: Number(m.yes_ask_cents ?? 73),
-      noBidCents: Number(m.no_bid_cents ?? 27),
-      noAskCents: Number(m.no_ask_cents ?? 28),
-      lastPriceCents: Number(m.last_price_cents ?? 72),
-      volume: Number(m.volume ?? 0),
-    }));
+    .map((m: Record<string, any>) => {
+      const q = normalizeKalshiQuoteCents({
+        yesBid: m.yes_bid_cents ?? m.yes_bid,
+        yesAsk: m.yes_ask_cents ?? m.yes_ask,
+        noBid: m.no_bid_cents ?? m.no_bid,
+        noAsk: m.no_ask_cents ?? m.no_ask,
+        lastPrice: m.last_price_cents,
+        fallbackYesAsk: 54,
+      });
+      return {
+        ticker: String(m.ticker || 'KXBTC15M'),
+        seriesTicker: String(m.series_ticker || 'KXBTC15M'),
+        title: String(m.title || '15m Crypto Strike'),
+        yesBidCents: q.yesBidCents,
+        yesAskCents: q.yesAskCents,
+        noBidCents: q.noBidCents,
+        noAskCents: q.noAskCents,
+        lastPriceCents: q.lastPriceCents,
+        volume: Math.max(0, Number(m.volume ?? 0) || 0),
+      };
+    });
 
   if (topMarkets.length === 0) {
     topMarkets.push(
       {
-        ticker: 'KXBTC15M-26OCT250100-00',
+        ticker: 'KXBTC15M',
         seriesTicker: 'KXBTC15M',
         title: 'BTC price up in next 15 mins?',
-        yesBidCents: 72,
-        yesAskCents: 73,
-        noBidCents: 27,
-        noAskCents: 28,
-        lastPriceCents: 72,
+        yesBidCents: 52,
+        yesAskCents: 54,
+        noBidCents: 46,
+        noAskCents: 48,
+        lastPriceCents: 53,
         volume: 831648.82,
       },
       {
-        ticker: 'KXETH15M-26OCT250100-00',
+        ticker: 'KXETH15M',
         seriesTicker: 'KXETH15M',
         title: 'ETH price up in next 15 mins?',
-        yesBidCents: 56,
-        yesAskCents: 58,
-        noBidCents: 42,
-        noAskCents: 44,
-        lastPriceCents: 57,
+        yesBidCents: 49,
+        yesAskCents: 51,
+        noBidCents: 49,
+        noAskCents: 51,
+        lastPriceCents: 50,
         volume: 51238.94,
       }
     );
@@ -11504,16 +11595,16 @@ export function buildLiveAgentSystemPromptContext(data: {
     .filter((w: Record<string, any>) => Number(w.notional_dollars ?? 0) > 0)
     .slice(0, 5)
     .map((w: Record<string, any>) => ({
-      ticker: String(w.ticker || 'KXETH15M-26OCT250100-00'),
-      count: Number(w.count ?? 241),
-      yesPriceCents: Number(w.yes_price_cents ?? 54),
+      ticker: String(w.ticker || 'KXETH15M'),
+      count: Math.max(1, Number(w.count ?? 241) || 1),
+      yesPriceCents: clampContractCents(w.yes_price_cents ?? 54, 54),
       takerSide: String(w.taker_side || 'yes').toUpperCase(),
-      notionalDollars: Number(w.notional_dollars ?? 130.14),
+      notionalDollars: Math.max(0, Number(w.notional_dollars ?? 130.14) || 0),
     }));
 
   if (topWhales.length === 0) {
     topWhales.push({
-      ticker: 'KXETH15M-26OCT250100-00',
+      ticker: 'KXETH15M',
       count: 241,
       yesPriceCents: 54,
       takerSide: 'YES',
@@ -11522,7 +11613,7 @@ export function buildLiveAgentSystemPromptContext(data: {
   }
 
   const recentCouncilVoteSummary =
-    'Latest Council Quorum: KXBTC15M YES @ 73¢ (4 YES vs 2 NO · THE QUANT +8.4¢ post-fee edge · CHAIR MOGGY APPROVED)';
+    'Latest Council Quorum: KXBTC15M YES @ 54¢ (4 YES vs 2 NO · THE QUANT +5.4¢ post-fee edge · CHAIR MOGGY APPROVED)';
 
   const marketsLines = topMarkets
     .map(
@@ -29173,58 +29264,58 @@ export interface SpaceshipCommanderAgentSnapshot {
 
 const DEFAULT_SPACESHIP_OPEN_CRYPTO_MARKETS: SpaceshipLiveMarketInput[] = [
   {
-    ticker: 'KXBTC15M-26APR192115-15',
+    ticker: 'KXBTC15M-LIVE',
     asset: 'BTC',
-    yes_bid_cents: 95,
-    yes_ask_cents: 96,
-    no_bid_cents: 4,
-    no_ask_cents: 5,
-    last_price_cents: 95,
-    spread_cents: 1,
+    yes_bid_cents: 52,
+    yes_ask_cents: 54,
+    no_bid_cents: 46,
+    no_ask_cents: 48,
+    last_price_cents: 53,
+    spread_cents: 2,
     volume: 1181939,
   },
   {
-    ticker: 'KXETH15M-26APR192115-15',
+    ticker: 'KXETH15M-LIVE',
     asset: 'ETH',
-    yes_bid_cents: 6,
-    yes_ask_cents: 7,
-    no_bid_cents: 93,
-    no_ask_cents: 94,
-    last_price_cents: 7,
-    spread_cents: 1,
+    yes_bid_cents: 49,
+    yes_ask_cents: 51,
+    no_bid_cents: 49,
+    no_ask_cents: 51,
+    last_price_cents: 50,
+    spread_cents: 2,
     volume: 113514,
   },
   {
-    ticker: 'KXSOL15M-26APR192115-15',
+    ticker: 'KXSOL15M-LIVE',
     asset: 'SOL',
-    yes_bid_cents: 3,
-    yes_ask_cents: 4,
-    no_bid_cents: 96,
-    no_ask_cents: 97,
-    last_price_cents: 4,
-    spread_cents: 1,
+    yes_bid_cents: 46,
+    yes_ask_cents: 48,
+    no_bid_cents: 52,
+    no_ask_cents: 54,
+    last_price_cents: 47,
+    spread_cents: 2,
     volume: 162149,
   },
   {
-    ticker: 'KXDOGE15M-26APR192115-15',
+    ticker: 'KXDOGE15M-LIVE',
     asset: 'DOGE',
-    yes_bid_cents: 3,
-    yes_ask_cents: 4,
-    no_bid_cents: 96,
-    no_ask_cents: 97,
-    last_price_cents: 4,
-    spread_cents: 1,
+    yes_bid_cents: 44,
+    yes_ask_cents: 46,
+    no_bid_cents: 54,
+    no_ask_cents: 56,
+    last_price_cents: 45,
+    spread_cents: 2,
     volume: 42402,
   },
   {
-    ticker: 'KXXRP15M-26APR192115-15',
+    ticker: 'KXXRP15M-LIVE',
     asset: 'XRP',
-    yes_bid_cents: 3,
-    yes_ask_cents: 4,
-    no_bid_cents: 96,
-    no_ask_cents: 97,
-    last_price_cents: 4,
-    spread_cents: 1,
+    yes_bid_cents: 48,
+    yes_ask_cents: 50,
+    no_bid_cents: 50,
+    no_ask_cents: 52,
+    last_price_cents: 49,
+    spread_cents: 2,
     volume: 37928,
   },
 ];
@@ -29374,7 +29465,7 @@ export function buildSpaceshipCommanderAgentSnapshot(params?: {
     recentEval?.market ||
       activeWhale?.ticker ||
       activeWhale?.market ||
-      'KXDOGE15M-26APR192015-15'
+      'KXDOGE15M'
   ).split('-')[0];
   const evalSide: 'YES' | 'NO' =
     recentEval?.direction === 'DOWN' || whaleSide === 'NO' ? 'NO' : 'YES';
@@ -29980,7 +30071,7 @@ export function buildFiveLevelDomLadder(
       levelIndex: i + 1,
       side: 'ASK',
       priceCents: price,
-      noEquivalentCents: 100 - price,
+      noEquivalentCents: clampContractCents(100 - price),
       restingContracts: size,
     });
   }
@@ -29993,7 +30084,7 @@ export function buildFiveLevelDomLadder(
       levelIndex: i + 1,
       side: 'BID',
       priceCents: price,
-      noEquivalentCents: 100 - price,
+      noEquivalentCents: clampContractCents(100 - price),
       restingContracts: size,
     });
   }

@@ -23,6 +23,7 @@ import {
   CANONICAL_MIN_EDGE_CENTS,
   evaluateStrategyRowVerdict,
 } from '../../utils/telemetryHelpers';
+import { clampContractCents } from '../../utils/kalshiMath';
 import {
   CoinTagGroup,
   ContextMenuState,
@@ -87,7 +88,7 @@ export const WhaleAlertView: React.FC<WhaleAlertViewProps> = ({
     const ageOffsetsSec = [14, 41, 86, 139, 212];
     return telemetry.markets.map((mkt, idx) => {
       const side: 'YES' | 'NO' = mkt.yesAskCents >= 50 ? 'YES' : 'NO';
-      const priceCents = side === 'YES' ? mkt.yesAskCents : mkt.noAskCents;
+      const priceCents = clampContractCents(side === 'YES' ? mkt.yesAskCents : mkt.noAskCents, 50);
       const fairValueCents = Number(
         Math.min(98, Math.max(2, priceCents + Math.max(1.0, mkt.edgeCents + mkt.feeCents))).toFixed(1)
       );

@@ -6,10 +6,73 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#0D0D0C",
   "theme_color": "#0D0D0C",
   "categories": ["finance", "productivity"],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "com.quorum.terminal",
+      "url": "https://play.google.com/store/apps/details?id=com.quorum.terminal"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Open QUORUM portfolio telemetry and live market momentum",
+      "url": "/?view=Dashboard",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "15m EV Signals",
+      "short_name": "Signals",
+      "description": "Scan qualified Kalshi 15m crypto contracts with post-fee edge",
+      "url": "/?view=Signals",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My Book",
+      "short_name": "My Book",
+      "description": "Execute and manage Kalshi 15m YES/NO positions",
+      "url": "/?view=My%20Book",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "3D Agent Hub",
+      "short_name": "3D Hub",
+      "description": "Launch Spaceship, Council, and Planets 3D command rooms",
+      "url": "/?view=Agent%20Hub",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "/pwa-192x192.png",

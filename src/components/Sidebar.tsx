@@ -49,6 +49,8 @@ import {
 import { PWAInstallButton } from './PWAInstallButton';
 import { moveFocusWithinContainer } from '../utils/responsiveDeviceGuards';
 import { shouldShowSidebarBottomFade } from '../utils/upgradeCta';
+import { LivePnlTicker } from './LivePnlTicker';
+import { useSettlementPulse } from '../hooks/useSettlementPulse';
 
 interface SidebarProps {
   activeView: string;
@@ -151,6 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const unifiedPositionsUsd = telemetry.positionsValueUsd;
   const unifiedCostBasisUsd = telemetry.openExposureUsd;
   const unifiedRealizedPnlUsd = telemetry.settledRealizedPnlUsd;
+  const { activePulse: settlementPulse } = useSettlementPulse();
   const [activeStrategiesCount, setActiveStrategiesCount] = useState<number>(() => {
     try {
       const saved = window.localStorage.getItem(ACTIVE_STRATEGIES_STORAGE_KEY);
@@ -421,8 +424,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* 2. Kalshi Wallet Card */}
         <div
+          key={`wallet-card-${settlementPulse ? settlementPulse.id : 'idle'}`}
           data-testid="sidebar-wallet-card"
-          className="p-2.5 rounded-lg border border-[#242422] bg-[#141413]"
+          data-settlement-pulse={settlementPulse ? settlementPulse.tone : 'idle'}
+          style={
+            settlementPulse
+              ? ({
+                  '--pnl-glow-strength': String(settlementPulse.intensity),
+                } as React.CSSProperties)
+              : undefined
+          }
+          className={`p-2.5 rounded-lg border border-[#242422] bg-[#141413] transition-colors ${
+            settlementPulse
+              ? settlementPulse.tone === 'win'
+                ? 'quorum-pnl-card-glow-win'
+                : 'quorum-pnl-card-glow-loss'
+              : ''
+          }`}
         >
           <div className="flex items-center justify-between">
             <span
@@ -467,20 +485,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   maximumFractionDigits: 2,
                 })}`}
           </div>
-          <div
-            data-testid="sidebar-wallet-pnl"
-            className={`font-mono-num text-xs tabular-nums ${
-              unifiedRealizedPnlUsd < 0 ? 'text-[#EF4444]' : 'text-[#10B981]'
-            }`}
-          >
-            {streamerMode
-              ? '$•••.•• realized'
-              : `${unifiedRealizedPnlUsd < 0 ? '-$' : '+$'}${Math.abs(
-                  unifiedRealizedPnlUsd
-                ).toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })} realized`}
+          <div className="mt-1 font-mono-num text-xs tabular-nums">
+            <LivePnlTicker
+              value={unifiedRealizedPnlUsd}
+              variant="sidebar"
+              suffix=" realized"
+              streamerMode={streamerMode}
+              pulse={settlementPulse}
+              showFloatingDelta
+              dataTestId="sidebar-wallet-pnl"
+            />
           </div>
           <div
             data-testid="sidebar-wallet-breakdown"

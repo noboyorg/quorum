@@ -13,6 +13,10 @@ import {
   summarizePersonaRecentSpikeIndicator,
 } from './utils/spikeInjectionMarkers';
 import { resolveWorkspaceMaxWidthClass } from './utils/responsiveDeviceGuards';
+import { normalizeKalshiQuoteCents } from './utils/kalshiMath';
+import { MobileAndroidBottomNav } from './components/MobileAndroidBottomNav';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { OPEN_ANDROID_MODAL_EVENT } from './components/PWAInstallButton';
 import {
   buildFlatGridCardVariants,
   buildFlatGridContainerVariants,
@@ -535,18 +539,28 @@ function AppGate() {
             .map((m: Record<string, unknown>) => {
               const rawTicker = String(m.series_ticker || m.ticker || 'KXBTC15M');
               const prefix = rawTicker.split('-')[0] || rawTicker;
-              const ask = Number(m.yes_ask ?? m.yes_ask_cents ?? NaN);
-              const bid = Number(m.yes_bid ?? m.yes_bid_cents ?? NaN);
-              const rawPrice =
-                Number.isFinite(ask) && ask > 1 && ask < 99
-                  ? ask
-                  : Number.isFinite(bid) && bid > 1 && bid < 99
-                    ? bid
-                    : Number(m.last_price_cents ?? m.yes_price ?? m.last_price ?? NaN);
-              const priceCents = Math.round(rawPrice);
+              const hasAnyPrice =
+                m.yes_ask !== undefined ||
+                m.yes_ask_cents !== undefined ||
+                m.yes_bid !== undefined ||
+                m.yes_bid_cents !== undefined ||
+                m.last_price_cents !== undefined ||
+                m.yes_price !== undefined ||
+                m.last_price !== undefined;
+              if (!hasAnyPrice) {
+                return { ticker: prefix, priceCents: NaN, edgeCents: 0 };
+              }
+              const q = normalizeKalshiQuoteCents({
+                yesBid: m.yes_bid_cents as number | string | null | undefined ?? (m.yes_bid as number | string | null | undefined),
+                yesAsk: m.yes_ask_cents as number | string | null | undefined ?? (m.yes_ask as number | string | null | undefined),
+                noBid: m.no_bid_cents as number | string | null | undefined ?? (m.no_bid as number | string | null | undefined),
+                noAsk: m.no_ask_cents as number | string | null | undefined ?? (m.no_ask as number | string | null | undefined),
+                lastPrice: (m.last_price_cents ?? m.yes_price ?? m.last_price) as number | string | null | undefined,
+                fallbackYesAsk: 52,
+              });
+              const priceCents = q.yesAskCents;
+              const spread = Math.max(0, q.yesAskCents - q.yesBidCents);
               const rawEdge = Number(m.edge_cents ?? m.edge ?? NaN);
-              const spread =
-                Number.isFinite(ask) && Number.isFinite(bid) ? Math.max(0, ask - bid) : 2;
               const edgeCents = Number.isFinite(rawEdge)
                 ? rawEdge
                 : Number((Math.max(1.2, 4.8 - spread * 0.4)).toFixed(1));
@@ -554,7 +568,7 @@ function AppGate() {
             })
             .filter(
               (item: { ticker: string; priceCents: number; edgeCents: number }) =>
-                Number.isFinite(item.priceCents) && item.priceCents > 1 && item.priceCents < 99
+                Number.isFinite(item.priceCents) && item.priceCents >= 1 && item.priceCents <= 99
             );
           if (activeQuotes.length >= 3) {
             topTickers = activeQuotes;
@@ -5279,18 +5293,7 @@ function KryptDashboardApp({
                                 prefersReducedMotion={Boolean(prefersReducedMotion)}
                               />
                             </div>
-                            <div className="relative flex items-center gap-[3px] min-w-0 w-full">
-                              <CouncilTelemetryMasterVolumeSlider
-                                personaId={pId}
-                                volumeState={slaMasterVolumeState}
-                                severity={slaPulse.severity}
-                                prefersReducedMotion={Boolean(prefersReducedMotion)}
-                                isSoftClipLimiterEnabled={telemetrySoftClipLimiterEnabled}
-                                softKneeThresholdPct={telemetrySoftKneeThresholdPct}
-                                onChangeVolumePct={(nextPct) =>
-                                  handleChangeTelemetryMasterVolume(pId, nextPct)
-                                }
-                              />
+                            <div className="relative flex items-center min-w-0 w-full">
                               <CouncilTelemetrySoftClipLimiterToggle
                                 personaId={pId}
                                 volumeState={slaMasterVolumeState}
@@ -5304,6 +5307,23 @@ function KryptDashboardApp({
                                 prefersReducedMotion={Boolean(prefersReducedMotion)}
                                 onToggleLimiter={() =>
                                   handleToggleTelemetrySoftClipLimiter(pId)
+                                }
+                                volumeSliderSlot={
+                                  <CouncilTelemetryMasterVolumeSlider
+                                    personaId={pId}
+                                    volumeState={slaMasterVolumeState}
+                                    severity={slaPulse.severity}
+                                    prefersReducedMotion={Boolean(prefersReducedMotion)}
+                                    isSoftClipLimiterEnabled={
+                                      telemetrySoftClipLimiterEnabled
+                                    }
+                                    softKneeThresholdPct={
+                                      telemetrySoftKneeThresholdPct
+                                    }
+                                    onChangeVolumePct={(nextPct) =>
+                                      handleChangeTelemetryMasterVolume(pId, nextPct)
+                                    }
+                                  />
                                 }
                               />
                             </div>
@@ -16786,6 +16806,12 @@ function KryptDashboardApp({
             </aside>
           )}
         </main>
+        <MobileAndroidBottomNav
+          activeView={activeView}
+          experienceMode={experienceMode}
+          onSelectView={handleSelectView}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
       </div>
 
       {/* Council HUD Power-User Keyboard Shortcuts Modal ([?]) */}
@@ -17311,11 +17337,21 @@ function KryptDashboardApp({
             shortcut: 'T',
             onSelect: () => handleToggleTheme(),
           },
+          {
+            id: 'android-download-hub',
+            label: 'Download QUORUM Android App (.zip) / Install on Phone',
+            category: 'Navigation',
+            shortcut: 'G A',
+            onSelect: () => {
+              window.dispatchEvent(new CustomEvent(OPEN_ANDROID_MODAL_EVENT));
+            },
+          },
         ]}
       />
       {termsOpen && <TermsOfServiceModal onClose={() => setTermsOpen(false)} />}
       <AuthModal />
       <PricingModal themeMode={themeMode} />
+      <OfflineIndicator />
       </div>
     </div>
   );

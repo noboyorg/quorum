@@ -23,6 +23,8 @@ import {
 import {
   calcKalshiFeeCents,
   computeBoundedMeanRevertingTickCents,
+  computeCanonicalContractEdge,
+  normalizeKalshiQuoteCents,
 } from '../utils/kalshiMath';
 import {
   DEFAULT_PAPER_BASELINE_CASH_USD,
@@ -287,17 +289,24 @@ function buildUnifiedMarkets(rawList: unknown[]): UnifiedMarketQuote[] {
 
   return SERIES_SPECS.map((spec) => {
     const raw = bySeriesRaw.get(spec.seriesTicker);
-    const rawYesAsk = clampCents(
-      raw?.yes_ask_cents ?? raw?.yes_ask ?? raw?.yes_ask_dollars ?? raw?.last_price_cents,
-      spec.defaultYesAsk
-    );
-    const { yesCents: yesAskCents, noCents: noAskCents } = normalizeYesNoCentsPair(rawYesAsk);
-    const yesBidCents = Math.max(1, Math.min(yesAskCents, yesAskCents - 1));
-    const noBidCents = Math.max(1, Math.min(noAskCents, noAskCents - 1));
+    const quote = normalizeKalshiQuoteCents({
+      yesBid: raw?.yes_bid_cents ?? raw?.yes_bid ?? raw?.yes_bid_dollars,
+      yesAsk: raw?.yes_ask_cents ?? raw?.yes_ask ?? raw?.yes_ask_dollars ?? raw?.last_price_cents,
+      noBid: raw?.no_bid_cents ?? raw?.no_bid ?? raw?.no_bid_dollars,
+      noAsk: raw?.no_ask_cents ?? raw?.no_ask ?? raw?.no_ask_dollars,
+      lastPrice: raw?.last_price_cents ?? raw?.last_price ?? raw?.last_price_dollars,
+      fallbackYesAsk: spec.defaultYesAsk,
+      fallbackSpreadCents: 1,
+    });
+    const yesBidCents = quote.yesBidCents;
+    const yesAskCents = quote.yesAskCents;
+    const noBidCents = quote.noBidCents;
+    const noAskCents = quote.noAskCents;
     const activeAskCents = yesAskCents >= 50 ? yesAskCents : noAskCents;
-    const feeCents = calcKalshiFeeCents(activeAskCents, 1);
-    const fairValueCents = Math.min(98, Number((activeAskCents + spec.edgeOffset).toFixed(1)));
-    const edgeCents = Number((fairValueCents - activeAskCents - feeCents).toFixed(1));
+    const { feeCents, fairValueCents, edgeCents } = computeCanonicalContractEdge({
+      askCents: activeAskCents,
+      edgeOffsetCents: spec.edgeOffset,
+    });
     const volume24h = Math.max(
       0,
       Math.round(Number(raw?.volume_24h ?? raw?.volume ?? spec.defaultVolume) || 0)
@@ -485,6 +494,8 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [marketsSourceLabel, setMarketsSourceLabel] = useState<string>('Snapshot Fallback');
   const [marketsLiveFromKalshi, setMarketsLiveFromKalshi] = useState<boolean>(false);
+  const marketsLiveFromKalshiRef = useRef<boolean>(false);
+  marketsLiveFromKalshiRef.current = marketsLiveFromKalshi;
   const [kalshiVerified, setKalshiVerified] = useState<boolean>(false);
   const kalshiVerifiedRef = useRef<boolean>(false);
   kalshiVerifiedRef.current = kalshiVerified;
@@ -1238,9 +1249,10 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const yesBidCents = Math.max(1, yesCents - 1);
         const noBidCents = Math.max(1, noCents - 1);
         const activeAsk = yesCents >= 50 ? yesCents : noCents;
-        const feeCents = calcKalshiFeeCents(activeAsk, 1);
-        const fairValueCents = Math.min(98, Number((activeAsk + (spec?.edgeOffset ?? 5.2)).toFixed(1)));
-        const edgeCents = Number((fairValueCents - activeAsk - feeCents).toFixed(1));
+        const { feeCents, fairValueCents, edgeCents } = computeCanonicalContractEdge({
+          askCents: activeAsk,
+          edgeOffsetCents: spec?.edgeOffset ?? 5.2,
+        });
         return {
           ...m,
           yesAskCents: yesCents,
@@ -1274,6 +1286,18 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     },
     [emitPulse]
   );
+
+  // Gentle mean-reverting micro-ticks in snapshot/offline fallback mode only.
+  // Real live Kalshi REST quotes are never mutated by simulated drift.
+  useEffect(() => {
+    const snapshotDriftTimer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (marketsLiveFromKalshiRef.current) return;
+      if (killSwitchActiveRef.current || tradingPausedRef.current) return;
+      pulseMarketTick(1);
+    }, 8000);
+    return () => window.clearInterval(snapshotDriftTimer);
+  }, [pulseMarketTick]);
 
   const resetPaperLedger = useCallback(() => {
     clearPersistedPaperLedger();

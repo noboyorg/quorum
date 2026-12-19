@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="quorum_bg">#0D0D0C</color>
+    <color name="quorum_surface">#141413</color>
+    <color name="quorum_border">#242422</color>
+    <color name="quorum_emerald">#10B981</color>
+    <color name="quorum_text_primary">#F5F5F3</color>
+    <color name="quorum_text_muted">#A1A09A</color>
+</resources>

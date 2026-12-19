@@ -170,7 +170,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div>
               <div className="text-xs font-bold text-white">Master Engine Status</div>
               <div className="text-[11px] font-mono-num text-[#A78BFA]">
-                Current: {simState.botAlive ? 'RUNNING · Engine online' : simState.botStatus || 'BOT DOWN · FAULT LATCHED'}
+                Current:{' '}
+                {simState.botAlive
+                  ? 'RUNNING · Engine online'
+                  : simState.apiOk && /FAULT|KILL/i.test(String(simState.botStatus || ''))
+                    ? simState.botStatus
+                    : 'PAPER / STANDBY (No fault latch)'}
               </div>
             </div>
             <button

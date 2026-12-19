@@ -36,7 +36,7 @@ import {
 } from '../simulation/engine';
 import { useSaaS } from '../context/SaaSContext';
 import { useTelemetry } from '../context/TelemetryContext';
-import { calcKalshiFee } from '../utils/kalshiMath';
+import { calcKalshiFee, clampContractCents } from '../utils/kalshiMath';
 import { emitGlobalToast } from './ToastProvider';
 import { TradeConfirmationModal } from './TradeSafetyModals';
 import {
@@ -576,9 +576,9 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left 6 cols: Per-Agent Vote Weight Sliders (0.0x - 3.0x) + Mandatory Veto Checkboxes */}
-            <div className="lg:col-span-6 p-3.5 rounded bg-[#0D0D0C] border border-[#242422] space-y-2.5">
+            <div className="lg:col-span-6 p-3.5 rounded bg-[var(--bg-surface,#0D0D0C)] border border-[var(--border-subtle,#242422)] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-[#F5F5F3] flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[var(--text-primary,#F5F5F3)] flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-[#A855F7]" />
                   <span>Per-Agent Vote Weights (4.0 Weighted YES Req)</span>
                 </span>
@@ -603,10 +603,10 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                     <div
                       key={agent.personaId}
                       data-testid={`${testIdPrefix}-weight-row-${agent.shortName.toLowerCase()}`}
-                      className="grid grid-cols-12 items-center gap-2 text-[11px]"
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:grid sm:grid-cols-12 text-[11px] py-0.5"
                     >
-                      <div className="col-span-5 flex items-center gap-1.5 min-w-0">
-                        <span className="font-semibold text-[#F5F5F3] truncate">
+                      <div className="flex items-center gap-1.5 min-w-0 sm:col-span-5">
+                        <span className="font-semibold text-[var(--text-primary,#F5F5F3)] whitespace-nowrap">
                           {agent.shortName}
                         </span>
                         <span
@@ -619,11 +619,11 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                         >
                           {agent.sampleVote}
                         </span>
-                        <span className="text-[10px] text-[#6E6D68] shrink-0">
+                        <span className="text-[10px] text-[var(--text-secondary,#A1A09A)] shrink-0">
                           ({agent.settledAccuracyPct}%)
                         </span>
                       </div>
-                      <div className="col-span-4 flex items-center gap-2">
+                      <div className="flex-1 min-w-[120px] sm:col-span-4 flex items-center gap-2">
                         <input
                           type="range"
                           min={0}
@@ -644,12 +644,12 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                           }}
                           className="w-full accent-[#10B981] cursor-pointer"
                         />
-                        <span className="w-9 text-right font-bold text-[#10B981] tabular-nums">
+                        <span className="w-9 text-right font-bold text-[#10B981] tabular-nums shrink-0">
                           {weightVal.toFixed(1)}x
                         </span>
                       </div>
-                      <div className="col-span-3 flex items-center justify-end gap-1">
-                        <label className="inline-flex items-center gap-1 text-[10px] text-[#A1A09A] cursor-pointer">
+                      <div className="sm:col-span-3 flex items-center justify-end gap-1 ml-auto sm:ml-0">
+                        <label className="inline-flex items-center gap-1 text-[10px] text-[var(--text-secondary,#A1A09A)] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={isReq}
@@ -1024,12 +1024,9 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
         if (defaultMarket) {
           setDraft((prev) => ({
             ...prev,
-            limitCents: Math.max(
-              1,
-              Math.min(
-                99,
-                defaultMarket.yes_ask_cents || defaultMarket.last_price_cents || 50
-              )
+            limitCents: clampContractCents(
+              defaultMarket.yes_ask_cents || defaultMarket.last_price_cents || 50,
+              50
             ),
           }));
         }
@@ -1052,18 +1049,18 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
     sLeg: 'yes' | 'no'
   ): number => {
     if (mode === 'BUY_YES') {
-      return Math.max(1, Math.min(99, mkt.yes_ask_cents || mkt.last_price_cents || 50));
+      return clampContractCents(mkt.yes_ask_cents || mkt.last_price_cents || 50, 50);
     }
     if (mode === 'BUY_NO') {
-      return Math.max(
-        1,
-        Math.min(99, mkt.no_ask_cents || 100 - (mkt.yes_bid_cents || 50))
+      return clampContractCents(
+        mkt.no_ask_cents || 100 - clampContractCents(mkt.yes_bid_cents || 50, 50),
+        50
       );
     }
     if (sLeg === 'yes') {
-      return Math.max(1, Math.min(99, mkt.yes_bid_cents || mkt.yes_ask_cents || 50));
+      return clampContractCents(mkt.yes_bid_cents || mkt.yes_ask_cents || 50, 50);
     }
-    return Math.max(1, Math.min(99, mkt.no_bid_cents || mkt.no_ask_cents || 50));
+    return clampContractCents(mkt.no_bid_cents || mkt.no_ask_cents || 50, 50);
   };
 
   const handleSelectSeries = (series: string) => {
@@ -1130,10 +1127,10 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
     count: number;
   } | null>(null);
 
-  const rawYesAsk = activeMarket?.yes_ask_cents ?? 52;
+  const rawYesAsk = clampContractCents(activeMarket?.yes_ask_cents ?? 52, 52);
   const { yesCents: yesAsk, noCents: noAsk } = normalizeYesNoCentsPair(rawYesAsk);
-  const yesBid = Math.max(1, Math.min(yesAsk, activeMarket?.yes_bid_cents ?? yesAsk - 1));
-  const midCents = Math.round((yesBid + yesAsk) / 2);
+  const yesBid = Math.min(yesAsk, clampContractCents(activeMarket?.yes_bid_cents ?? yesAsk - 1, yesAsk - 1));
+  const midCents = clampContractCents((yesBid + yesAsk) / 2, yesAsk);
 
   // In Beginner mode, always sync contract price to the live market ask on every tick
   // so "Contract cost (1x)" and "You pay" never lag behind the live ticker.
@@ -1186,10 +1183,14 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
   const telemetryMatch = telemetry.markets.find(
     (m) => m.seriesTicker === (activeMarket?.series_ticker || selectedSeries)
   );
-  const modelFairPct = telemetryMatch?.fairValueCents ?? Math.min(92, yesAsk + 4.4);
+  const safeLimitCents = clampContractCents(limitCents, yesAsk);
+  const modelFairPct = Math.max(
+    2,
+    Math.min(98, telemetryMatch?.fairValueCents ?? Number((yesAsk + 4.4).toFixed(1)))
+  );
   const kellyCalc = computeKellyFractionOrderSizing({
     modelProbPct: modelFairPct,
-    priceCents: limitCents,
+    priceCents: safeLimitCents,
     equityDollars: Math.max(0.5, telemetry.equityUsd),
     stopFloorDollars: telemetry.stopFloorUsd,
   });
@@ -1207,7 +1208,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
     market: activeMarket?.ticker || selectedSeries,
     leg: activeLeg,
     count: effectiveCount,
-    limitPriceCents: limitCents,
+    limitPriceCents: safeLimitCents,
     executionType,
     takeProfitCents: autoTakeProfit82c ? takeProfitCents : undefined,
     stopLossCents,
@@ -1331,7 +1332,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
           }
 
           const res = await submitManualBotctlOrder({
-            uid: user?.id || 'usr_operator_session',
+            uid: user?.id || 'usr_owner_negri_v14',
             action,
             market: activeMarket.ticker,
             leg,
@@ -1524,14 +1525,10 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                       : series}
                   </span>
                   {mkt && (() => {
-                    const normalizedYes = Math.max(
-                      1,
-                      Math.min(99, Math.round(mkt.yes_ask_cents || mkt.last_price_cents || 50))
-                    );
-                    const normalizedNo = 100 - normalizedYes;
+                    const pair = normalizeYesNoCentsPair(mkt.yes_ask_cents);
                     return (
                       <span className="ml-1.5 text-[10px] text-[#6E6D68]">
-                        Y:{normalizedYes}¢ / N:{normalizedNo}¢
+                        Y:{pair.yesCents}¢ / N:{pair.noCents}¢
                       </span>
                     );
                   })()}
@@ -1557,13 +1554,12 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                   markets.find((m) => m.series_ticker === series) ||
                   FALLBACK_15M_MARKETS.find((m) => m.series_ticker === series);
                 const plainTitle = getPlainEnglishMarketTitle(series);
-                const yAsk = mkt?.yes_ask_cents ?? 50;
-                const nAsk = Math.max(1, 100 - yAsk);
+                const pair = normalizeYesNoCentsPair(mkt?.yes_ask_cents ?? 50);
                 return (
                   <option key={series} value={series}>
                     {experienceMode === 'beginner'
-                      ? `${plainTitle} (${series}) — Up Chance ${yAsk}%`
-                      : `${series} (${mkt?.ticker ?? series}) — YES Ask ${yAsk}¢ / NO Ask ${nAsk}¢`}
+                      ? `${plainTitle} (${series}) — Up Chance ${pair.yesCents}%`
+                      : `${series} (${mkt?.ticker ?? series}) — YES Ask ${pair.yesCents}¢ / NO Ask ${pair.noCents}¢`}
                   </option>
                 );
               })}
@@ -1807,7 +1803,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               ) : actionMode !== 'SELL_CLOSE' && !affordability.affordable ? (
                 <span>Insufficient Cash (${telemetry.cashUsd.toFixed(2)})</span>
               ) : !permissions.canExecuteManualAndAutoOrders ? (
-                'Upgrade to Quant ($99/mo) to execute'
+                'Upgrade to Autopilot ($79/mo) to execute'
               ) : submitting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

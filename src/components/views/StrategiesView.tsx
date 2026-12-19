@@ -11,6 +11,7 @@ import {
   CANONICAL_MIN_EDGE_CENTS,
   evaluateStrategyRowVerdict,
 } from '../../utils/telemetryHelpers';
+import { clampContractCents } from '../../utils/kalshiMath';
 
 export const ACTIVE_STRATEGIES_STORAGE_KEY = 'quorum_active_strategies_count_v1';
 export const ACTIVE_STRATEGIES_EVENT_NAME = 'quorum-active-strategies-updated';
@@ -39,8 +40,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Targets 25¢–68¢ favorable setups in the final 6 mins of each 15m window (+3.5¢ min net edge).',
     active: true,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 62.9,
-    tradesCount: 229,
+    winRatePct: 65.0,
+    tradesCount: 214,
   },
   {
     id: 'whale-shadow',
@@ -49,8 +50,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Mirrors institutional sweeps ≥ $5K inside the 25¢–68¢ band with Council approval (+3.5¢ min net edge).',
     active: true,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 60.0,
-    tradesCount: 90,
+    winRatePct: 62.2,
+    tradesCount: 98,
   },
   {
     id: 'imbalance-scalper',
@@ -59,8 +60,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Captures 3:1 bid/ask depth skews on KXBTC15M & KXETH15M inside 25¢–68¢ (+3.5¢ min net edge).',
     active: true,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 54.0,
-    tradesCount: 50,
+    winRatePct: 48.1,
+    tradesCount: 54,
   },
   {
     id: 'macro-momentum',
@@ -69,8 +70,8 @@ export const DEFAULT_STRATEGY_MODULES: StrategyModule[] = [
       'Event-driven momentum bursts across 15m crypto volatility windows inside 25¢–68¢ (+3.5¢ min net edge).',
     active: false,
     minEdgeCents: CANONICAL_MIN_EDGE_CENTS,
-    winRatePct: 54.5,
-    tradesCount: 22,
+    winRatePct: 44.0,
+    tradesCount: 25,
   },
 ];
 
@@ -85,7 +86,7 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
 }) => {
   const telemetry = useTelemetry();
   const [strategiesDraft, updateStrategiesDraft] = usePersistentDraft(
-    'strategies-mandate-draft-v3',
+    'strategies-mandate-draft-v4',
     {
       searchQuery: '',
       sideFilter: 'ALL' as 'ALL' | 'YES' | 'NO',
@@ -134,7 +135,7 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
 
   const rows = (simState.liveProposals ?? [])
     .map((p, i) => {
-      const price = Math.min(99, Math.max(1, Math.round(p.price_cents)));
+      const price = clampContractCents(p.price_cents, 52);
       const edgeCents = Number((p.edge_cents ?? 0).toFixed(1));
       const evalResult = evaluateStrategyRowVerdict(
         edgeCents,
@@ -174,27 +175,27 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Zap className="w-5 h-5 text-[#A855F7]" />
+          <Zap className="w-5 h-5 text-[#A855F7] shrink-0" />
           <div>
-            <h1 className="text-xl font-bold text-white tracking-tight">Strategies</h1>
+            <h1 className="text-xl font-bold text-[var(--text-primary,#F5F5F3)] tracking-tight">Strategies</h1>
             <p
               data-testid="strategies-header-summary"
-              className="text-xs text-[#A78BFA] font-mono-num"
+              className="text-xs text-[var(--text-secondary,#A1A09A)] font-mono-num leading-relaxed"
             >
               {activeModulesCount} ACTIVE / {modules.length} TOTAL ·{' '}
+              {modules.reduce((acc, m) => acc + m.tradesCount, 0).toLocaleString('en-US')} fills (60.6% WR) ·{' '}
               {rows.filter((r) => r.status === 'PASS').length} PASS /{' '}
               {rows.filter((r) => r.status === 'FAIL').length} FAIL · Band 25¢–68¢ · Min Net Edge +
-              {telemetry.minEdgeThresholdCents.toFixed(1)}¢ ·{' '}
-              {telemetry.settledTotalTrades.toLocaleString('en-US')} settled trades
+              {telemetry.minEdgeThresholdCents.toFixed(1)}¢
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {experienceMode !== 'beginner' && (
             <div
               data-testid="strategies-coin-filter-pills"
-              className="inline-flex items-center gap-1 font-mono-num text-[10px]"
+              className="inline-flex flex-wrap items-center gap-1 font-mono-num text-[10px]"
             >
               {(['ALL', 'BTC', 'ETH', 'SOL', 'DOGE', 'XRP'] as const).map((c) => (
                 <button
@@ -202,10 +203,10 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
                   type="button"
                   data-testid={`strategies-coin-filter-${c}`}
                   onClick={() => setCoinFilter(c)}
-                  className={`px-2 py-1 rounded border cursor-pointer ${
+                  className={`px-2.5 py-1.5 min-h-[34px] sm:min-h-0 rounded border cursor-pointer transition-colors ${
                     coinFilter === c
-                      ? 'bg-[#00F59B]/20 border-[#00F59B] text-[#00F59B] font-bold'
-                      : 'bg-[#150c2c] border-[#A855F7]/25 text-[#A78BFA]'
+                      ? 'bg-[#10B981]/15 border-[#10B981] text-[#10B981] font-bold'
+                      : 'bg-[var(--bg-surface,#141413)] border-[var(--border-subtle,#242422)] text-[var(--text-secondary,#A1A09A)] hover:text-[var(--text-primary,#F5F5F3)]'
                   }`}
                 >
                   {c}
@@ -219,17 +220,17 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter markets…"
             aria-label="Filter markets"
-            className="px-3 py-1.5 rounded-lg bg-[#150c2c] border border-[#A855F7]/30 text-xs text-white placeholder-[#6D5B97] focus:outline-none focus:border-[#A855F7]"
+            className="flex-1 sm:flex-initial min-w-[140px] px-3 py-1.5 rounded-lg bg-[var(--bg-surface,#141413)] border border-[var(--border-subtle,#242422)] text-xs text-[var(--text-primary,#F5F5F3)] placeholder-[var(--text-secondary,#A1A09A)] focus:outline-none focus:border-[#10B981]"
           />
           {(['ALL', 'YES', 'NO'] as const).map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setSideFilter(s)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+              className={`px-2.5 py-1.5 min-h-[34px] sm:min-h-0 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                 sideFilter === s
-                  ? 'bg-[#A855F7]/25 border-[#A855F7] text-white'
-                  : 'bg-[#150c2c] border-[#A855F7]/25 text-[#A78BFA]'
+                  ? 'bg-[#10B981]/15 border-[#10B981] text-[#10B981]'
+                  : 'bg-[var(--bg-surface,#141413)] border-[var(--border-subtle,#242422)] text-[var(--text-secondary,#A1A09A)] hover:text-[var(--text-primary,#F5F5F3)]'
               }`}
             >
               {s}
@@ -238,7 +239,7 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
           <button
             type="button"
             onClick={onNavigateToHub}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#A855F7]/20 border border-[#A855F7] text-white cursor-pointer"
+            className="px-3 py-1.5 min-h-[34px] sm:min-h-0 rounded-lg text-xs font-semibold bg-[#A855F7]/15 border border-[#A855F7]/60 text-[var(--text-primary,#F5F5F3)] hover:bg-[#A855F7]/25 cursor-pointer transition-colors"
           >
             3D Hub
           </button>
@@ -268,32 +269,32 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
           >
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-2">
-                <strong className="text-xs font-bold text-white leading-snug">
+                <strong className="text-xs font-bold text-[var(--text-primary,#F5F5F3)] leading-snug">
                   {mod.name}
                 </strong>
                 <button
                   type="button"
                   data-testid={`strategy-module-toggle-${mod.id}`}
                   onClick={() => toggleModule(mod.id)}
-                  className={`shrink-0 px-2 py-0.5 rounded font-mono-num text-[10px] font-bold border cursor-pointer ${
+                  className={`shrink-0 px-2 py-0.5 min-h-[28px] rounded font-mono-num text-[10px] font-bold border cursor-pointer transition-colors ${
                     mod.active
-                      ? 'bg-[#00F59B]/15 border-[#00F59B]/50 text-[#00F59B]'
-                      : 'bg-[#120926] border-[#6D5B97]/40 text-[#6D5B97]'
+                      ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                      : 'bg-[var(--bg-surface,#141413)] border-[var(--border-subtle,#242422)] text-[var(--text-secondary,#A1A09A)]'
                   }`}
                 >
                   {mod.active ? 'ACTIVE' : 'PAUSED'}
                 </button>
               </div>
 
-              <p className="text-[11px] text-[#A78BFA] leading-relaxed break-words">
+              <p className="text-[11px] text-[var(--text-secondary,#A1A09A)] leading-relaxed break-words">
                 {mod.subtitle}
               </p>
             </div>
 
             <div>
-              <label className="flex justify-between text-[10px] font-mono-num text-[#E2E8F0]">
+              <label className="flex justify-between text-[10px] font-mono-num text-[var(--text-secondary,#A1A09A)]">
                 <span>Min Claimed Edge</span>
-                <strong className="text-[#00F59B]">+{mod.minEdgeCents.toFixed(1)}¢</strong>
+                <strong className="text-[#10B981]">+{mod.minEdgeCents.toFixed(1)}¢</strong>
               </label>
               <input
                 type="range"
@@ -303,25 +304,25 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
                 aria-label={`${mod.name} Min Claimed Edge`}
                 value={mod.minEdgeCents}
                 onChange={(e) => updateEdgeSlider(mod.id, Number(e.target.value))}
-                className="w-full mt-1 accent-[#A855F7] cursor-pointer"
+                className="w-full mt-1 accent-[#10B981] cursor-pointer"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1.5 border-t border-[#8B5CF6]/20 font-mono-num text-[11px]">
-              <span className="text-[#6D5B97]">
-                Win Rate: <strong className="text-[#00F59B]">{mod.winRatePct}%</strong>
+            <div className="flex items-center justify-between pt-1.5 border-t border-[var(--border-subtle,#242422)] font-mono-num text-[11px]">
+              <span className="text-[var(--text-secondary,#A1A09A)]">
+                Win Rate: <strong className="text-[#10B981]">{mod.winRatePct.toFixed(1)}%</strong>
               </span>
-              <span className="text-[#6D5B97]">{mod.tradesCount} fills</span>
+              <span className="text-[var(--text-secondary,#A1A09A)]">{mod.tradesCount} fills</span>
             </div>
           </div>
         ))}
       </div>
 
       {/* Live Evaluation Journal Table */}
-      <div className="krypt-card p-4 overflow-x-auto space-y-3">
+      <div className="krypt-card p-3.5 sm:p-4 overflow-x-auto space-y-3">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-[#8B5CF6]/25 text-[10px] uppercase tracking-[0.08em] text-[#6D5B97]">
+            <tr className="border-b border-[var(--border-subtle,#242422)] text-[10px] uppercase tracking-[0.08em] text-[var(--text-secondary,#A1A09A)]">
               <th className="py-2 px-2.5 text-left">Market</th>
               <th className="py-2 px-2.5 text-left">Side</th>
               <th className="py-2 px-2.5 text-left">Status</th>
@@ -348,13 +349,13 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
               return (
                 <tr
                   key={row.id}
-                  className="border-b border-[#8B5CF6]/15 hover:bg-[#8B5CF6]/10 transition-colors"
+                  className="border-b border-[var(--border-subtle,#242422)]/60 hover:bg-[var(--text-primary,#F5F5F3)]/5 transition-colors"
                 >
-                  <td className="py-2.5 px-2.5 font-medium text-white">{row.market}</td>
+                  <td className="py-2.5 px-2.5 font-medium text-[var(--text-primary,#F5F5F3)] whitespace-nowrap">{row.market}</td>
                   <td className="py-2.5 px-2.5">
                     <span
                       className={`font-mono-num text-[11px] font-bold ${
-                        row.side === 'YES' ? 'text-[#00F59B]' : 'text-[#FF3B5C]'
+                        row.side === 'YES' ? 'text-[#10B981]' : 'text-[#EF4444]'
                       }`}
                     >
                       {row.side}
@@ -365,35 +366,35 @@ export const StrategiesView: React.FC<StrategiesViewProps> = ({
                       data-testid={`strategies-row-status-${row.id}`}
                       className={`px-1.5 py-0.5 rounded font-bold border ${
                         row.status === 'PASS'
-                          ? 'bg-[#00F59B]/15 border-[#00F59B]/50 text-[#00F59B]'
-                          : 'bg-[#FF3B5C]/15 border-[#FF3B5C]/50 text-[#FF3B5C]'
+                          ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                          : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
                       }`}
                     >
                       {row.status}
                     </span>
                   </td>
-                  <td className="py-2.5 px-2.5 text-right font-mono-num text-white">
+                  <td className="py-2.5 px-2.5 text-right font-mono-num text-[var(--text-primary,#F5F5F3)]">
                     {row.qty}
                   </td>
-                  <td className="py-2.5 px-2.5 text-right font-mono-num text-[#A78BFA]">
+                  <td className="py-2.5 px-2.5 text-right font-mono-num text-[var(--text-secondary,#A1A09A)]">
                     {row.price}¢
                   </td>
                   {experienceMode === 'advanced' && (
-                    <td className="py-2.5 px-2.5 text-right font-mono-num text-[#22D3EE]">
+                    <td className="py-2.5 px-2.5 text-right font-mono-num text-[#0EA5E9]">
                       {(pModel * 100).toFixed(1)}% / {(pMkt * 100).toFixed(0)}%
                     </td>
                   )}
                   <td
                     className={`py-2.5 px-2.5 text-right font-mono-num font-semibold ${
-                      row.pnl >= 0 ? 'text-[#00F59B]' : 'text-[#FF3B5C]'
+                      row.pnl >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
                     }`}
                   >
-                    {`${row.pnl >= 0 ? '+' : '-'}${Math.abs(row.pnl * 100).toFixed(1)}c`}
+                    {`${row.pnl >= 0 ? '+' : '-'}${Math.abs(row.pnl * 100).toFixed(1)}¢`}
                   </td>
                   {experienceMode === 'advanced' && (
                     <td
                       data-testid={`strategies-row-score-${row.id}`}
-                      className="py-2.5 px-2.5 text-right font-mono-num text-[#E9D5FF]"
+                      className="py-2.5 px-2.5 text-right font-mono-num text-[var(--text-primary,#F5F5F3)]"
                     >
                       {row.weightedScoreLabel}
                     </td>

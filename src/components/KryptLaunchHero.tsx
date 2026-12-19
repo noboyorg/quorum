@@ -18,9 +18,11 @@ import {
   getNextDpadFocusIndex,
   shouldUseLowPowerHeroFallback,
 } from '../utils/responsiveDeviceGuards';
+import { Download } from 'lucide-react';
 import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { useTelemetry } from '../context/TelemetryContext';
 import { calcKalshiFeeCents } from '../utils/kalshiMath';
+import { QUORUM_ANDROID_APP_CONFIG } from '../utils/androidPwaSupport';
 
 export type { RibbonTickerCard };
 
@@ -1025,55 +1027,69 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
             KALSHI QUANT · ALPHA
           </span>
 
-          {idleStage === 3 ? (
-            <span
-              data-testid="krypt-launch-scramble-stats"
-              data-telemetry-state="idle-standby"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/90 border border-[#A855F7]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#E9D5FF] whitespace-nowrap shrink-0 max-w-full truncate transition-opacity duration-300"
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0 max-w-full">
+            <a
+              href={QUORUM_ANDROID_APP_CONFIG.zipApiDownloadPath}
+              download={QUORUM_ANDROID_APP_CONFIG.zipDownloadFilename}
+              data-testid="launch-hero-download-btn"
+              title={`Download ${QUORUM_ANDROID_APP_CONFIG.zipDownloadFilename} (Android Studio APK/AAB package)`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-semibold tracking-wide text-[#34D399] hover:text-[#ECFDF5] whitespace-nowrap shrink-0 transition-colors cursor-pointer no-underline"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A855F7] animate-pulse shrink-0" aria-hidden="true" />
-              <span className="truncate">STANDBY WATCH · MOVE TO WAKE</span>
-            </span>
-          ) : idleStage >= 1 ? (
-            <span
-              data-testid="krypt-launch-scramble-stats"
-              data-telemetry-state="idle-scanning"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/90 border border-[#06B6D4]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#67E8F9] whitespace-nowrap shrink-0 max-w-full truncate transition-opacity duration-300"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#06B6D4] animate-pulse shrink-0" aria-hidden="true" />
-              <span className="truncate">SCANNING 15M MARKETS...</span>
-            </span>
-          ) : headerStatsText ? (
-            <span
-              data-testid="krypt-launch-scramble-stats"
-              data-telemetry-state="live"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/85 border border-[#10B981]/35 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#D4D4D0] whitespace-nowrap shrink-0 tabular-nums max-w-full sm:max-w-[60vw] truncate"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" aria-hidden="true" />
-              <span className="truncate">{headerStatsText}</span>
-            </span>
-          ) : isSnapshotStandby ? (
-            <span
-              data-testid="krypt-launch-scramble-stats"
-              data-telemetry-state="snapshot"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/90 border border-[#F59E0B]/35 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#FBBF24] whitespace-nowrap shrink-0 max-w-full truncate"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" aria-hidden="true" />
-              <span className="truncate">SNAPSHOT · STANDBY</span>
-            </span>
-          ) : (
-            <span
-              data-testid="krypt-launch-scramble-stats"
-              data-telemetry-state="syncing"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/85 border border-[#242422] font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#C8C7C0] whitespace-nowrap shrink-0 max-w-full truncate"
-            >
+              <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">Download</span>
+              <span className="hidden sm:inline">Download App</span>
+            </a>
+
+            {idleStage === 3 ? (
               <span
-                className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] animate-pulse shrink-0"
-                aria-hidden="true"
-              />
-              <span className="truncate">SYNCING TELEMETRY</span>
-            </span>
-          )}
+                data-testid="krypt-launch-scramble-stats"
+                data-telemetry-state="idle-standby"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/90 border border-[#A855F7]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#E9D5FF] whitespace-nowrap shrink-0 max-w-full truncate transition-opacity duration-300"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#A855F7] animate-pulse shrink-0" aria-hidden="true" />
+                <span className="truncate">STANDBY WATCH · MOVE TO WAKE</span>
+              </span>
+            ) : idleStage >= 1 ? (
+              <span
+                data-testid="krypt-launch-scramble-stats"
+                data-telemetry-state="idle-scanning"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/90 border border-[#06B6D4]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#67E8F9] whitespace-nowrap shrink-0 max-w-full truncate transition-opacity duration-300"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#06B6D4] animate-pulse shrink-0" aria-hidden="true" />
+                <span className="truncate">SCANNING 15M MARKETS...</span>
+              </span>
+            ) : headerStatsText ? (
+              <span
+                data-testid="krypt-launch-scramble-stats"
+                data-telemetry-state="live"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/85 border border-[#10B981]/35 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#D4D4D0] whitespace-nowrap shrink-0 tabular-nums max-w-[48vw] sm:max-w-[50vw] truncate"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" aria-hidden="true" />
+                <span className="truncate">{headerStatsText}</span>
+              </span>
+            ) : isSnapshotStandby ? (
+              <span
+                data-testid="krypt-launch-scramble-stats"
+                data-telemetry-state="snapshot"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/90 border border-[#F59E0B]/35 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#FBBF24] whitespace-nowrap shrink-0 max-w-full truncate"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" aria-hidden="true" />
+                <span className="truncate">SNAPSHOT · STANDBY</span>
+              </span>
+            ) : (
+              <span
+                data-testid="krypt-launch-scramble-stats"
+                data-telemetry-state="syncing"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#141413]/85 border border-[#242422] font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-medium tracking-wide text-[#C8C7C0] whitespace-nowrap shrink-0 max-w-full truncate"
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] animate-pulse shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">SYNCING TELEMETRY</span>
+              </span>
+            )}
+          </div>
         </div>
       </header>
 

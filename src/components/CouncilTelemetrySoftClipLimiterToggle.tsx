@@ -1,10 +1,15 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   COUNCIL_LIMITER_GR_METER_MAX_DB,
+  COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB,
+  COUNCIL_LIMITER_WARN_BLINK_MODES,
+  DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE,
   resolveCouncilLimiterGrLedConfig,
   resolveCouncilLimiterGrMeterFrame,
+  resolveCouncilLimiterWarnBlinkSpec,
   resolveCouncilSoftClipLimiterState,
   stepCouncilLimiterGrLedFrame,
+  type CouncilLimiterWarnBlinkMode,
   type CouncilTelemetryMasterVolumeState,
 } from '../utils/councilPersonaSlaPulse';
 
@@ -20,6 +25,10 @@ export interface CouncilTelemetrySoftClipLimiterToggleProps {
   ordersPerSec?: number;
   prefersReducedMotion: boolean;
   onToggleLimiter: () => void;
+  warnBlinkMode?: CouncilLimiterWarnBlinkMode;
+  onChangeWarnBlinkMode?: (nextMode: CouncilLimiterWarnBlinkMode) => void;
+  /** Optional master volume slider placed beside LIM so the GR meter + dBFS readout row can span cleanly underneath without cramping the slider. */
+  volumeSliderSlot?: React.ReactNode;
 }
 
 /**
@@ -44,7 +53,11 @@ export function CouncilTelemetrySoftClipLimiterToggle({
   ordersPerSec = 0,
   prefersReducedMotion,
   onToggleLimiter,
+  warnBlinkMode = DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE,
+  onChangeWarnBlinkMode,
+  volumeSliderSlot,
 }: CouncilTelemetrySoftClipLimiterToggleProps) {
+  const warnBlinkSpec = resolveCouncilLimiterWarnBlinkSpec(warnBlinkMode);
   const state = resolveCouncilSoftClipLimiterState({
     personaId,
     volumeState,
@@ -95,8 +108,18 @@ export function CouncilTelemetrySoftClipLimiterToggle({
   const grBarRef = useRef<HTMLSpanElement | null>(null);
   const grHoldPipRef = useRef<HTMLSpanElement | null>(null);
   const grMeterShellRef = useRef<HTMLSpanElement | null>(null);
+  const grMeterTroughRef = useRef<HTMLSpanElement | null>(null);
+  const grMeterWarnLedRef = useRef<HTMLSpanElement | null>(null);
+  const grMeterWarnLedAuraRef = useRef<HTMLSpanElement | null>(null);
+  const grMeterReadoutRef = useRef<HTMLSpanElement | null>(null);
+  const grMeterReadoutValueRef = useRef<HTMLSpanElement | null>(null);
+  const grMeterBlinkGroupRef = useRef<HTMLSpanElement | null>(null);
   const grMeterFillRef = useRef<HTMLSpanElement | null>(null);
   const grMeterPeakRef = useRef<HTMLSpanElement | null>(null);
+  const prefersReducedMotionRef = useRef(prefersReducedMotion);
+  prefersReducedMotionRef.current = prefersReducedMotion;
+  const warnBlinkModeRef = useRef<CouncilLimiterWarnBlinkMode>(warnBlinkSpec.mode);
+  warnBlinkModeRef.current = warnBlinkSpec.mode;
   const grDepthRef = useRef<number>(ledConfig.staticGrDepth);
   const peakHoldDepthRef = useRef<number>(ledConfig.staticGrDepth);
   const peakHoldRemainingMsRef = useRef<number>(
@@ -116,13 +139,23 @@ export function CouncilTelemetrySoftClipLimiterToggle({
     const bar = grBarRef.current;
     const holdPip = grHoldPipRef.current;
     const meterShell = grMeterShellRef.current;
+    const meterTrough = grMeterTroughRef.current;
+    const meterWarnLed = grMeterWarnLedRef.current;
+    const meterWarnLedAura = grMeterWarnLedAuraRef.current;
+    const meterReadout = grMeterReadoutRef.current;
+    const meterReadoutValue = grMeterReadoutValueRef.current;
+    const meterBlinkGroup = grMeterBlinkGroupRef.current;
     const meterFill = grMeterFillRef.current;
     const meterPeak = grMeterPeakRef.current;
 
     const meter = resolveCouncilLimiterGrMeterFrame({
       ledFrame: frame,
       limiterState: limiterStateRef.current,
+      warnBlinkMode: warnBlinkModeRef.current,
+      prefersReducedMotion: prefersReducedMotionRef.current,
     });
+    const isWarnBlinkActive =
+      meter.isDeepAttenuationWarning && !prefersReducedMotionRef.current;
 
     if (shell) {
       shell.dataset.grLedState = frame.ledMode;
@@ -141,7 +174,15 @@ export function CouncilTelemetrySoftClipLimiterToggle({
       meterShell.dataset.grMeterAttenuationPct = String(meter.attenuationPct);
       meterShell.dataset.grMeterPeakPct = String(meter.peakHoldPct);
       meterShell.dataset.grMeterDb = String(meter.attenuationDb);
+      meterShell.dataset.grMeterPeakDb = String(meter.peakHoldDb);
       meterShell.dataset.grMeterSegmentsLit = String(meter.litSegments);
+      meterShell.setAttribute(
+        'data-gr-meter-warn-12db',
+        String(meter.isDeepAttenuationWarning)
+      );
+      meterShell.dataset.grMeterWarnThresholdDb = String(meter.warningThresholdDb);
+      meterShell.dataset.grMeterWarnBlinkMode = meter.warnBlinkMode;
+      meterShell.dataset.grMeterWarnBlinkHz = String(meter.warnBlinkHz);
       meterShell.setAttribute(
         'aria-valuenow',
         String(Number(Math.abs(meter.attenuationDb).toFixed(2)))
@@ -150,10 +191,93 @@ export function CouncilTelemetrySoftClipLimiterToggle({
         'aria-valuetext',
         meter.meterState === 'clip-bypass'
           ? 'Limiter bypassed — clipping overload'
-          : meter.isAttenuating
-            ? `${meter.attenuationDb.toFixed(1)} dB attenuation (${meter.attenuationPct}%)`
-            : '0.0 dB attenuation (transparent)'
+          : meter.isDeepAttenuationWarning
+            ? `${meter.attenuationReadoutLabel} attenuation (${meter.attenuationPct}%) — exceeds ${meter.warningThresholdDb} dBFS warning threshold (${meter.warnBlinkHz}Hz blink)`
+            : meter.isAttenuating
+              ? `${meter.attenuationReadoutLabel} attenuation (${meter.attenuationPct}%)`
+              : `${meter.attenuationReadoutLabel} attenuation (transparent)`
       );
+    }
+
+    if (meterReadout) {
+      meterReadout.dataset.readoutTone = meter.readoutTone;
+      meterReadout.dataset.readoutDb = String(meter.attenuationDb);
+      meterReadout.dataset.readoutLabel = meter.attenuationReadoutLabel;
+      meterReadout.style.color = meter.readoutColorHex;
+      meterReadout.classList.toggle(
+        'council-sla-limiter-gr-meter-readout-warn',
+        meter.isDeepAttenuationWarning
+      );
+      meterReadout.classList.toggle(
+        'council-sla-limiter-gr-meter-readout-warn-blink',
+        isWarnBlinkActive
+      );
+    }
+
+    if (meterReadoutValue && meterReadoutValue.textContent !== meter.attenuationReadoutValue) {
+      meterReadoutValue.textContent = meter.attenuationReadoutValue;
+    }
+
+    if (meterTrough) {
+      meterTrough.classList.toggle(
+        'council-sla-limiter-gr-meter-trough-warn',
+        meter.isDeepAttenuationWarning
+      );
+      meterTrough.classList.toggle(
+        'council-sla-limiter-gr-meter-trough-warn-blink',
+        isWarnBlinkActive
+      );
+    }
+
+    if (meterWarnLed) {
+      meterWarnLed.dataset.warnLedActive = String(meter.isDeepAttenuationWarning);
+      meterWarnLed.dataset.warnLedBlinking = String(isWarnBlinkActive);
+      meterWarnLed.dataset.warnBlinkMode = meter.warnBlinkMode;
+      meterWarnLed.dataset.warnBlinkHz = String(meter.warnBlinkHz);
+      meterWarnLed.dataset.warnLedWaveform = meter.warnBlinkWaveform;
+      meterWarnLed.dataset.warnLedKeyframe = meter.warnBlinkKeyframeName;
+      meterWarnLed.dataset.warnAuraTier = meter.warnLedAura.burstTier;
+      meterWarnLed.dataset.warnAuraActive = String(meter.warnLedAura.isActive);
+      meterWarnLed.classList.toggle(
+        'council-sla-limiter-gr-meter-warn-led-active',
+        meter.isDeepAttenuationWarning
+      );
+      meterWarnLed.classList.toggle(
+        'council-sla-limiter-gr-meter-warn-led-blink',
+        isWarnBlinkActive
+      );
+    }
+
+    if (meterWarnLedAura) {
+      const aura = meter.warnLedAura;
+      meterWarnLedAura.dataset.auraBurstTier = aura.burstTier;
+      meterWarnLedAura.dataset.auraActive = String(aura.isActive);
+      meterWarnLedAura.dataset.auraPulsating = String(aura.isPulsating);
+      meterWarnLedAura.dataset.auraIntensity = String(aura.intensity);
+      meterWarnLedAura.dataset.auraDuration = aura.pulseDurationCss;
+      meterWarnLedAura.dataset.auraKeyframe = aura.keyframeName;
+      for (const [cssVar, cssVal] of Object.entries(aura.cssVars)) {
+        meterWarnLedAura.style.setProperty(cssVar, cssVal);
+      }
+      meterWarnLedAura.style.backgroundImage = aura.radialGradientCss;
+      meterWarnLedAura.classList.toggle(
+        'council-sla-limiter-gr-meter-warn-led-aura-pulse',
+        aura.isPulsating
+      );
+      if (!aura.isActive) {
+        meterWarnLedAura.style.opacity = '0';
+        meterWarnLedAura.style.transform = 'scale(0.72)';
+      } else if (aura.isPulsating) {
+        meterWarnLedAura.style.opacity = '';
+        meterWarnLedAura.style.transform = '';
+      } else {
+        meterWarnLedAura.style.opacity = String(aura.peakOpacity);
+        meterWarnLedAura.style.transform = `scale(${aura.peakScale})`;
+      }
+    }
+
+    if (meterBlinkGroup) {
+      meterBlinkGroup.dataset.warnActive = String(meter.isDeepAttenuationWarning);
     }
 
     if (meterFill) {
@@ -183,7 +307,7 @@ export function CouncilTelemetrySoftClipLimiterToggle({
         meterPeak.style.right = `calc(${clampedPct}% - 1.5px)`;
         meterPeak.style.backgroundColor = meter.peakPipColorHex;
         meterPeak.style.boxShadow =
-          meter.meterState === 'clip-bypass'
+          meter.meterState === 'clip-bypass' || meter.isDeepAttenuationWarning
             ? '0 0 3px #FF2E55'
             : '0 0 3px #FF7A18';
       } else {
@@ -352,7 +476,7 @@ export function CouncilTelemetrySoftClipLimiterToggle({
     peakHoldRemainingMsRef.current = immediate.peakHoldRemainingMs;
     peakHoldAgeMsRef.current = immediate.peakHoldAgeMs;
     applyFrameToDom(immediate);
-  }, [ledConfig]);
+  }, [ledConfig, warnBlinkSpec.mode]);
 
   // Throttled (~30fps) rAF loop driving the live peak-reactive GR LED lamp & 300ms peak-hold decay timer
   useEffect(() => {
@@ -405,134 +529,285 @@ export function CouncilTelemetrySoftClipLimiterToggle({
             : 'council-sla-limiter-btn-clip-risk'
           : 'council-sla-limiter-btn-bypass';
 
+  const limiterButton = (
+    <button
+      type="button"
+      data-testid={`council-3d-hud-sla-soft-clip-limiter-${personaId}`}
+      data-limiter-enabled={String(state.isEnabled)}
+      data-limiter-mode={state.mode}
+      data-limiter-active={String(state.isActivelyLimiting)}
+      data-limiter-clip-risk={String(state.isClipRisk)}
+      data-limiter-gr-db={state.gainReductionDb}
+      data-limiter-gr-label={state.gainReductionLabel}
+      data-limiter-ceiling-gain={state.ceilingGain}
+      aria-pressed={state.isEnabled}
+      aria-label={state.ariaLabel}
+      title={state.tooltipSummary}
+      style={state.cssVars as React.CSSProperties}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggleLimiter();
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.stopPropagation();
+        }
+      }}
+      className={`council-sla-limiter-btn relative shrink-0 inline-flex items-center justify-center gap-[2.5px] h-[14px] px-[3.5px] rounded-[3px] border text-[6.5px] leading-none font-bold font-mono tracking-tight uppercase cursor-pointer select-none [text-shadow:none] overflow-visible focus:outline-none focus-visible:ring-1 focus-visible:ring-white/90 ${modeClass}`}
+    >
+      {/* Recessed hardware Gain-Reduction (GR) Peak LED Indicator with 3-stage peak flare & 300ms hold */}
+      <span
+        ref={ledShellRef}
+        aria-hidden="true"
+        data-testid={`council-3d-hud-sla-limiter-gr-led-${personaId}`}
+        data-gr-led-state={ledConfig.staticLedMode}
+        data-gr-led-lit={String(
+          ledConfig.staticLedMode === 'gr-active' ||
+            ledConfig.staticLedMode === 'clip-overload'
+        )}
+        data-gr-peak-exceeded={String(ledConfig.staticExceedsCeiling)}
+        data-gr-depth={ledConfig.staticGrDepth}
+        data-gr-instant-db={0}
+        data-gr-flare-stage={ledConfig.staticExceedsCeiling ? 'peak-hold' : 'idle'}
+        data-gr-peak-hold-ms={ledConfig.staticExceedsCeiling ? 300 : 0}
+        data-gr-peak-hold-depth={ledConfig.staticGrDepth}
+        data-gr-peak-hold-active={String(ledConfig.staticExceedsCeiling)}
+        className="council-sla-limiter-gr-led-bezel relative inline-flex items-center justify-center w-[6px] h-[6px] rounded-full bg-[#060912] border border-white/25 shrink-0 overflow-visible"
+      >
+        <span
+          ref={ledOuterRingRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-led-ring-${personaId}`}
+          className="council-sla-limiter-gr-led-ring pointer-events-none absolute -inset-[1px] rounded-full border border-amber-300 opacity-0"
+        />
+        <span
+          ref={ledFlareRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-led-flare-${personaId}`}
+          className="council-sla-limiter-gr-led-flare pointer-events-none absolute -inset-[3.5px] rounded-full opacity-0"
+        />
+        <span
+          ref={ledCoreRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-led-core-${personaId}`}
+          className="council-sla-limiter-gr-led-core relative z-10 block w-[4px] h-[4px] rounded-full"
+        />
+      </span>
+      <span className="relative z-10">{state.badgeLabel}</span>
+      {/* Micro bottom hairline GR depth meter + 300ms latched peak-hold marker pip */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[1.5px] right-[1.5px] bottom-[0.5px] h-[1.5px] overflow-visible"
+      >
+        <span
+          ref={grBarRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-bar-${personaId}`}
+          className="council-sla-limiter-gr-hairline block w-full h-full rounded-full opacity-0"
+        />
+        <span
+          ref={grHoldPipRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-hold-pip-${personaId}`}
+          className="council-sla-limiter-gr-hold-pip absolute top-[-0.25px] w-[2px] h-[2px] rounded-full opacity-0"
+        />
+      </span>
+    </button>
+  );
+
   return (
     <span
       data-testid={`council-3d-hud-sla-limiter-stack-${personaId}`}
-      className="council-sla-limiter-stack relative shrink-0 inline-flex flex-col items-stretch gap-[2px]"
+      className={`council-sla-limiter-stack relative flex flex-col gap-[2px] ${
+        volumeSliderSlot ? 'w-full min-w-0' : 'shrink-0 items-stretch'
+      }`}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <button
-        type="button"
-        data-testid={`council-3d-hud-sla-soft-clip-limiter-${personaId}`}
-        data-limiter-enabled={String(state.isEnabled)}
-        data-limiter-mode={state.mode}
-        data-limiter-active={String(state.isActivelyLimiting)}
-        data-limiter-clip-risk={String(state.isClipRisk)}
-        data-limiter-gr-db={state.gainReductionDb}
-        data-limiter-gr-label={state.gainReductionLabel}
-        data-limiter-ceiling-gain={state.ceilingGain}
-        aria-pressed={state.isEnabled}
-        aria-label={state.ariaLabel}
-        title={state.tooltipSummary}
-        style={state.cssVars as React.CSSProperties}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleLimiter();
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.stopPropagation();
-          }
-        }}
-        className={`council-sla-limiter-btn relative shrink-0 inline-flex items-center justify-center gap-[2.5px] h-[14px] px-[3.5px] rounded-[3px] border text-[6.5px] leading-none font-bold font-mono tracking-tight uppercase cursor-pointer select-none [text-shadow:none] overflow-visible focus:outline-none focus-visible:ring-1 focus-visible:ring-white/90 ${modeClass}`}
-      >
-        {/* Recessed hardware Gain-Reduction (GR) Peak LED Indicator with 3-stage peak flare & 300ms hold */}
-        <span
-          ref={ledShellRef}
-          aria-hidden="true"
-          data-testid={`council-3d-hud-sla-limiter-gr-led-${personaId}`}
-          data-gr-led-state={ledConfig.staticLedMode}
-          data-gr-led-lit={String(
-            ledConfig.staticLedMode === 'gr-active' ||
-              ledConfig.staticLedMode === 'clip-overload'
-          )}
-          data-gr-peak-exceeded={String(ledConfig.staticExceedsCeiling)}
-          data-gr-depth={ledConfig.staticGrDepth}
-          data-gr-instant-db={0}
-          data-gr-flare-stage={ledConfig.staticExceedsCeiling ? 'peak-hold' : 'idle'}
-          data-gr-peak-hold-ms={ledConfig.staticExceedsCeiling ? 300 : 0}
-          data-gr-peak-hold-depth={ledConfig.staticGrDepth}
-          data-gr-peak-hold-active={String(ledConfig.staticExceedsCeiling)}
-          className="council-sla-limiter-gr-led-bezel relative inline-flex items-center justify-center w-[6px] h-[6px] rounded-full bg-[#060912] border border-white/25 shrink-0 overflow-visible"
-        >
-          <span
-            ref={ledOuterRingRef}
-            data-testid={`council-3d-hud-sla-limiter-gr-led-ring-${personaId}`}
-            className="council-sla-limiter-gr-led-ring pointer-events-none absolute -inset-[1px] rounded-full border border-amber-300 opacity-0"
-          />
-          <span
-            ref={ledFlareRef}
-            data-testid={`council-3d-hud-sla-limiter-gr-led-flare-${personaId}`}
-            className="council-sla-limiter-gr-led-flare pointer-events-none absolute -inset-[3.5px] rounded-full opacity-0"
-          />
-          <span
-            ref={ledCoreRef}
-            data-testid={`council-3d-hud-sla-limiter-gr-led-core-${personaId}`}
-            className="council-sla-limiter-gr-led-core relative z-10 block w-[4px] h-[4px] rounded-full"
-          />
+      {volumeSliderSlot ? (
+        <span className="relative flex items-center gap-[3px] min-w-0 w-full">
+          {volumeSliderSlot}
+          {limiterButton}
         </span>
-        <span className="relative z-10">{state.badgeLabel}</span>
-        {/* Micro bottom hairline GR depth meter + 300ms latched peak-hold marker pip */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-[1.5px] right-[1.5px] bottom-[0.5px] h-[1.5px] overflow-visible"
-        >
-          <span
-            ref={grBarRef}
-            data-testid={`council-3d-hud-sla-limiter-gr-bar-${personaId}`}
-            className="council-sla-limiter-gr-hairline block w-full h-full rounded-full opacity-0"
-          />
-          <span
-            ref={grHoldPipRef}
-            data-testid={`council-3d-hud-sla-limiter-gr-hold-pip-${personaId}`}
-            className="council-sla-limiter-gr-hold-pip absolute top-[-0.25px] w-[2px] h-[2px] rounded-full opacity-0"
-          />
-        </span>
-      </button>
+      ) : (
+        limiterButton
+      )}
 
-      {/* Animated real-time right-to-left Gain-Reduction (GR) attenuation metering bar directly underneath LIM toggle */}
+      {/* Compact real-time negative dBFS readout alongside the animated right-to-left GR metering bar underneath LIM */}
       <span
-        ref={grMeterShellRef}
-        role="meter"
-        aria-label={`Limiter gain-reduction attenuation depth for ${personaId}`}
-        aria-valuemin={0}
-        aria-valuemax={COUNCIL_LIMITER_GR_METER_MAX_DB}
-        aria-valuenow={0}
-        aria-valuetext="0.0 dB attenuation (transparent)"
-        title={`Real-time Limiter Gain-Reduction Attenuation Meter (0 to -${COUNCIL_LIMITER_GR_METER_MAX_DB.toFixed(0)} dB, right-to-left)`}
-        data-testid={`council-3d-hud-sla-limiter-gr-meter-${personaId}`}
-        data-gr-meter-state={state.mode === 'muted' ? 'muted' : 'idle'}
-        data-gr-meter-attenuation-pct={0}
-        data-gr-meter-peak-pct={0}
-        data-gr-meter-db={0}
-        data-gr-meter-segments-lit={0}
-        className="council-sla-limiter-gr-meter-trough relative block w-full h-[4.5px] rounded-[2px] bg-[#050811]/95 border border-white/20 overflow-hidden"
+        data-testid={`council-3d-hud-sla-limiter-gr-meter-strip-${personaId}`}
+        data-warn-blink-mode={warnBlinkSpec.mode}
+        data-warn-blink-hz={warnBlinkSpec.frequencyHz}
+        style={
+          {
+            '--gr-warn-blink-duration': warnBlinkSpec.periodCss,
+          } as React.CSSProperties
+        }
+        className="council-sla-limiter-gr-meter-strip relative flex items-center gap-[3px] min-w-0 w-full h-[9px]"
       >
         <span
-          ref={grMeterFillRef}
-          aria-hidden="true"
-          data-testid={`council-3d-hud-sla-limiter-gr-meter-fill-${personaId}`}
-          className={`council-sla-limiter-gr-meter-fill absolute inset-0 rounded-[1px] opacity-0 ${
-            !prefersReducedMotion && state.isEnabled
-              ? 'council-sla-limiter-gr-meter-fill-shimmer'
-              : ''
-          }`}
-        />
+          ref={grMeterReadoutRef}
+          data-testid={`council-3d-hud-sla-limiter-gr-meter-readout-${personaId}`}
+          data-readout-tone={state.mode === 'muted' ? 'muted' : 'idle'}
+          data-readout-db={0}
+          data-readout-label="-0.0 dBFS"
+          title={`Real-time Limiter Gain-Reduction Attenuation Depth in negative dBFS (${personaId})`}
+          className="council-sla-limiter-gr-meter-readout shrink-0 inline-flex items-baseline gap-[1.5px] font-mono tabular-nums text-[6.5px] leading-none font-bold tracking-tight whitespace-nowrap select-none [text-shadow:none] text-slate-400"
+        >
+          <span
+            ref={grMeterReadoutValueRef}
+            data-testid={`council-3d-hud-sla-limiter-gr-meter-readout-value-${personaId}`}
+          >
+            -0.0
+          </span>
+          <span className="text-[5px] font-semibold opacity-75">dBFS</span>
+        </span>
+
+        {/* Animated real-time right-to-left Gain-Reduction (GR) attenuation metering bar + -12 dBFS warning LED directly underneath LIM toggle */}
         <span
-          ref={grMeterPeakRef}
-          aria-hidden="true"
-          data-testid={`council-3d-hud-sla-limiter-gr-meter-peak-${personaId}`}
-          className="council-sla-limiter-gr-meter-peak pointer-events-none absolute top-0 bottom-0 z-10 w-[1.5px] rounded-full opacity-0"
-        />
-        {/* 6-segment institutional LED cell divider overlay */}
+          ref={grMeterShellRef}
+          role="meter"
+          aria-label={`Limiter gain-reduction attenuation depth for ${personaId}`}
+          aria-valuemin={0}
+          aria-valuemax={COUNCIL_LIMITER_GR_METER_MAX_DB}
+          aria-valuenow={0}
+          aria-valuetext="-0.0 dBFS attenuation (transparent)"
+          title={`Real-time Limiter Gain-Reduction Attenuation Meter (0 to -${COUNCIL_LIMITER_GR_METER_MAX_DB.toFixed(0)} dBFS, right-to-left · warning LED blinks at ${warnBlinkSpec.fullLabel} beyond ${COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB} dBFS)`}
+          data-testid={`council-3d-hud-sla-limiter-gr-meter-${personaId}`}
+          data-gr-meter-state={state.mode === 'muted' ? 'muted' : 'idle'}
+          data-gr-meter-attenuation-pct={0}
+          data-gr-meter-peak-pct={0}
+          data-gr-meter-db={0}
+          data-gr-meter-peak-db={0}
+          data-gr-meter-segments-lit={0}
+          data-gr-meter-warn-12db="false"
+          data-gr-meter-warn-threshold-db={COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB}
+          data-gr-meter-warn-blink-mode={warnBlinkSpec.mode}
+          data-gr-meter-warn-blink-hz={warnBlinkSpec.frequencyHz}
+          className="council-sla-limiter-gr-meter-row relative flex items-center gap-[1.5px] flex-1 min-w-[24px] h-[5px]"
+        >
+          {/* Subtle -12 dBFS deep-attenuation warning LED with pulsating radial-gradient burst aura */}
+          <span className="relative shrink-0 inline-flex items-center justify-center w-[4px] h-[4px] overflow-visible">
+            <span
+              ref={grMeterWarnLedAuraRef}
+              aria-hidden="true"
+              data-testid={`council-3d-hud-sla-limiter-gr-meter-warn-led-aura-${personaId}`}
+              data-aura-burst-tier="off"
+              data-aura-active="false"
+              data-aura-pulsating="false"
+              data-aura-intensity="0"
+              data-aura-duration="0s"
+              className="council-sla-limiter-gr-meter-warn-led-aura pointer-events-none absolute -inset-[5px] z-0 rounded-full opacity-0"
+            />
+            <span
+              ref={grMeterWarnLedRef}
+              aria-hidden="true"
+              title={`-12 dBFS deep attenuation warning LED · ${warnBlinkSpec.fullLabel} sine-wave pulse (${personaId})`}
+              data-testid={`council-3d-hud-sla-limiter-gr-meter-warn-led-${personaId}`}
+              data-warn-led-active="false"
+              data-warn-led-blinking="false"
+              data-warn-threshold-db={COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB}
+              data-warn-blink-mode={warnBlinkSpec.mode}
+              data-warn-blink-hz={warnBlinkSpec.frequencyHz}
+              data-warn-led-waveform={warnBlinkSpec.waveform}
+              data-warn-led-keyframe={warnBlinkSpec.keyframeName}
+              data-warn-aura-tier="off"
+              data-warn-aura-active="false"
+              className="council-sla-limiter-gr-meter-warn-led relative z-10 block w-[4px] h-[4px] rounded-full border border-white/25"
+            />
+          </span>
+          <span
+            ref={grMeterTroughRef}
+            className="council-sla-limiter-gr-meter-trough relative flex-1 block h-[4.5px] rounded-[2px] bg-[#050811]/95 border border-white/20 overflow-hidden"
+          >
+            <span
+              ref={grMeterFillRef}
+              aria-hidden="true"
+              data-testid={`council-3d-hud-sla-limiter-gr-meter-fill-${personaId}`}
+              className={`council-sla-limiter-gr-meter-fill absolute inset-0 rounded-[1px] opacity-0 ${
+                !prefersReducedMotion && state.isEnabled
+                  ? 'council-sla-limiter-gr-meter-fill-shimmer'
+                  : ''
+              }`}
+            />
+            {/* Subtle -12 dBFS reference threshold hairline (66.7% from right on 0..-18 dBFS scale) */}
+            <span
+              aria-hidden="true"
+              data-testid={`council-3d-hud-sla-limiter-gr-meter-warn-tick-${personaId}`}
+              className="council-sla-limiter-gr-meter-warn-tick pointer-events-none absolute top-0 bottom-0 z-10 w-[1px]"
+            />
+            <span
+              ref={grMeterPeakRef}
+              aria-hidden="true"
+              data-testid={`council-3d-hud-sla-limiter-gr-meter-peak-${personaId}`}
+              className="council-sla-limiter-gr-meter-peak pointer-events-none absolute top-0 bottom-0 z-10 w-[1.5px] rounded-full opacity-0"
+            />
+            {/* 6-segment institutional LED cell divider overlay */}
+            <span
+              aria-hidden="true"
+              className="council-sla-limiter-gr-meter-grid pointer-events-none absolute inset-0 z-20"
+            />
+          </span>
+        </span>
+      </span>
+
+      {/* Adjustable -12 dBFS Warning LED Blink Frequency Selector (Slow 1Hz · Normal 2Hz · Rapid 4Hz) */}
+      <span
+        ref={grMeterBlinkGroupRef}
+        role="group"
+        aria-label={`-12 dBFS warning LED blink frequency selector for ${personaId}`}
+        data-testid={`council-3d-hud-sla-limiter-warn-blink-selector-${personaId}`}
+        data-warn-blink-mode={warnBlinkSpec.mode}
+        data-warn-blink-hz={warnBlinkSpec.frequencyHz}
+        data-warn-active="false"
+        className="council-sla-limiter-warn-blink-selector relative flex items-center gap-[3px] min-w-0 w-full h-[12px]"
+      >
         <span
           aria-hidden="true"
-          className="council-sla-limiter-gr-meter-grid pointer-events-none absolute inset-0 z-20"
-        />
+          title={`Warning LED blink rate when attenuation exceeds ${COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB} dBFS`}
+          className="shrink-0 font-mono text-[5.5px] leading-none font-bold uppercase tracking-tight text-white/65 select-none [text-shadow:none]"
+        >
+          -12dB
+        </span>
+        <span className="grid grid-cols-3 gap-[2px] flex-1 min-w-0">
+          {COUNCIL_LIMITER_WARN_BLINK_MODES.map((option) => {
+            const isSelected = option.mode === warnBlinkSpec.mode;
+            return (
+              <button
+                key={option.mode}
+                type="button"
+                data-testid={`council-3d-hud-sla-limiter-warn-blink-${personaId}-${option.mode}`}
+                data-blink-mode={option.mode}
+                data-blink-hz={option.frequencyHz}
+                data-blink-selected={String(isSelected)}
+                aria-pressed={isSelected}
+                aria-label={`${option.fullLabel} warning LED blink frequency for ${personaId}`}
+                title={`${option.fullLabel} (${option.periodSec.toFixed(2)}s cycle) · -12 dBFS GR warning LED blink rate`}
+                style={
+                  {
+                    '--blink-opt-accent': option.accentHex,
+                  } as React.CSSProperties
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChangeWarnBlinkMode?.(option.mode);
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                  }
+                }}
+                className={`council-sla-limiter-warn-blink-btn relative inline-flex items-center justify-center h-[11px] px-[2px] rounded-[2px] border font-mono text-[5.5px] leading-none font-bold tracking-tight cursor-pointer select-none [text-shadow:none] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/90 ${
+                  isSelected
+                    ? 'council-sla-limiter-warn-blink-btn-active'
+                    : 'council-sla-limiter-warn-blink-btn-idle'
+                }`}
+              >
+                {option.shortLabel}
+              </button>
+            );
+          })}
+        </span>
       </span>
     </span>
   );

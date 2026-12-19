@@ -22,6 +22,7 @@ import {
   SlideOverFilterDrawer,
   TablePagination,
 } from '../UiPrimitives';
+import { LivePnlTicker } from '../LivePnlTicker';
 
 interface HistoryViewProps {
   simState: SimulationState;
@@ -173,10 +174,16 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
         <div className="flex items-center gap-2.5">
           <Clock className="w-4 h-4 text-[#A1A09A]" />
           <div>
-            <h1 className="text-lg font-semibold text-[#F5F5F3] tracking-tight">
-              Settled journal ({telemetry.settledTotalTrades} Fills ·{' '}
-              {telemetry.settledRealizedPnlUsd >= 0 ? '+$' : '-$'}
-              {Math.abs(telemetry.settledRealizedPnlUsd).toFixed(2)})
+            <h1 className="text-lg font-semibold text-[#F5F5F3] tracking-tight flex flex-wrap items-center gap-x-1">
+              <span>Settled journal ({telemetry.settledTotalTrades} Fills ·</span>
+              <LivePnlTicker
+                value={telemetry.settledRealizedPnlUsd}
+                variant="inline"
+                showFloatingDelta
+                dataTestId="history-settled-pnl-ticker"
+                className="font-semibold"
+              />
+              <span>)</span>
             </h1>
             <p className="text-xs text-[#A1A09A]">
               Realized contract settlements ({telemetry.settledWins}W / {telemetry.settledLosses}L ·{' '}

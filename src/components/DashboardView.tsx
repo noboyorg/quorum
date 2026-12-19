@@ -24,12 +24,10 @@ import {
   LucideIcon,
   RefreshCw,
   RotateCcw,
-  Share,
   ShieldAlert,
   Sliders,
   TrendingUp,
   Unlock,
-  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -45,6 +43,8 @@ import {
   YAxis,
 } from 'recharts';
 import { NumberTicker } from './MagicPrimitives';
+import { LivePnlTicker } from './LivePnlTicker';
+import { useSettlementPulse } from '../hooks/useSettlementPulse';
 import {
   BEGINNER_QUICK_START_PRESETS,
   ExperienceMode,
@@ -82,14 +82,14 @@ import {
   REAL_AGENT_SETTLED_ACCURACY,
   formatDynamicGreeting,
   formatHonestModelLabel,
+  resolveSystemStatusPresentation,
 } from '../utils/telemetryHelpers';
+import { clampContractCents } from '../utils/kalshiMath';
 import { emitGlobalToast } from './ToastProvider';
 import { QuantTooltip, SegmentedControl } from './UiPrimitives';
 import { DashboardGridWidgetShell } from './DashboardGridWidgetShell';
-import { ShareCardModal } from './ShareCardModal';
-import type { ShareCardPayload } from '../utils/shareCardCanvas';
-import { QUICKSTART_DISMISSED_STORAGE_KEY, trackGrowthEvent } from '../utils/growthFunnel';
 import {
+  BEGINNER_ADVANCED_WIDGET_COUNT,
   DASHBOARD_GRID_BREAKPOINTS,
   DASHBOARD_GRID_COLS,
   DASHBOARD_GRID_MARGIN,
@@ -285,28 +285,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onTriggerMomentumSurge,
   onClearFaultAndResume,
 }) => {
-  const { user, serverAuthenticated, kalshiPromoCode, claimKalshiReferralBonus, userReferralShareUrl, openPricingModal } = useSaaS();
+  const { user, serverAuthenticated, kalshiPromoCode, claimKalshiReferralBonus } = useSaaS();
   const telemetry = useTelemetry();
-  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
-  const [quickstartDismissed, setQuickstartDismissed] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(QUICKSTART_DISMISSED_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [firebaseDisplayName, setFirebaseDisplayName] = useState<string | null>(null);
-  useEffect(() => {
-    void trackGrowthEvent('hero_enter', { oncePerSessionKey: 'dashboard_mount' });
-  }, []);
-  const prevTradeCountRef = useRef<number>(telemetry.openPositions.length + telemetry.settledTrades.length);
-  useEffect(() => {
-    const nextCount = telemetry.openPositions.length + telemetry.settledTrades.length;
-    if (nextCount > prevTradeCountRef.current) {
-      void trackGrowthEvent('paper_trade', { meta: { totalTrades: nextCount } });
-    }
-    prevTradeCountRef.current = nextCount;
-  }, [telemetry.openPositions.length, telemetry.settledTrades.length]);
   useEffect(() => {
     const unsub = subscribeToFirebaseAuth((fbUser) => {
       setFirebaseDisplayName(fbUser?.displayName || null);
@@ -327,6 +308,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const displayEquityUsd = telemetry.equityUsd;
   const displayCashUsd = telemetry.cashUsd;
   const displaySettledPnlUsd = telemetry.settledRealizedPnlUsd;
+  const { activePulse: settlementPulse } = useSettlementPulse();
   const displayWins = telemetry.settledWins;
   const displayLosses = telemetry.settledLosses;
   const displayTotalTrades = telemetry.settledTotalTrades;
@@ -390,9 +372,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [widgetMenuOpen]);
 
+  const [showBeginnerDetails, setShowBeginnerDetails] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('quorum_dashboard_beginner_details_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleBeginnerDetails = useCallback(() => {
+    setShowBeginnerDetails((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('quorum_dashboard_beginner_details_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  }, []);
+
   const visibleWidgetIds = useMemo(
-    () => getVisibleDashboardWidgetIds(experienceMode, gridPrefs.hiddenWidgetIds),
-    [experienceMode, gridPrefs.hiddenWidgetIds]
+    () =>
+      getVisibleDashboardWidgetIds(experienceMode, gridPrefs.hiddenWidgetIds, {
+        showBeginnerAdvancedDetails: showBeginnerDetails,
+      }),
+    [experienceMode, gridPrefs.hiddenWidgetIds, showBeginnerDetails]
   );
   const visibleWidgetSet = useMemo(() => new Set<DashboardWidgetId>(visibleWidgetIds), [visibleWidgetIds]);
   const visibleLayouts = useMemo(
@@ -538,10 +542,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     volSurgeOffset,
     liveMarkets: telemetry.markets,
   });
-  const riskSnapshot = buildDashboardRiskMetricsSnapshot(effectiveSimState, {
-    confidenceLevel: riskConfidenceLevel,
-    stressShockActive: riskStressShockActive,
-    tickStep: volTickStep,
+  const riskSnapshot = buildDashboardRiskMetricsSnapshot(
+    {
+      ...effectiveSimState,
+      balance: displayEquityUsd,
+      openPositions: telemetry.openPositions.length,
+      pendingOrders: Math.max(0, effectiveSimState.pendingOrders ?? 0),
+    },
+    {
+      confidenceLevel: riskConfidenceLevel,
+      stressShockActive: riskStressShockActive,
+      tickStep: volTickStep,
+      openExposureUsd: telemetry.openExposureUsd,
+    }
+  );
+  const systemStatus = resolveSystemStatusPresentation({
+    kalshiVerified: telemetry.kalshiVerified,
+    botAlive: Boolean(simState.botAlive),
+    botStatus: simState.botStatus,
+    killSwitchActive: telemetry.killSwitchActive,
+    tradingPaused: telemetry.tradingPaused,
+    marketsLiveFromKalshi: telemetry.marketsLiveFromKalshi,
+    minEdgeThresholdCents: telemetry.minEdgeThresholdCents,
+    stopFloorUsd: telemetry.stopFloorUsd,
   });
   const latencyBudget = buildCouncilLatencyBudgetSnapshot({
     config: activeConfig,
@@ -619,7 +642,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           id: `${p.ticker || p.market}-${idx}`,
           contract: p.ticker || p.market,
           side: (p.direction?.toUpperCase() === 'NO' ? 'NO' : 'YES') as 'YES' | 'NO',
-          priceCents: Math.min(99, Math.max(1, Math.round(p.price_cents ?? p.price ?? 64))),
+          priceCents: clampContractCents(p.price_cents ?? p.price ?? 64, 64),
           edgeCents: Number((p.edge_cents ?? p.edge ?? 4.2).toFixed(1)),
           notionalUsd: Number(((idx + 1) * 18.5).toFixed(2)),
           pnlUsd: idx % 3 === 1 ? -6.4 : 11.2,
@@ -706,30 +729,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
           <button
             type="button"
-            data-testid="dashboard-share-card-btn"
-            onClick={() => {
-              const leadMkt = telemetry.markets[0];
-              setShareCardPayload({
-                title: 'Portfolio Session Card',
-                subtitle: `${telemetry.settledWins}W / ${telemetry.settledLosses}L settled · Win Rate ${telemetry.settledWinRatePct.toFixed(1)}% · Eq $${displayEquityUsd.toFixed(2)}`,
-                ticker: leadMkt?.seriesTicker || 'KXBTC15M',
-                side: (leadMkt?.yesAskCents ?? 50) >= 50 ? 'YES' : 'NO',
-                priceCents: Math.min(99, Math.max(1, Math.round(leadMkt?.yesAskCents ?? 55))),
-                outcomeLabel: `Eq $${displayEquityUsd.toFixed(2)} · ${telemetry.settledWinRatePct.toFixed(1)}% Win Rate`,
-                pnlUsd: displaySettledPnlUsd,
-                councilSummary: `${telemetry.councilSummary.yesCount} YES · ${telemetry.councilSummary.noCount} NO`,
-                modeLabel: telemetry.kalshiVerified ? 'LIVE KALSHI' : 'PAPER SIM',
-                referralUrl: userReferralShareUrl,
-                kalshiPromoCode,
-              });
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#141413] border border-[#242422] text-[#F5F5F3] hover:bg-[#1C1C1A] transition-colors cursor-pointer"
-          >
-            <Share className="w-3.5 h-3.5 text-[#10B981]" />
-            <span>Share Card</span>
-          </button>
-          <button
-            type="button"
             data-testid="simulate-momentum-surge-btn"
             onClick={() => triggerMomentumSurge(6)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#141413] border border-[#242422] text-[#F5F5F3] hover:bg-[#1C1C1A] transition-colors cursor-pointer"
@@ -783,56 +782,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>Sync</span>
             </button>
           </div>
-        </div>
-      )}
-
-      {/* Slim 60-Second Activation Quickstart Strip */}
-      {!quickstartDismissed && (
-        <div
-          data-testid="dashboard-quickstart-bar"
-          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] font-mono-num text-[11px]"
-        >
-          <div className="flex flex-wrap items-center gap-2 text-[var(--text-primary)]">
-            <span className="font-bold text-[var(--accent-money,#10B981)]">QUICKSTART:</span>
-            <span className="inline-flex items-center gap-1">
-              {telemetry.openPositions.length + telemetry.settledTrades.length > 0 ? '✔' : '①'} Place 1st $0 Paper Fill
-            </span>
-            <span className="text-[var(--text-secondary)]">→</span>
-            {onSelectView ? (
-              <button
-                type="button"
-                onClick={() => onSelectView('Signals')}
-                className="underline decoration-[#10B981]/60 hover:text-[#10B981] cursor-pointer"
-              >
-                ② Inspect Council Signals
-              </button>
-            ) : (
-              <span>② Inspect Council Signals</span>
-            )}
-            <span className="text-[var(--text-secondary)]">→</span>
-            <button
-              type="button"
-              onClick={() => openPricingModal('Unlock Pro ($29/mo) or Quant ($99/mo) automation & live execution.', 'quant')}
-              className="underline decoration-[#10B981]/60 hover:text-[#10B981] cursor-pointer"
-            >
-              ③ Unlock Pro / Quant
-            </button>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss quickstart bar"
-            onClick={() => {
-              setQuickstartDismissed(true);
-              try {
-                window.localStorage.setItem(QUICKSTART_DISMISSED_STORAGE_KEY, '1');
-              } catch {
-                // ignore
-              }
-            }}
-            className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
         </div>
       )}
 
@@ -963,7 +912,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div className="max-h-64 overflow-y-auto space-y-0.5">
                   {DASHBOARD_WIDGET_REGISTRY.filter(
-                    (w) => !(w.hideInAdvanced && experienceMode === 'advanced')
+                    (w) =>
+                      !(w.hideInAdvanced && experienceMode === 'advanced') &&
+                      !(
+                        w.beginnerHidden &&
+                        experienceMode === 'beginner' &&
+                        !showBeginnerDetails
+                      )
                   ).map((widget) => {
                     const isVisible = visibleWidgetSet.has(widget.id);
                     return (
@@ -1276,7 +1231,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               💡 How Kalshi Binary Contracts Pay Out $1.00:
             </div>
             <p className="text-[11px] text-[#C4B5FD]">
-              Every Kalshi contract settles at <strong>$1.00</strong> if your prediction is right, or <strong>$0.00</strong> if wrong.
+              Every Kalshi contract settles at <strong>$1.00 (100¢)</strong> if your prediction is right, or <strong>$0.00</strong> if wrong.
               {' '}{formatContractPricePlainEnglish('YES', 62)} ·{' '}
               {formatEdgePlainEnglish(4.2)} ·{' '}
               {formatCouncilVerdictPlainEnglish(4, 2)}
@@ -1584,7 +1539,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* 2. Session P&L */}
-        <div className="krypt-card p-5 flex flex-col justify-between gap-2 relative">
+        <div
+          key={`session-pnl-card-${settlementPulse ? settlementPulse.id : 'idle'}`}
+          data-testid="dashboard-session-pnl-card"
+          data-settlement-pulse={settlementPulse ? settlementPulse.tone : 'idle'}
+          style={
+            settlementPulse
+              ? ({
+                  '--pnl-glow-strength': String(settlementPulse.intensity),
+                } as React.CSSProperties)
+              : undefined
+          }
+          className={`krypt-card p-5 flex flex-col justify-between gap-2 relative transition-colors ${
+            settlementPulse
+              ? settlementPulse.tone === 'win'
+                ? 'quorum-pnl-card-glow-win'
+                : 'quorum-pnl-card-glow-loss'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-medium text-[#A1A09A]">
               Session P&amp;L
@@ -1598,12 +1571,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {compactPnl ? 'Expand' : 'Compact'}
             </button>
           </div>
-          <div
-            className={`font-mono-num tabular-nums text-2xl md:text-3xl font-semibold tracking-tight ${
-              telemetry.sessionPnlUsd < 0 ? 'text-[#EF4444]' : 'text-[#10B981]'
-            }`}
-          >
-            {fmtSigned(telemetry.sessionPnlUsd)}
+          <div className="text-2xl md:text-3xl font-semibold tracking-tight">
+            <LivePnlTicker
+              value={telemetry.sessionPnlUsd}
+              variant="card"
+              pulse={settlementPulse}
+              showFloatingDelta
+              dataTestId="dashboard-session-pnl-value"
+              className="font-semibold tracking-tight"
+            />
           </div>
           {!compactPnl && (
             <div className="font-mono-num tabular-nums text-xs text-[#6E6D68] pt-2 border-t border-[#242422]">
@@ -1642,7 +1618,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Top KPI Grid (Row 2 — 2 Wide Cards, p-5 padding, gap-4 gutters) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* 4. Settled P&L */}
-        <div className="krypt-card p-5 flex flex-col justify-between gap-2">
+        <div
+          key={`settled-pnl-card-${settlementPulse ? settlementPulse.id : 'idle'}`}
+          data-testid="dashboard-settled-pnl-card"
+          data-settlement-pulse={settlementPulse ? settlementPulse.tone : 'idle'}
+          style={
+            settlementPulse
+              ? ({
+                  '--pnl-glow-strength': String(settlementPulse.intensity),
+                } as React.CSSProperties)
+              : undefined
+          }
+          className={`krypt-card p-5 flex flex-col justify-between gap-2 transition-colors ${
+            settlementPulse
+              ? settlementPulse.tone === 'win'
+                ? 'quorum-pnl-card-glow-win'
+                : 'quorum-pnl-card-glow-loss'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-medium text-[#A1A09A]">
               Settled P&amp;L
@@ -1656,14 +1650,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               % / $
             </button>
           </div>
-          <div
-            className={`font-mono-num tabular-nums text-2xl md:text-3xl font-semibold tracking-tight ${
-              telemetry.settledRealizedPnlUsd < 0 ? 'text-[#EF4444]' : 'text-[#10B981]'
-            }`}
-          >
-            {allTimeDeltaMode
-              ? `${telemetry.settledWinRatePct.toFixed(1)}% win rate`
-              : fmtSigned(telemetry.settledRealizedPnlUsd)}
+          <div className="text-2xl md:text-3xl font-semibold tracking-tight">
+            <LivePnlTicker
+              value={telemetry.settledRealizedPnlUsd}
+              variant="card"
+              pulse={settlementPulse}
+              showFloatingDelta={!allTimeDeltaMode}
+              dataTestId="dashboard-settled-pnl-value"
+              displayTextOverride={
+                allTimeDeltaMode
+                  ? `${telemetry.settledWinRatePct.toFixed(1)}% win rate`
+                  : undefined
+              }
+              className="font-semibold tracking-tight"
+            />
           </div>
           <div className="font-mono-num tabular-nums text-xs text-[#6E6D68] pt-2 border-t border-[#242422]">
             {telemetry.settledTotalTrades} settled trades · realized net of recorded fees
@@ -3213,29 +3213,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="krypt-card p-5 space-y-3 h-full">
 
           <div
+            data-testid="system-status-kalshi-banner"
             className={`px-3 py-2 rounded-md border text-xs font-mono-num ${
-              telemetry.kalshiVerified
+              systemStatus.kalshiBannerTone === 'emerald'
                 ? 'bg-[#0D0D0C] border-[#242422] text-[#10B981]'
                 : 'bg-[#0D0D0C] border-[#F59E0B]/40 text-[#F59E0B]'
             }`}
           >
-            {telemetry.kalshiVerified
-              ? 'Kalshi API verified (Live Execution Ready)'
-              : 'Kalshi API not verified (Paper / Demo Mode)'}
+            {systemStatus.kalshiBannerText}
           </div>
           <div
+            data-testid="system-status-bot-banner"
             className={`px-3 py-2 rounded-md border text-xs font-mono-num ${
-              simState.botAlive
+              systemStatus.botBannerTone === 'emerald'
                 ? 'bg-[#0D0D0C] border-[#242422] text-[#10B981]'
-                : 'bg-[#0D0D0C] border-[#EF4444]/40 text-[#EF4444]'
+                : systemStatus.botBannerTone === 'amber'
+                  ? 'bg-[#0D0D0C] border-[#F59E0B]/40 text-[#F59E0B]'
+                  : 'bg-[#0D0D0C] border-[#EF4444]/40 text-[#EF4444]'
             }`}
           >
-            {simState.botAlive
-              ? 'Bot online and watching'
-              : `${simState.botStatus || 'Bot is down'}`}
+            {systemStatus.botBannerText}
           </div>
 
-          {!simState.botAlive && onClearFaultAndResume && (
+          {systemStatus.showClearFaultButton && onClearFaultAndResume && (
             <button
               type="button"
               data-testid="dashboard-clear-fault-btn"
@@ -3322,65 +3322,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* 6-Item Diagnostic List (Strictly synchronized to real runtime verification state) */}
+          {/* 6-Item Diagnostic List (Single source of truth from resolveSystemStatusPresentation) */}
           <div className="pt-2 border-t border-[#242422]">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <strong className="font-medium text-[#A1A09A]">Execution checks</strong>
               <span
+                data-testid="system-status-summary-text"
                 className={`font-mono-num text-[11px] ${
-                  simState.botAlive && telemetry.kalshiVerified
+                  systemStatus.summaryTone === 'emerald'
                     ? 'text-[#10B981]'
-                    : 'text-[#F59E0B]'
+                    : systemStatus.summaryTone === 'amber'
+                      ? 'text-[#F59E0B]'
+                      : 'text-[#EF4444]'
                 }`}
               >
-                {simState.botAlive && telemetry.kalshiVerified
-                  ? 'All checks passed'
-                  : simState.botStatus || 'Paper / Standby (Offline)'}
+                {systemStatus.summaryText}
               </span>
             </div>
             <ul className="mt-2 space-y-1 text-xs text-[#F5F5F3]">
-              {[
-                {
-                  label: telemetry.kalshiVerified
-                    ? 'Kalshi API verified (RSA-PSS)'
-                    : 'Kalshi API not verified (Paper mode locked)',
-                  ok: telemetry.kalshiVerified,
-                },
-                {
-                  label: simState.botAlive
-                    ? 'Supervisor engine running'
-                    : 'Bot offline / standby (Kill-switch safe)',
-                  ok: Boolean(simState.botAlive),
-                },
-                {
-                  label: telemetry.marketsLiveFromKalshi
-                    ? '15m crypto feed streaming (Kalshi v2)'
-                    : '15m crypto quotes using local simulation snapshot',
-                  ok: telemetry.marketsLiveFromKalshi,
-                },
-                {
-                  label: `Minimum net edge gate: +${telemetry.minEdgeThresholdCents.toFixed(1)}¢`,
-                  ok: true,
-                },
-                {
-                  label: '$0.50 stop-floor guard active',
-                  ok: true,
-                },
-                {
-                  label:
-                    String(simState.botStatus || '').toUpperCase().includes('KILL') ||
-                    String(simState.botStatus || '').toUpperCase().includes('FAULT')
-                      ? 'Emergency kill-switch / fault latch active'
-                      : 'No fault latch',
-                  ok:
-                    !String(simState.botStatus || '').toUpperCase().includes('KILL') &&
-                    !String(simState.botStatus || '').toUpperCase().includes('FAULT'),
-                },
-              ].map((c) => (
+              {systemStatus.checks.map((c) => (
                 <li key={c.label} className="flex items-center gap-2">
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      c.ok ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+                      c.ok
+                        ? 'bg-[#10B981]'
+                        : c.warn
+                          ? 'bg-[#F59E0B]'
+                          : 'bg-[#EF4444]'
                     }`}
                   />
                   <span className="text-[#A1A09A]">{c.label}</span>
@@ -3395,11 +3363,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               15-minute crypto strike engine
             </div>
             <div
+              data-testid="system-status-engine-subtext"
               className={`text-xs font-mono-num font-medium mt-0.5 ${
-                simState.botAlive ? 'text-[#10B981]' : 'text-[#EF4444]'
+                systemStatus.engineSubtextTone === 'emerald'
+                  ? 'text-[#10B981]'
+                  : systemStatus.engineSubtextTone === 'amber'
+                    ? 'text-[#F59E0B]'
+                    : 'text-[#EF4444]'
               }`}
             >
-              {simState.botAlive ? 'Live — entries armed' : simState.botStatus || 'Bot down'}
+              {systemStatus.engineSubtext}
             </div>
             <div className="text-[11px] font-mono-num tabular-nums text-[#6E6D68] mt-1">
               Checkpoint: {simState.checkpointTrades ?? 0}/300 fixed-model trades ·
@@ -3415,11 +3388,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </div>
 
-      <ShareCardModal
-        open={Boolean(shareCardPayload)}
-        onClose={() => setShareCardPayload(null)}
-        payload={shareCardPayload}
-      />
+      {/* Progressive Disclosure Toggle for Beginner Mode */}
+      {experienceMode === 'beginner' && (
+        <div
+          data-testid="dashboard-beginner-details-bar"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[#242422] bg-[#141413]"
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F5F5F3]">
+              {showBeginnerDetails
+                ? 'Showing full quant telemetry'
+                : 'Simplified Beginner View'}
+            </div>
+            <p className="text-[11px] text-[#A1A09A]">
+              {showBeginnerDetails
+                ? 'Hide Momentum, Risk & VaR, Equity Curve, System Status, and Council panels to return to the calm layout.'
+                : 'Optional deeper analytics: Momentum, Risk & VaR, Equity Curve, System Status & Council latency.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="dashboard-beginner-details-toggle"
+            aria-expanded={showBeginnerDetails}
+            onClick={toggleBeginnerDetails}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#10B981]/50 bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {showBeginnerDetails
+              ? 'Hide advanced details'
+              : `Show advanced details (${BEGINNER_ADVANCED_WIDGET_COUNT})`}
+          </button>
+        </div>
+      )}
     </section>
   );
 };

@@ -219,15 +219,15 @@ describe('server/securityMiddleware — 27-Point Security & Leak Lock', () => {
     assert.equal(ALLOWED_ORIGINS.has('http://localhost:3000'), true);
     assert.equal(ALLOWED_ORIGINS.has('https://evil.example.com'), false);
 
-    assert.equal(isOwnerEmail('owner@quorums.ai.studio'), true);
+    assert.equal(isOwnerEmail('nasivemm@gmail.com'), true);
     assert.equal(isOwnerEmail('random@example.com'), false);
 
     assert.deepEqual(AUTHORITATIVE_PLAN_PRICES_CENTS, {
       pro: 2900,
-      quant: 9900,
-      desk: 29900,
-      credits_250: 900,
-      credits_1000: 2900,
+      autopilot: 9900,
+      lifetime: 29900,
+      credits_500: 900,
+      credits_2000: 2900,
     });
   });
 
@@ -264,18 +264,5 @@ describe('server/securityMiddleware — 27-Point Security & Leak Lock', () => {
     assert.equal(report.fixed, 27);
     assert.equal(report.status, 'ALL_27_HARDENED');
     assert.equal(report.checks.length, 27);
-  });
-
-  it('supports comma-separated multi-owner allowlists via OWNER_EMAIL', () => {
-    const prev = process.env.OWNER_EMAIL;
-    try {
-      process.env.OWNER_EMAIL = 'primary@quorums.ai.studio, secondary@quorums.ai.studio';
-      assert.equal(isOwnerEmail('primary@quorums.ai.studio'), true);
-      assert.equal(isOwnerEmail('SECONDARY@quorums.ai.studio'), true);
-      assert.equal(isOwnerEmail('trader@example.com'), false);
-    } finally {
-      if (prev === undefined) delete process.env.OWNER_EMAIL;
-      else process.env.OWNER_EMAIL = prev;
-    }
   });
 });

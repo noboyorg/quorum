@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="dashboard"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_dashboard_short"
+        android:shortcutLongLabel="@string/shortcut_dashboard_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.quorum.terminal"
+            android:targetClass="com.quorum.terminal.MainActivity">
+            <extra android:name="quorum_view" android:value="Dashboard" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="signals"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_signals_short"
+        android:shortcutLongLabel="@string/shortcut_signals_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.quorum.terminal"
+            android:targetClass="com.quorum.terminal.MainActivity">
+            <extra android:name="quorum_view" android:value="Signals" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="agent_hub"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_hub_short"
+        android:shortcutLongLabel="@string/shortcut_hub_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.quorum.terminal"
+            android:targetClass="com.quorum.terminal.MainActivity">
+            <extra android:name="quorum_view" android:value="Agent Hub" />
+        </intent>
+    </shortcut>
+</shortcuts>

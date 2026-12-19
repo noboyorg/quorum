@@ -2265,6 +2265,474 @@ test('resolveCouncilLimiterGrMeterFrame maps limiter attenuation depth across mu
   assert.ok(mBypassClip.fillGradientCss.includes('#FF2E55'));
 });
 
+test('resolveCouncilLimiterGrMeterFrame triggers -12 dBFS warning LED only when limiter attenuation depth strictly exceeds -12 dBFS', async () => {
+  const {
+    COUNCIL_LIMITER_GR_METER_MAX_DB,
+    COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB,
+    resolveCouncilLimiterGrLedConfig,
+    resolveCouncilLimiterGrMeterFrame,
+    resolveCouncilSoftClipLimiterState,
+    resolveCouncilTelemetryMasterVolumeState,
+    stepCouncilLimiterGrLedFrame,
+  } = await import('./councilPersonaSlaPulse');
+
+  assert.equal(COUNCIL_LIMITER_GR_METER_MAX_DB, 18.0);
+  assert.equal(COUNCIL_LIMITER_GR_WARNING_THRESHOLD_DB, -12.0);
+
+  // Exact -12.0 dBFS boundary -> NOT yet exceeding -12 dBFS
+  const atBoundary = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'gr-active',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -12.0,
+    },
+    limiterState: {
+      isEnabled: true,
+      mode: 'limiting',
+      gainReductionDb: -12.0,
+    },
+  });
+  assert.equal(atBoundary.attenuationDb, -12);
+  assert.equal(atBoundary.isDeepAttenuationWarning, false);
+  assert.equal(atBoundary.warningThresholdDb, -12);
+  assert.equal(atBoundary.warningMarkPct, 66.7);
+
+  // Strictly exceeding -12 dBFS (-12.15 dBFS) -> triggers warning LED
+  const beyondBoundary = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'gr-active',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -12.15,
+    },
+    limiterState: {
+      isEnabled: true,
+      mode: 'limiting',
+      gainReductionDb: -12.15,
+    },
+  });
+  assert.equal(beyondBoundary.attenuationDb, -12.15);
+  assert.equal(beyondBoundary.isDeepAttenuationWarning, true);
+  assert.equal(beyondBoundary.warningLedColorHex, '#FF4D6D');
+  assert.equal(beyondBoundary.meterState, 'heavy-attenuation');
+
+  // Realistic live pipeline: default 78% gain + 75% knee stays calmly inside -12 dBFS
+  const nomVol = resolveCouncilTelemetryMasterVolumeState({
+    personaId: 'RISK',
+    masterVolumePct: 78,
+    isMuted: false,
+  });
+  const nomLim = resolveCouncilSoftClipLimiterState({
+    personaId: 'RISK',
+    volumeState: nomVol,
+    isLimiterEnabled: true,
+    thresholdPct: 75,
+  });
+  const nomCfg = resolveCouncilLimiterGrLedConfig({
+    personaId: 'RISK',
+    volumeState: nomVol,
+    isLimiterEnabled: true,
+    thresholdPct: 75,
+    severity: 'critical',
+    overshootIntensity: 0.7,
+    hasActiveSpeech: true,
+  });
+  const nomLed = stepCouncilLimiterGrLedFrame({
+    config: nomCfg,
+    timeSec: 0.4,
+    dtSec: 0.033,
+  });
+  const nomMeter = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: nomLed,
+    limiterState: nomLim,
+  });
+  assert.equal(nomMeter.isDeepAttenuationWarning, false);
+
+  // Realistic live pipeline: 100% drive + tight 42% knee exceeds -12 dBFS -> warning LED active
+  const deepVol = resolveCouncilTelemetryMasterVolumeState({
+    personaId: 'RISK',
+    masterVolumePct: 100,
+    isMuted: false,
+  });
+  const deepLim = resolveCouncilSoftClipLimiterState({
+    personaId: 'RISK',
+    volumeState: deepVol,
+    isLimiterEnabled: true,
+    thresholdPct: 42,
+  });
+  const deepCfg = resolveCouncilLimiterGrLedConfig({
+    personaId: 'RISK',
+    volumeState: deepVol,
+    isLimiterEnabled: true,
+    thresholdPct: 42,
+    severity: 'critical',
+    overshootIntensity: 0.85,
+    hasActiveSpeech: true,
+    ordersPerSec: 95,
+  });
+  const deepLed = stepCouncilLimiterGrLedFrame({
+    config: deepCfg,
+    timeSec: 0.55,
+    dtSec: 0.033,
+    peakImpulse: 0.65,
+  });
+  const deepMeter = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: deepLed,
+    limiterState: deepLim,
+  });
+  assert.ok(deepMeter.attenuationDb < -12);
+  assert.equal(deepMeter.isDeepAttenuationWarning, true);
+
+  // Bypassed limiter does NOT fire -12 dBFS attenuation warning LED
+  const bypassLim = resolveCouncilSoftClipLimiterState({
+    personaId: 'RISK',
+    volumeState: deepVol,
+    isLimiterEnabled: false,
+    thresholdPct: 42,
+  });
+  const bypassMeter = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: { ...deepLed, ledMode: 'clip-overload' },
+    limiterState: bypassLim,
+  });
+  assert.equal(bypassMeter.meterState, 'clip-bypass');
+  assert.equal(bypassMeter.isDeepAttenuationWarning, false);
+});
+
+test('formatCouncilLimiterGrAttenuationDbfs and resolveCouncilLimiterGrMeterFrame format real-time attenuation depth in negative dBFS with semantic tones', async () => {
+  const {
+    formatCouncilLimiterGrAttenuationDbfs,
+    resolveCouncilLimiterGrMeterFrame,
+  } = await import('./councilPersonaSlaPulse');
+
+  assert.deepEqual(formatCouncilLimiterGrAttenuationDbfs(0), {
+    value: '-0.0',
+    unit: 'dBFS',
+    label: '-0.0 dBFS',
+  });
+  assert.deepEqual(formatCouncilLimiterGrAttenuationDbfs(-4.26), {
+    value: '-4.3',
+    unit: 'dBFS',
+    label: '-4.3 dBFS',
+  });
+  assert.deepEqual(formatCouncilLimiterGrAttenuationDbfs(15.44), {
+    value: '-15.4',
+    unit: 'dBFS',
+    label: '-15.4 dBFS',
+  });
+
+  // Idle -> -0.0 dBFS, idle tone
+  const idleFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'standby',
+      isLit: false,
+      exceedsCeiling: false,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: 0,
+    },
+    limiterState: { isEnabled: true, mode: 'armed', gainReductionDb: 0 },
+  });
+  assert.equal(idleFrame.attenuationReadoutLabel, '-0.0 dBFS');
+  assert.equal(idleFrame.attenuationReadoutValue, '-0.0');
+  assert.equal(idleFrame.attenuationReadoutUnit, 'dBFS');
+  assert.equal(idleFrame.readoutTone, 'idle');
+
+  // Moderate attenuation (-3.8 dBFS) -> attenuating tone
+  const modFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'gr-active',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -3.8,
+    },
+    limiterState: { isEnabled: true, mode: 'limiting', gainReductionDb: -3.8 },
+  });
+  assert.equal(modFrame.attenuationReadoutLabel, '-3.8 dBFS');
+  assert.equal(modFrame.readoutTone, 'attenuating');
+  assert.equal(modFrame.readoutColorHex, '#FDE68A');
+
+  // Deep warning attenuation (-14.7 dBFS) -> warning-12db tone
+  const warnFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'gr-active',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -14.7,
+    },
+    limiterState: { isEnabled: true, mode: 'limiting', gainReductionDb: -14.7 },
+  });
+  assert.equal(warnFrame.attenuationReadoutLabel, '-14.7 dBFS');
+  assert.equal(warnFrame.readoutTone, 'warning-12db');
+  assert.equal(warnFrame.readoutColorHex, '#FFE4E8');
+
+  // Bypassed clip overload -> -0.0 dBFS, clip-bypass tone
+  const bypassFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'clip-overload',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0.5,
+      peakHoldDepth: 0.5,
+      instantGrDb: 0,
+    },
+    limiterState: { isEnabled: false, mode: 'clip-risk', gainReductionDb: 0 },
+  });
+  assert.equal(bypassFrame.attenuationReadoutLabel, '-0.0 dBFS');
+  assert.equal(bypassFrame.readoutTone, 'clip-bypass');
+  assert.equal(bypassFrame.readoutColorHex, '#FDA4AF');
+});
+
+test('warning LED blink frequency selector resolves Slow 1Hz, Normal 2Hz, and Rapid 4Hz cadences and propagates through resolveCouncilLimiterGrMeterFrame', async () => {
+  const {
+    COUNCIL_LIMITER_WARN_BLINK_MODES,
+    DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE,
+    cycleCouncilLimiterWarnBlinkMode,
+    normalizeCouncilLimiterWarnBlinkMode,
+    resolveCouncilLimiterGrMeterFrame,
+    resolveCouncilLimiterWarnBlinkSpec,
+  } = await import('./councilPersonaSlaPulse');
+
+  assert.equal(DEFAULT_COUNCIL_LIMITER_WARN_BLINK_MODE, 'normal');
+  assert.equal(COUNCIL_LIMITER_WARN_BLINK_MODES.length, 3);
+
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('slow'), 'slow');
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('1Hz'), 'slow');
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('normal'), 'normal');
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('2hz'), 'normal');
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('rapid'), 'rapid');
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('4Hz'), 'rapid');
+  assert.equal(normalizeCouncilLimiterWarnBlinkMode('invalid'), 'normal');
+
+  assert.equal(cycleCouncilLimiterWarnBlinkMode('slow'), 'normal');
+  assert.equal(cycleCouncilLimiterWarnBlinkMode('normal'), 'rapid');
+  assert.equal(cycleCouncilLimiterWarnBlinkMode('rapid'), 'slow');
+
+  const slowSpec = resolveCouncilLimiterWarnBlinkSpec('slow');
+  assert.equal(slowSpec.fullLabel, 'Slow 1Hz');
+  assert.equal(slowSpec.frequencyHz, 1);
+  assert.equal(slowSpec.periodCss, '1s');
+
+  const normalSpec = resolveCouncilLimiterWarnBlinkSpec('normal');
+  assert.equal(normalSpec.fullLabel, 'Normal 2Hz');
+  assert.equal(normalSpec.frequencyHz, 2);
+  assert.equal(normalSpec.periodCss, '0.5s');
+
+  const rapidSpec = resolveCouncilLimiterWarnBlinkSpec('rapid');
+  assert.equal(rapidSpec.fullLabel, 'Rapid 4Hz');
+  assert.equal(rapidSpec.frequencyHz, 4);
+  assert.equal(rapidSpec.periodCss, '0.25s');
+
+  const baseInput = {
+    ledFrame: {
+      ledMode: 'gr-active' as const,
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -15.2,
+    },
+    limiterState: {
+      isEnabled: true,
+      mode: 'limiting' as const,
+      gainReductionDb: -15.2,
+    },
+  };
+
+  const slowFrame = resolveCouncilLimiterGrMeterFrame({
+    ...baseInput,
+    warnBlinkMode: 'slow',
+  });
+  assert.equal(slowFrame.isDeepAttenuationWarning, true);
+  assert.equal(slowFrame.warnBlinkMode, 'slow');
+  assert.equal(slowFrame.warnBlinkHz, 1);
+  assert.equal(slowFrame.warnBlinkPeriodCss, '1s');
+
+  const rapidFrame = resolveCouncilLimiterGrMeterFrame({
+    ...baseInput,
+    warnBlinkMode: 'rapid',
+  });
+  assert.equal(rapidFrame.isDeepAttenuationWarning, true);
+  assert.equal(rapidFrame.warnBlinkMode, 'rapid');
+  assert.equal(rapidFrame.warnBlinkHz, 4);
+  assert.equal(rapidFrame.warnBlinkPeriodCss, '0.25s');
+  assert.equal(rapidFrame.warnBlinkWaveform, 'sine');
+});
+
+test('smooth sine-wave pulse keyframe drives warning LED blink flash symmetrically across 1Hz/2Hz/4Hz cadences', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+  const {
+    COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME,
+    resolveCouncilLimiterWarnBlinkSpec,
+    sampleCouncilLimiterWarnLedSineWave,
+  } = await import('./councilPersonaSlaPulse');
+
+  assert.equal(
+    COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME,
+    'councilSlaLimiterGrMeterWarnLedSinePulse'
+  );
+
+  // Verify exact sin²(πt) envelope properties: trough at 0/1, inflection at 0.25/0.75, crest at 0.5
+  const trough = sampleCouncilLimiterWarnLedSineWave(0);
+  const eighth = sampleCouncilLimiterWarnLedSineWave(0.125);
+  const quarter = sampleCouncilLimiterWarnLedSineWave(0.25);
+  const threeEighths = sampleCouncilLimiterWarnLedSineWave(0.375);
+  const crest = sampleCouncilLimiterWarnLedSineWave(0.5);
+  const threeQuarters = sampleCouncilLimiterWarnLedSineWave(0.75);
+  const wrapEnd = sampleCouncilLimiterWarnLedSineWave(1);
+
+  assert.equal(trough.waveWeight, 0);
+  assert.equal(wrapEnd.waveWeight, 0);
+  assert.equal(quarter.waveWeight, 0.5);
+  assert.equal(threeQuarters.waveWeight, 0.5);
+  assert.equal(crest.waveWeight, 1);
+  assert.ok(eighth.waveWeight > trough.waveWeight && eighth.waveWeight < quarter.waveWeight);
+  assert.ok(threeEighths.waveWeight > quarter.waveWeight && threeEighths.waveWeight < crest.waveWeight);
+  assert.equal(quarter.opacity, threeQuarters.opacity);
+  assert.equal(quarter.scale, threeQuarters.scale);
+  assert.ok(crest.opacity > quarter.opacity && quarter.opacity > trough.opacity);
+  assert.ok(crest.scale > quarter.scale && quarter.scale > trough.scale);
+
+  for (const mode of ['slow', 'normal', 'rapid'] as const) {
+    const spec = resolveCouncilLimiterWarnBlinkSpec(mode);
+    assert.equal(spec.waveform, 'sine');
+    assert.equal(spec.keyframeName, COUNCIL_LIMITER_WARN_LED_SINE_PULSE_KEYFRAME);
+  }
+
+  const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  assert.ok(css.includes('@keyframes councilSlaLimiterGrMeterWarnLedSinePulse'));
+  assert.ok(css.includes('12.5%,'));
+  assert.ok(css.includes('25%,'));
+  assert.ok(css.includes('37.5%,'));
+  assert.ok(
+    css.includes(
+      'animation: councilSlaLimiterGrMeterWarnLedSinePulse var(--gr-warn-blink-duration, 0.5s) linear infinite;'
+    )
+  );
+});
+
+test('resolveCouncilLimiterWarnLedAuraSpec and resolveCouncilLimiterGrMeterFrame drive pulsating radial-gradient aura around warning LED during active attenuation bursts', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+  const {
+    COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME,
+    resolveCouncilLimiterGrMeterFrame,
+    resolveCouncilLimiterWarnLedAuraSpec,
+  } = await import('./councilPersonaSlaPulse');
+
+  assert.equal(
+    COUNCIL_LIMITER_WARN_LED_AURA_PULSE_KEYFRAME,
+    'councilSlaLimiterGrMeterWarnLedAuraSinePulse'
+  );
+
+  // Idle / muted -> aura completely off
+  const idleFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'standby',
+      isLit: false,
+      exceedsCeiling: false,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: 0,
+    },
+    limiterState: { isEnabled: true, mode: 'armed', gainReductionDb: 0 },
+  });
+  assert.equal(idleFrame.warnLedAura.burstTier, 'off');
+  assert.equal(idleFrame.warnLedAura.isActive, false);
+  assert.equal(idleFrame.warnLedAura.isPulsating, false);
+  assert.equal(idleFrame.warnLedAura.radialGradientCss, 'none');
+
+  // Active moderate attenuation burst (-4.5 dBFS) -> warm amber-to-coral radial aura
+  const burstFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'gr-active',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -4.5,
+    },
+    limiterState: { isEnabled: true, mode: 'limiting', gainReductionDb: -4.5 },
+  });
+  assert.equal(burstFrame.warnLedAura.burstTier, 'attenuation-burst');
+  assert.equal(burstFrame.warnLedAura.isActive, true);
+  assert.equal(burstFrame.warnLedAura.isPulsating, true);
+  assert.ok(burstFrame.warnLedAura.radialGradientCss.startsWith('radial-gradient(circle,'));
+  assert.ok(burstFrame.warnLedAura.peakScale > burstFrame.warnLedAura.minScale);
+  assert.ok(burstFrame.warnLedAura.peakOpacity > burstFrame.warnLedAura.minOpacity);
+
+  // Deep > -12 dBFS warning burst -> crimson aura phase-locked to selected blink rate (4Hz = 0.25s)
+  const deepFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'gr-active',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0,
+      peakHoldDepth: 0,
+      instantGrDb: -15.4,
+    },
+    limiterState: { isEnabled: true, mode: 'limiting', gainReductionDb: -15.4 },
+    warnBlinkMode: 'rapid',
+  });
+  assert.equal(deepFrame.warnLedAura.burstTier, 'deep-warning-burst');
+  assert.equal(deepFrame.warnLedAura.isActive, true);
+  assert.equal(deepFrame.warnLedAura.isPulsating, true);
+  assert.equal(deepFrame.warnLedAura.pulseDurationSec, 0.25);
+  assert.equal(deepFrame.warnLedAura.pulseDurationCss, '0.25s');
+  assert.equal(deepFrame.warnLedAura.cssVars['--gr-warn-aura-duration'], '0.25s');
+  assert.ok(deepFrame.warnLedAura.intensity > burstFrame.warnLedAura.intensity);
+  assert.ok(deepFrame.warnLedAura.peakScale > burstFrame.warnLedAura.peakScale);
+
+  // Bypassed clip overload -> clip-overload-burst
+  const clipFrame = resolveCouncilLimiterGrMeterFrame({
+    ledFrame: {
+      ledMode: 'clip-overload',
+      isLit: true,
+      exceedsCeiling: true,
+      grDepth: 0.7,
+      peakHoldDepth: 0.7,
+      instantGrDb: 0,
+    },
+    limiterState: { isEnabled: false, mode: 'clip-risk', gainReductionDb: 0 },
+  });
+  assert.equal(clipFrame.warnLedAura.burstTier, 'clip-overload-burst');
+  assert.equal(clipFrame.warnLedAura.isActive, true);
+  assert.equal(clipFrame.warnLedAura.isPulsating, true);
+
+  // Reduced motion preserves static aura gradient while disabling pulsation
+  const reducedAura = resolveCouncilLimiterWarnLedAuraSpec({
+    meterState: 'heavy-attenuation',
+    attenuationRatio: 0.85,
+    isDeepAttenuationWarning: true,
+    warnBlinkPeriodSec: 0.5,
+    warnBlinkPeriodCss: '0.5s',
+    prefersReducedMotion: true,
+  });
+  assert.equal(reducedAura.isActive, true);
+  assert.equal(reducedAura.isPulsating, false);
+  assert.equal(reducedAura.pulseDurationSec, 0);
+  assert.equal(reducedAura.pulseDurationCss, '0s');
+  assert.ok(reducedAura.radialGradientCss.startsWith('radial-gradient(circle,'));
+
+  const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  assert.ok(css.includes('@keyframes councilSlaLimiterGrMeterWarnLedAuraSinePulse'));
+  assert.ok(
+    css.includes(
+      'animation: councilSlaLimiterGrMeterWarnLedAuraSinePulse var(--gr-warn-aura-duration, 0.5s) linear infinite;'
+    )
+  );
+});
+
+
 
 
 

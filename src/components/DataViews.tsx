@@ -31,22 +31,22 @@ export const KalshiReferralBanner: React.FC<{ compact?: boolean }> = ({
   return (
     <div
       data-testid="kalshi-affiliate-referral-banner"
-      className={`rounded-lg border border-[#00F59B]/35 bg-[#120926] flex flex-wrap items-center justify-between gap-3 font-mono-num ${
-        compact ? 'px-3 py-2 text-[11px]' : 'p-4 text-xs'
+      className={`rounded-lg border border-[#10B981]/35 bg-[var(--bg-surface,#141413)] flex flex-wrap items-center justify-between gap-3 font-mono-num ${
+        compact ? 'px-3 py-2 text-[11px]' : 'p-3.5 sm:p-4 text-xs'
       }`}
     >
-      <div className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-[#00F59B] shrink-0" />
-        <span className="text-[#F5F5F3] font-medium">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+        <span className="text-[var(--text-primary,#F5F5F3)] font-medium leading-snug">
           Kalshi exchange partner link — Promo Code{' '}
-          <strong className="text-[#00F59B]">{kalshiPromoCode}</strong> auto-copies to clipboard when claiming:
+          <strong className="text-[#10B981]">{kalshiPromoCode}</strong> auto-copies when claiming:
         </span>
       </div>
       <button
         type="button"
         onClick={() => void claimKalshiReferralBonus('whale_alert_banner')}
         data-testid="kalshi-affiliate-referral-cta"
-        className="px-3 py-1.5 rounded bg-[#00F59B] hover:bg-[#10B981] text-[#04120a] font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+        className="px-3 py-2 min-h-[38px] sm:min-h-0 rounded-md bg-[#10B981] hover:bg-[#059669] text-[#04120a] font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
       >
         <span>Claim Kalshi Referral Bonus →</span>
         <ExternalLink className="w-3.5 h-3.5" />
@@ -63,23 +63,36 @@ export const TierPaywallLockCard: React.FC<{
   testId?: string;
 }> = ({ requiredTier, title, description, ctaLabel, testId }) => {
   const { openPricingModal } = useSaaS();
+  const tierBadgeLabel =
+    requiredTier === 'pro'
+      ? 'PRO'
+      : requiredTier === 'autopilot'
+        ? 'QUANT'
+        : requiredTier === 'lifetime'
+          ? 'DESK'
+          : 'FREE';
   return (
     <div
       data-testid={testId || `tier-paywall-card-${requiredTier}`}
-      className="p-5 rounded-lg bg-[#141413] border border-[#242422] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+      className="p-4 sm:p-5 rounded-lg bg-[var(--bg-surface,#141413)] border border-[var(--border-subtle,#242422)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 text-xs shadow-sm"
     >
-      <div className="space-y-1">
-        <div className="font-semibold text-[#F5F5F3] flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#A1A09A] shrink-0" />
+      <div className="space-y-1 min-w-0">
+        <div className="font-semibold text-[var(--text-primary,#F5F5F3)] flex flex-wrap items-center gap-2">
+          <Lock className="w-3.5 h-3.5 text-[var(--text-secondary,#A1A09A)] shrink-0" />
           <span>{title}</span>
+          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono-num font-bold tracking-wider uppercase border border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981]">
+            {tierBadgeLabel}
+          </span>
         </div>
-        <p className="text-[11px] text-[#A1A09A]">{description}</p>
+        <p className="text-[11px] text-[var(--text-secondary,#A1A09A)] leading-relaxed">
+          {description}
+        </p>
       </div>
       <button
         type="button"
         data-testid={testId ? `${testId}-btn` : `unlock-${requiredTier}-btn`}
         onClick={() => openPricingModal(title, requiredTier)}
-        className="px-4 py-2 rounded bg-[#10B981] hover:bg-[#059669] text-[#0D0D0C] font-semibold shrink-0 cursor-pointer transition-colors"
+        className="w-full sm:w-auto px-3.5 py-2 min-h-[40px] sm:min-h-0 rounded-md border border-[#10B981]/45 bg-[#10B981]/12 hover:bg-[#10B981]/22 text-[#10B981] font-semibold shrink-0 cursor-pointer transition-colors"
       >
         {ctaLabel}
       </button>
@@ -109,18 +122,18 @@ export const FeatureGate: React.FC<{
   }
   const tierName =
     requiredTier === 'pro'
-      ? 'Pro ($29/mo)'
-      : requiredTier === 'quant' || requiredTier === 'autopilot'
-        ? 'Quant ($99/mo)'
-        : requiredTier === 'desk' || requiredTier === 'lifetime'
-          ? 'Desk ($299/mo)'
-          : 'Free ($0)';
+      ? 'Pro · $29/mo'
+      : requiredTier === 'autopilot'
+        ? 'Quant · $99/mo'
+        : requiredTier === 'lifetime'
+          ? 'Desk · $299/mo'
+          : 'Free · $0';
   return (
     <TierPaywallLockCard
       requiredTier={requiredTier}
       title={title}
       description={description}
-      ctaLabel={ctaLabel || `Upgrade to ${tierName}`}
+      ctaLabel={ctaLabel || `View ${tierName}`}
       testId={testId || `feature-gate-${requiredTier}`}
     />
   );

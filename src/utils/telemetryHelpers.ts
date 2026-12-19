@@ -868,4 +868,209 @@ export function formatHonestModelLabel(rawLabel: string, aiKeysConfigured: boole
   return mapped;
 }
 
+export type SystemStatusMode =
+  | 'live-online'
+  | 'live-standby'
+  | 'paper-ready'
+  | 'paused'
+  | 'fault';
+
+export interface SystemStatusPresentation {
+  mode: SystemStatusMode;
+  kalshiBannerText: string;
+  kalshiBannerTone: 'emerald' | 'amber';
+  botBannerText: string;
+  botBannerTone: 'emerald' | 'amber' | 'red';
+  summaryText: string;
+  summaryTone: 'emerald' | 'amber' | 'red';
+  engineSubtext: string;
+  engineSubtextTone: 'emerald' | 'amber' | 'red';
+  showClearFaultButton: boolean;
+  checks: Array<{ label: string; ok: boolean; warn?: boolean }>;
+}
+
+/**
+ * Single source of truth for System Status banners, summary label, and diagnostic checklist
+ * so Paper / Standby mode NEVER contradicts itself with stale snapshot "Bot down" / "FAULT LATCHED"
+ * messages alongside "No fault latch".
+ */
+export function resolveSystemStatusPresentation(params: {
+  kalshiVerified: boolean;
+  botAlive: boolean;
+  botStatus?: string;
+  killSwitchActive?: boolean;
+  tradingPaused?: boolean;
+  marketsLiveFromKalshi?: boolean;
+  minEdgeThresholdCents: number;
+  stopFloorUsd: number;
+}): SystemStatusPresentation {
+  const statusUpper = String(params.botStatus || '').trim().toUpperCase();
+  const hasSnapshotFaultKeyword =
+    statusUpper.includes('FAULT') || statusUpper.includes('KILL');
+  const killSwitchLatched = Boolean(params.killSwitchActive);
+  const userPaused = Boolean(params.tradingPaused) && !killSwitchLatched;
+  const kalshiVerified = Boolean(params.kalshiVerified);
+  const liveFaultLatched = kalshiVerified && !params.botAlive && hasSnapshotFaultKeyword;
+  const isFaulted = killSwitchLatched || liveFaultLatched;
+  const feedCheck = {
+    label: params.marketsLiveFromKalshi
+      ? '15m crypto feed streaming (Kalshi v2)'
+      : '15m crypto quotes using local simulation snapshot',
+    ok: Boolean(params.marketsLiveFromKalshi),
+    warn: !params.marketsLiveFromKalshi,
+  };
+  const edgeCheck = {
+    label: `Minimum net edge gate: +${params.minEdgeThresholdCents.toFixed(1)}¢`,
+    ok: true,
+  };
+  const floorCheck = {
+    label: `$${params.stopFloorUsd.toFixed(2)} stop-floor guard active`,
+    ok: true,
+  };
+
+  if (isFaulted) {
+    const faultLabel = killSwitchLatched
+      ? 'Kill switch active — all order execution halted'
+      : 'Live fault latch active — review & clear before resuming';
+    return {
+      mode: 'fault',
+      kalshiBannerText: kalshiVerified
+        ? 'Kalshi API verified (Execution Halted)'
+        : 'Kalshi API not verified (Paper Mode Halted)',
+      kalshiBannerTone: kalshiVerified ? 'emerald' : 'amber',
+      botBannerText: killSwitchLatched
+        ? 'KILL SWITCH ACTIVE — all execution halted'
+        : 'FAULT LATCHED — live bot halted',
+      botBannerTone: 'red',
+      summaryText: 'Fault / kill switch latched',
+      summaryTone: 'red',
+      engineSubtext: 'Halted — entries blocked until cleared',
+      engineSubtextTone: 'red',
+      showClearFaultButton: true,
+      checks: [
+        {
+          label: kalshiVerified
+            ? 'Kalshi API verified (RSA-PSS)'
+            : 'Kalshi API not verified (Paper mode locked)',
+          ok: kalshiVerified,
+          warn: !kalshiVerified,
+        },
+        {
+          label: killSwitchLatched
+            ? 'Execution halted by Kill Switch'
+            : 'Live supervisor process halted',
+          ok: false,
+        },
+        feedCheck,
+        edgeCheck,
+        floorCheck,
+        { label: faultLabel, ok: false },
+      ],
+    };
+  }
+
+  if (userPaused) {
+    return {
+      mode: 'paused',
+      kalshiBannerText: kalshiVerified
+        ? 'Kalshi API verified (Execution Paused)'
+        : 'Kalshi API not verified (Paper / Paused)',
+      kalshiBannerTone: kalshiVerified ? 'emerald' : 'amber',
+      botBannerText: 'Execution paused — no orders will submit',
+      botBannerTone: 'amber',
+      summaryText: 'Paused (No fault latch)',
+      summaryTone: 'amber',
+      engineSubtext: 'Paused — resume when ready',
+      engineSubtextTone: 'amber',
+      showClearFaultButton: false,
+      checks: [
+        {
+          label: kalshiVerified
+            ? 'Kalshi API verified (RSA-PSS)'
+            : 'Kalshi API not verified (Paper mode locked)',
+          ok: kalshiVerified,
+          warn: !kalshiVerified,
+        },
+        { label: 'Execution paused by user (no fault)', ok: false, warn: true },
+        feedCheck,
+        edgeCheck,
+        floorCheck,
+        { label: 'No fault latch or kill-switch active', ok: true },
+      ],
+    };
+  }
+
+  if (kalshiVerified && params.botAlive) {
+    return {
+      mode: 'live-online',
+      kalshiBannerText: 'Kalshi API verified (Live Execution Ready)',
+      kalshiBannerTone: 'emerald',
+      botBannerText: 'Bot online and watching',
+      botBannerTone: 'emerald',
+      summaryText: 'All checks passed',
+      summaryTone: 'emerald',
+      engineSubtext: 'Live — entries armed',
+      engineSubtextTone: 'emerald',
+      showClearFaultButton: false,
+      checks: [
+        { label: 'Kalshi API verified (RSA-PSS)', ok: true },
+        { label: 'Supervisor engine running', ok: true },
+        feedCheck,
+        edgeCheck,
+        floorCheck,
+        { label: 'No fault latch or kill-switch active', ok: true },
+      ],
+    };
+  }
+
+  if (kalshiVerified && !params.botAlive) {
+    return {
+      mode: 'live-standby',
+      kalshiBannerText: 'Kalshi API verified (Live Bot Standby)',
+      kalshiBannerTone: 'emerald',
+      botBannerText: 'Live bot standby — engine paused (no fault latch)',
+      botBannerTone: 'amber',
+      summaryText: 'Standby (No fault latch)',
+      summaryTone: 'amber',
+      engineSubtext: 'Standby — live entries disarmed',
+      engineSubtextTone: 'amber',
+      showClearFaultButton: true,
+      checks: [
+        { label: 'Kalshi API verified (RSA-PSS)', ok: true },
+        { label: 'Supervisor process on standby (no fault)', ok: false, warn: true },
+        feedCheck,
+        edgeCheck,
+        floorCheck,
+        { label: 'No fault latch or kill-switch active', ok: true },
+      ],
+    };
+  }
+
+  // Unverified Paper / Snapshot mode (no fault, not paused)
+  return {
+    mode: 'paper-ready',
+    kalshiBannerText: 'Kalshi API not verified (Paper / Simulation Mode)',
+    kalshiBannerTone: 'amber',
+    botBannerText: 'Paper simulator ready — live bot on standby (no fault)',
+    botBannerTone: 'amber',
+    summaryText: 'Paper sim ready (No fault)',
+    summaryTone: 'amber',
+    engineSubtext: 'Paper mode — simulated orders only',
+    engineSubtextTone: 'amber',
+    showClearFaultButton: false,
+    checks: [
+      {
+        label: 'Kalshi API not verified (Paper mode locked)',
+        ok: false,
+        warn: true,
+      },
+      { label: 'Paper simulator active (Live bot standby)', ok: true },
+      feedCheck,
+      edgeCheck,
+      floorCheck,
+      { label: 'No fault latch or kill-switch active', ok: true },
+    ],
+  };
+}
+
 

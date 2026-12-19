@@ -5,7 +5,10 @@ import {
   calcKalshiFee,
   calcKalshiFeeCents,
   calcKalshiOrderCost,
+  clampContractCents,
   computeBoundedMeanRevertingTickCents,
+  computeCanonicalContractEdge,
+  normalizeKalshiQuoteCents,
 } from './kalshiMath';
 
 test('calcKalshiFee matches exact parabolic ceil formula ceil(0.07 * count * p * (1 - p) * 100) / 100', () => {
@@ -66,6 +69,95 @@ test('calcBinarySettlementPnl enforces exact YES/NO binary win and loss math', (
   );
 });
 
+test('clampContractCents strictly clamps invalid and boundary inputs to [1, 99]', () => {
+  assert.equal(clampContractCents(-50), 1);
+  assert.equal(clampContractCents(0), 1);
+  assert.equal(clampContractCents(1), 1);
+  assert.equal(clampContractCents(52.6), 53);
+  assert.equal(clampContractCents(99), 99);
+  assert.equal(clampContractCents(100), 99);
+  assert.equal(clampContractCents(999), 99);
+  assert.equal(clampContractCents(Number.NaN, 54), 54);
+  assert.equal(clampContractCents(Number.POSITIVE_INFINITY, 999), 99);
+  assert.equal(clampContractCents(Number.NaN, Number.NaN), 50);
+});
+
+test('normalizeKalshiQuoteCents enforces [1, 99], bid <= ask, dollar fractions, and YES+NO parity', () => {
+  // Invalid extremes collapse strictly into [1, 99]
+  const extremeLow = normalizeKalshiQuoteCents({
+    yesBid: -50,
+    yesAsk: 0,
+    noBid: 100,
+    noAsk: 250,
+    lastPrice: 0,
+  });
+  assert.deepEqual(extremeLow, {
+    yesBidCents: 1,
+    yesAskCents: 1,
+    noBidCents: 99,
+    noAskCents: 99,
+    lastPriceCents: 1,
+  });
+
+  // Inverted bids/asks are corrected to bid <= ask
+  const inverted = normalizeKalshiQuoteCents({
+    yesBid: 62,
+    yesAsk: 58,
+    noBid: 45,
+    noAsk: 41,
+  });
+  assert.equal(inverted.yesBidCents, 58);
+  assert.equal(inverted.yesAskCents, 62);
+  assert.equal(inverted.noBidCents, 41);
+  assert.equal(inverted.noAskCents, 45);
+  assert.equal(inverted.lastPriceCents, 62);
+
+  // Dollar fractions (0 < n < 1) convert cleanly to integer cents
+  const dollars = normalizeKalshiQuoteCents({
+    yesBid: 0.52,
+    yesAsk: 0.54,
+    lastPrice: 0.53,
+  });
+  assert.deepEqual(dollars, {
+    yesBidCents: 52,
+    yesAskCents: 54,
+    noBidCents: 46,
+    noAskCents: 48,
+    lastPriceCents: 53,
+  });
+
+  // Missing fields fall back cleanly to valid complementary parity
+  const fallback = normalizeKalshiQuoteCents({ fallbackYesAsk: Number.NaN });
+  assert.deepEqual(fallback, {
+    yesBidCents: 49,
+    yesAskCents: 50,
+    noBidCents: 50,
+    noAskCents: 51,
+    lastPriceCents: 50,
+  });
+});
+
+test('computeCanonicalContractEdge clamps ask [1,99], fair [2,98], and computes net post-fee edge', () => {
+  const std = computeCanonicalContractEdge({ askCents: 52, edgeOffsetCents: 5.5 });
+  assert.equal(std.askCents, 52);
+  assert.equal(std.fairValueCents, 57.5);
+  assert.equal(std.feeCents, 2);
+  // net = (57.5 - 52) - 2 = 3.5
+  assert.equal(std.edgeCents, 3.5);
+
+  const clampedHigh = computeCanonicalContractEdge({ askCents: 150, fairValueCents: 100 });
+  assert.equal(clampedHigh.askCents, 99);
+  assert.equal(clampedHigh.fairValueCents, 98);
+  assert.equal(clampedHigh.feeCents, 1);
+  assert.equal(clampedHigh.edgeCents, -2);
+
+  const clampedLow = computeCanonicalContractEdge({ askCents: 0, fairValueCents: -10 });
+  assert.equal(clampedLow.askCents, 1);
+  assert.equal(clampedLow.fairValueCents, 2);
+  assert.equal(clampedLow.feeCents, 1);
+  assert.equal(clampedLow.edgeCents, 0);
+});
+
 test('computeBoundedMeanRevertingTickCents stays within ±1..±2c per step and mean-reverts cleanly', () => {
   let price = 52;
   const anchor = 52;
@@ -81,5 +173,25 @@ test('computeBoundedMeanRevertingTickCents stays within ±1..±2c per step and m
     assert.ok(Math.abs(next - price) <= 2, `step jump > 2c: ${price} -> ${next}`);
     assert.ok(Math.abs(next - anchor) <= 6, `runaway drift beyond maxDev: ${next}`);
     price = next;
+  }
+
+  // Recovering from extreme boundary inputs (0c, 1c, 99c, 100c, NaN) pulls smoothly back toward anchor
+  for (const start of [0, 1, 99, 100, Number.NaN, -50, 999]) {
+    let p = start;
+    for (let step = 0; step < 30; step += 1) {
+      const next = computeBoundedMeanRevertingTickCents({
+        currentCents: p,
+        anchorCents: 50,
+        stepIndex: step,
+        seedOffset: 2,
+        maxDeviationCents: 6,
+      });
+      assert.ok(next >= 1 && next <= 99, `extreme recovery out of [1,99]: ${next}`);
+      p = next;
+    }
+    assert.ok(
+      Math.abs(p - 50) <= 6,
+      `extreme start ${start} did not mean-revert within ±6c of 50 (ended at ${p})`
+    );
   }
 });

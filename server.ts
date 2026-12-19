@@ -118,6 +118,7 @@ import {
   inspectPemCertificateExpiry,
   parseCertExpiryDate,
 } from './src/utils/kalshiCertExpiry.ts';
+import { buildAndroidProjectZipFromDirectory } from './server/androidProjectZip.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3795,6 +3796,45 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
     }
   );
 
+  // 1-Click Native Android Project ZIP Download (strictly confined to hardcoded android/ folder)
+  app.get('/api/android/download-project', (_req, res) => {
+    const androidDir = path.resolve(__dirname, 'android');
+    const prebuiltZip = path.resolve(
+      __dirname,
+      'public',
+      'downloads',
+      'quorum-android-v3.4.0.zip'
+    );
+    try {
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="quorum-android-v3.4.0.zip"'
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+
+      if (fs.existsSync(androidDir)) {
+        const { buffer, fileCount } = buildAndroidProjectZipFromDirectory(
+          androidDir,
+          'quorum-android'
+        );
+        if (fileCount > 0 && buffer.length > 0) {
+          res.setHeader('Content-Length', String(buffer.length));
+          res.status(200).send(buffer);
+          return;
+        }
+      }
+      if (fs.existsSync(prebuiltZip)) {
+        res.sendFile(prebuiltZip);
+        return;
+      }
+      res.status(404).json({ ok: false, error: 'Android project archive unavailable.' });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Unable to package Android project archive.' });
+    }
+  });
+
   // JSON 404 catch-all for any unmatched /api/* route so unknown API paths never fall through to HTML
   app.all('/api/*', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -3835,7 +3875,113 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
     return viteInitPromise;
   };
 
+  // Android Digital Asset Links (App Links & Play Store Trusted Web Activity verification)
+  app.get('/.well-known/assetlinks.json', (_req, res) => {
+    const candidates = [
+      path.join(__dirname, 'public', '.well-known', 'assetlinks.json'),
+      path.join(__dirname, 'dist', '.well-known', 'assetlinks.json'),
+    ];
+    for (const filePath of candidates) {
+      if (fs.existsSync(filePath)) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.sendFile(filePath);
+        return;
+      }
+    }
+    res.status(404).json({ ok: false, error: 'assetlinks.json not found' });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
+    const NOOP_VITE_CLIENT_SHIM = `
+const sheetsMap = new Map();
+if ("document" in globalThis) {
+  document.querySelectorAll("style[data-vite-dev-id]").forEach((el) => {
+    sheetsMap.set(el.getAttribute("data-vite-dev-id"), el);
+  });
+}
+const cspNonce =
+  "document" in globalThis
+    ? document.querySelector("meta[property=csp-nonce]")?.nonce
+    : undefined;
+let lastInsertedStyle;
+
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement("style");
+    style.setAttribute("type", "text/css");
+    style.setAttribute("data-vite-dev-id", id);
+    style.textContent = content;
+    if (cspNonce) {
+      style.setAttribute("nonce", cspNonce);
+    }
+    if (!lastInsertedStyle) {
+      document.head.appendChild(style);
+      setTimeout(() => {
+        lastInsertedStyle = undefined;
+      }, 0);
+    } else {
+      lastInsertedStyle.insertAdjacentElement("afterend", style);
+    }
+    lastInsertedStyle = style;
+  } else {
+    style.textContent = content;
+  }
+  sheetsMap.set(id, style);
+}
+
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    if (style.parentNode) style.parentNode.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+
+export function createHotContext(ownerPath) {
+  const data = {};
+  const ctx = {
+    get data() {
+      return data;
+    },
+    ownerPath,
+    accept() {},
+    acceptDeps() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+  return ctx;
+}
+
+export function injectQuery(url, queryToInject) {
+  if (!url || (url[0] !== "." && url[0] !== "/")) {
+    return url;
+  }
+  const pathname = url.replace(/[?#].*$/, "");
+  const { search, hash } = new URL(url, "http://vite.dev");
+  return \`\${pathname}?\${queryToInject}\${search ? "&" + search.slice(1) : ""}\${hash || ""}\`;
+}
+
+export class ErrorOverlay extends HTMLElement {
+  constructor() {
+    super();
+  }
+}
+`;
+
+    app.get('/@vite/client', (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).send(NOOP_VITE_CLIENT_SHIM);
+    });
+
     app.use(async (req, res, next) => {
       try {
         const vite = await ensureViteServer();
