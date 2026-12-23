@@ -792,7 +792,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <a
                     href={QUORUM_ANDROID_APP_CONFIG.assetLinksPath}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     data-testid="android-assetlinks-link"
                     className={`inline-flex items-center gap-1 text-[var(--accent-positive)] hover:underline rounded ${FOCUS_RING_CLASS}`}
                   >

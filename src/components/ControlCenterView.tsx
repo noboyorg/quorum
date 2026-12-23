@@ -697,7 +697,7 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
                 {saas.isActualOwner && (
                   <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-2 font-mono-num text-xs">
                     <div className="font-semibold flex flex-wrap items-center justify-between gap-2">
-                      <span>Stripe Go-Live Readiness &amp; Funnel Telemetry</span>
+                      <span>Billing Go-Live Readiness &amp; Funnel Telemetry</span>
                       <span
                         className={
                           saas.billingReadiness.liveBillingReady
@@ -705,9 +705,12 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
                             : 'text-[#F59E0B]'
                         }
                       >
-                        {saas.billingReadiness.liveBillingReady
+                        {saas.billingReadiness.stripeSecretConfigured &&
+                        saas.billingReadiness.stripeWebhookConfigured
                           ? 'LIVE STRIPE READY'
-                          : 'PREVIEW MODE (Configure .env)'}
+                          : saas.billingReadiness.liveBillingReady
+                            ? 'LIVE WHOP CHECKOUT READY'
+                            : 'PREVIEW MODE (Configure .env)'}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[var(--text-secondary)]">
@@ -730,7 +733,7 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
                         </strong>
                       </div>
                       <div>
-                        Payment Links:{' '}
+                        Checkout Links:{' '}
                         <strong className="text-[var(--text-primary)]">
                           {saas.billingReadiness.directLinksConfigured}/5
                         </strong>
