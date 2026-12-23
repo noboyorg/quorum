@@ -25,6 +25,7 @@ export interface UsePWAInstallState {
   serviceWorkerReady: boolean;
   playStoreUrl: string | null;
   appStoreUrl: string | null;
+  androidApkUrl: string | null;
   mobileInstallUrl: string;
   install: () => Promise<boolean>;
 }
@@ -123,7 +124,7 @@ export function usePWAInstall(): UsePWAInstallState {
   const isAndroid = uaLower.includes('android') || hasNativeAndroidBridge;
   const isNativeAndroidShell = platform === 'android-native-shell';
   const isDesktop = !isIOS && !isAndroid && !isNativeAndroidShell;
-  const { playStoreUrl, appStoreUrl } = readMobileStoreUrls();
+  const { playStoreUrl, appStoreUrl, androidApkUrl } = readMobileStoreUrls();
 
   return {
     isInstallable: Boolean(deferredPrompt),
@@ -139,6 +140,7 @@ export function usePWAInstall(): UsePWAInstallState {
     serviceWorkerReady,
     playStoreUrl,
     appStoreUrl,
+    androidApkUrl,
     mobileInstallUrl,
     install,
   };

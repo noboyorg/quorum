@@ -241,6 +241,7 @@ export function resolveDownloadAppPrimaryAction(
 export interface MobileStoreUrls {
   readonly playStoreUrl: string | null;
   readonly appStoreUrl: string | null;
+  readonly androidApkUrl: string | null;
 }
 
 export function sanitizeHttpsStoreUrl(raw: unknown): string | null {
@@ -268,6 +269,7 @@ export function readMobileStoreUrls(
   return {
     playStoreUrl: sanitizeHttpsStoreUrl(runtimeEnv?.VITE_PLAY_STORE_URL),
     appStoreUrl: sanitizeHttpsStoreUrl(runtimeEnv?.VITE_APP_STORE_URL),
+    androidApkUrl: sanitizeHttpsStoreUrl(runtimeEnv?.VITE_ANDROID_APK_URL),
   };
 }
 

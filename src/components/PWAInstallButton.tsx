@@ -89,6 +89,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     serviceWorkerReady,
     playStoreUrl,
     appStoreUrl,
+    androidApkUrl,
     mobileInstallUrl,
     install,
   } = usePWAInstall();
@@ -533,6 +534,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                               >
                                 <span>Google Play</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              </a>
+                            ) : androidApkUrl ? (
+                              <a
+                                href={androidApkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-testid="desktop-android-apk-link"
+                                className={`min-h-[38px] px-3 rounded-lg bg-[#10B981] text-[#04120a] text-xs font-bold hover:bg-[#34D399] flex items-center justify-center gap-1.5 no-underline transition-colors ${FOCUS_RING_CLASS}`}
+                              >
+                                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>Download APK (.apk)</span>
                               </a>
                             ) : (
                               <button
