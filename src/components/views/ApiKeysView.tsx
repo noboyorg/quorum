@@ -1815,7 +1815,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold uppercase tracking-wide text-[#00F59B]">
-                0. MY KALSHI REFERRAL CODE &amp; STRIPE PAYMENT LINKS (OWNER MONETIZATION VAULT)
+                0. MY KALSHI REFERRAL CODE &amp; CHECKOUT LINKS (OWNER MONETIZATION VAULT)
               </div>
               <p className="text-[11px] text-[#C4B5FD] mt-0.5">
                 Configure your exact Kalshi referral link &amp; promo code (auto-copied to clipboard whenever any user clicks &quot;Claim Kalshi Referral Bonus&quot;) and optional direct Stripe Payment Links.
@@ -1880,7 +1880,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 htmlFor="stripe-link-pro-input"
                 className="text-[10px] font-bold text-[#A78BFA] block"
               >
-                Stripe Payment Link · Pro ($29/mo)
+                Checkout Link (Whop / Stripe) · Pro ($29/mo)
               </label>
               <input
                 id="stripe-link-pro-input"
@@ -1900,7 +1900,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 htmlFor="stripe-link-autopilot-input"
                 className="text-[10px] font-bold text-[#A78BFA] block"
               >
-                Stripe Payment Link · Quant ($99/mo)
+                Checkout Link (Whop / Stripe) · Quant ($99/mo)
               </label>
               <input
                 id="stripe-link-autopilot-input"
@@ -1923,7 +1923,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 htmlFor="stripe-link-lifetime-input"
                 className="text-[10px] font-bold text-[#A78BFA] block"
               >
-                Stripe Payment Link · Desk ($299/mo)
+                Checkout Link (Whop / Stripe) · Desk ($299/mo)
               </label>
               <input
                 id="stripe-link-lifetime-input"

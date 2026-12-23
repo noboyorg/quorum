@@ -195,11 +195,11 @@ export const USER_REFERRAL_INVITER_BONUS_CREDITS = 100;
 export const MAX_REFERRAL_BONUS_CREDITS_LIFETIME = 5000;
 
 export const DEFAULT_WHOP_CHECKOUT_LINKS = {
-  pro: 'https://whop.com/checkout/plan_sSTkz38ehTcBu',
-  quant: 'https://whop.com/checkout/plan_BJa2xj37YokQC',
-  desk: 'https://whop.com/checkout/plan_vwHGc0PwpLefN',
-  credits_250: 'https://whop.com/checkout/plan_FiDcW6rupO9bw',
-  credits_1000: 'https://whop.com/checkout/plan_jfS9OLODCXQ1i',
+  pro: 'https://whop.com/checkout/plan_yrBdFNNySyYln',
+  quant: 'https://whop.com/checkout/plan_CYBIoHkQ5Pk04',
+  desk: 'https://whop.com/checkout/plan_lw60NbCzMXUci',
+  credits_250: 'https://whop.com/checkout/plan_1xfG1n3NIjcKu',
+  credits_1000: 'https://whop.com/checkout/plan_mwNasRufHhegN',
 } as const;
 
 export function generateDeterministicReferralCode(userId: string, email?: string): string {

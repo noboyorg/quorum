@@ -86,11 +86,24 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          globIgnores: [
+            '**/markets-live.json',
+            '**/whales-live.json',
+            '**/margin-status.json',
+            '**/control-status.json',
+            '**/krypt-data.json',
+            '**/council-votes.json',
+            '**/kalshi-stats.json',
+          ],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//, /^\/downloads\//],
           runtimeCaching: [
             {
-              urlPattern: ({url}: {url: URL}) => /^\/api\//i.test(url.pathname),
+              urlPattern: ({url}: {url: URL}) =>
+                /^\/api\//i.test(url.pathname) ||
+                /\/(markets-live|whales-live|margin-status|control-status|krypt-data|council-votes|kalshi-stats)\.json$/i.test(
+                  url.pathname
+                ),
               handler: 'NetworkOnly',
             },
             {

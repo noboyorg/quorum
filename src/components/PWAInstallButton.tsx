@@ -189,10 +189,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     activeTab === 'download'
       ? `${QUORUM_ANDROID_APP_CONFIG.applicationId} · v${QUORUM_ANDROID_APP_CONFIG.versionName}`
       : isIOS
-        ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · iPhone & iPad (iOS)`
+        ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Direct iOS Install (No App Store)`
         : isAndroid
-          ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Google Play (Primary) & PWA`
-          : `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Google Play (Primary) & iOS`;
+          ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Free Direct Android Install`
+          : `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Free Direct Install (Android & iOS)`;
 
   const displayHost = (() => {
     try {
@@ -280,7 +280,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                       }`}
                     >
-                      {isAndroid ? 'Google Play & Install' : 'Google Play & iOS'}
+                      {isAndroid ? 'Free Install' : 'Android & iOS (Free)'}
                     </button>
                     <button
                       type="button"
@@ -332,18 +332,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                                 className="w-4 h-4 text-[var(--accent-positive)] shrink-0"
                                 aria-hidden="true"
                               />
-                              <span>Google Play Store</span>
+                              <span>Free Direct Android App</span>
                             </div>
                             <div className="font-mono-num text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                              {QUORUM_ANDROID_APP_CONFIG.applicationId}
+                              {QUORUM_ANDROID_APP_CONFIG.applicationId} · $0 · No store fee
                             </div>
                           </div>
                           <span className="shrink-0 font-mono-num text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#10B981]/45 bg-[#10B981]/10 text-[var(--accent-positive)]">
-                            PRIMARY · COMING SOON
+                            FREE · DIRECT
                           </span>
                         </div>
                         <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                          The Google Play listing is preparing for rollout. Install the full-screen QUORUM app right now via Chrome below or download the signed-ready Android APK/AAB package.
+                          Install full-screen QUORUM directly on Android in 1 tap via Chrome below — $0, no app store required, instant updates — or download the Android APK/AAB ZIP.
                         </p>
                       </div>
                     )}
@@ -511,16 +511,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                                     className="w-3.5 h-3.5 text-[var(--accent-positive)] shrink-0"
                                     aria-hidden="true"
                                   />
-                                  Google Play Store
+                                  {playStoreUrl ? 'Google Play Store' : 'Android (Free Direct)'}
                                 </span>
                                 <span className="font-mono-num text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/10 text-[var(--accent-positive)] whitespace-nowrap">
-                                  PRIMARY · PLAY STORE
+                                  {playStoreUrl ? 'PLAY STORE' : 'FREE · $0'}
                                 </span>
                               </div>
                               <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
                                 {playStoreUrl
                                   ? 'Install directly from Google Play or via Chrome PWA on Android.'
-                                  : `Rolling out to Google Play (${QUORUM_ANDROID_APP_CONFIG.applicationId}). Grab the Android Studio APK / AAB ZIP now.`}
+                                  : 'Install full-screen in Chrome with zero app-store fees, or grab the Android Studio APK / AAB ZIP.'}
                               </p>
                             </div>
                             {playStoreUrl ? (

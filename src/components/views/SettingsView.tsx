@@ -198,7 +198,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="w-full py-3 px-4 rounded-xl font-mono-num text-xs font-extrabold uppercase tracking-wide bg-[#00F59B]/20 border-2 border-[#00F59B] text-[#00F59B] hover:bg-[#00F59B]/30 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,245,155,0.25)] transition-all cursor-pointer"
           >
             <Wrench className="w-4 h-4" />
-            <span>🔧 Clear Fault Latch & Resume Trading</span>
+            <span>Clear Fault Latch & Resume Trading</span>
           </button>
 
           <label className="flex items-center justify-between p-3 rounded-xl bg-[#120926]/60 border border-[#8B5CF6]/20 text-xs cursor-pointer">
@@ -243,7 +243,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div>
             <label className="flex justify-between text-xs text-[#A78BFA]">
               <span>Fixed Order Qty (1–100 contracts)</span>
-              <strong className="font-mono-num text-white">{config.fixedOrderQty} contracts</strong>
+              <strong className="font-mono-num text-white">
+                {config.fixedOrderQty} {config.fixedOrderQty === 1 ? 'contract' : 'contracts'}
+              </strong>
             </label>
             <input
               type="range"

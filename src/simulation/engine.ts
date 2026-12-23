@@ -11173,7 +11173,7 @@ export const DEFAULT_ARCHIVE_KALSHI_KEY_ID =
   '2a782300-bc99-42a0-9e60-7a9317c668ae';
 
 export const DEFAULT_ARCHIVE_BOTCTL_TOKEN =
-  'krypt-botctl-live-token-v14-negri-99a8';
+  'PASTE_YOUR_BOTCTL_API_TOKEN_HERE';
 
 export function isConfiguredApiKeyValue(
   rawValue: string | undefined | null

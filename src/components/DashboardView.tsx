@@ -1025,7 +1025,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[clamp(1.35rem,5.5vw,2.25rem)] sm:text-3xl md:text-4xl 2xl:text-5xl font-bold tracking-tight font-mono-num tabular-nums text-[var(--text-primary,#F5F5F3)]"
             >
               <span className="whitespace-nowrap">${displayEquityUsd.toFixed(2)} Equity</span>
-              <span className="text-[var(--text-secondary,#A1A09A)] font-normal" aria-hidden="true">
+              <span className="hidden sm:inline text-[var(--text-secondary,#A1A09A)] font-normal" aria-hidden="true">
                 ·
               </span>
               <span

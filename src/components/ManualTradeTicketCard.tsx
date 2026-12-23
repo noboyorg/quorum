@@ -1184,10 +1184,18 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
     (m) => m.seriesTicker === (activeMarket?.series_ticker || selectedSeries)
   );
   const safeLimitCents = clampContractCents(limitCents, yesAsk);
-  const modelFairPct = Math.max(
+  const rawFairPct = Math.max(
     2,
     Math.min(98, telemetryMatch?.fairValueCents ?? Number((yesAsk + 4.4).toFixed(1)))
   );
+  // TelemetryContext computes fairValueCents for the active/favorite side
+  // (yesAskCents >= 50 ? 'YES' : 'NO'). Convert to YES-side probability so
+  // YES edge and Kelly sizing never invert when NO is the favorite side.
+  const modelFairPct = telemetryMatch
+    ? telemetryMatch.yesAskCents >= 50
+      ? rawFairPct
+      : Number(Math.max(2, Math.min(98, 100 - rawFairPct)).toFixed(1))
+    : rawFairPct;
   const kellyCalc = computeKellyFractionOrderSizing({
     modelProbPct: modelFairPct,
     priceCents: safeLimitCents,
@@ -1583,17 +1591,26 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               <span className="text-[#A1A09A]">
                 Up Chance: <strong className="text-[#F5F5F3]">{yesAsk}%</strong>
               </span>
-              <span className="text-[#10B981] font-semibold">
-                {formatEdgePlainEnglish(
-                  Number(
-                    (
-                      modelFairPct -
-                      yesAsk -
-                      computeCanonicalKalshiFeeCents(1, yesAsk)
-                    ).toFixed(1)
-                  )
-                )}
-              </span>
+              {(() => {
+                const yesEdgeCents = Number(
+                  (
+                    modelFairPct -
+                    yesAsk -
+                    computeCanonicalKalshiFeeCents(1, yesAsk)
+                  ).toFixed(1)
+                );
+                const edgeColorClass =
+                  yesEdgeCents >= 3.5
+                    ? 'text-[#10B981]'
+                    : yesEdgeCents >= 0
+                      ? 'text-[#F59E0B]'
+                      : 'text-[#EF4444]';
+                return (
+                  <span className={`${edgeColorClass} font-semibold`}>
+                    {formatEdgePlainEnglish(yesEdgeCents)}
+                  </span>
+                );
+              })()}
             </div>
           </div>
 
