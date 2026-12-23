@@ -7,6 +7,7 @@ import {
   type BillingCycle,
   computeBillingCyclePrice,
   formatTierDisplayName,
+  formatUsdPrice,
 } from '../utils/pricingMath';
 import { normalizeSaaSRole } from '../simulation/saasEngine';
 
@@ -165,6 +166,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
     );
     window.setTimeout(() => setCopiedInvite(false), 2500);
   };
+
+  const starterCreditPack = AI_CREDIT_TOPUP_PACKS.find((p) => p.id === 'credits_250');
+  const valueCreditPack = AI_CREDIT_TOPUP_PACKS.find((p) => p.id === 'credits_1000');
+  const formatUnitPriceCents = (pack: (typeof AI_CREDIT_TOPUP_PACKS)[number]) =>
+    `${(pack.priceCents / pack.credits).toFixed(1)}¢`;
 
   return (
     <div
@@ -348,6 +354,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
               : null;
             const isHighlighted = normalizedHighlighted === tier.id || tier.id === 'quant';
             const computedPrice = computeBillingCyclePrice(tier.priceAmountUsd, billingCycle);
+            const annualOption =
+              tier.priceAmountUsd > 0
+                ? computeBillingCyclePrice(tier.priceAmountUsd, 'annual')
+                : null;
+            const monthlyAnnualizedUsd = tier.priceAmountUsd * 12;
+            const cardFocusOffset = isLightMode
+              ? isHighlighted
+                ? 'focus-visible:ring-offset-emerald-50'
+                : 'focus-visible:ring-offset-zinc-50'
+              : isHighlighted
+                ? 'focus-visible:ring-offset-[#150B2E]'
+                : 'focus-visible:ring-offset-[#110824]';
             const handleCopyInviteLink = () => {
     try {
       void navigator.clipboard?.writeText(userReferralShareUrl);
@@ -366,7 +384,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                 key={tier.id}
                 data-testid={`pricing-tier-card-${tier.id}`}
                 data-billing-cycle={billingCycle}
-                className={`rounded-xl p-4 flex flex-col justify-between space-y-3 border transition-all ${
+                className={`min-w-0 rounded-xl p-4 flex flex-col justify-between space-y-3 border transition-all ${
                   isLightMode
                     ? isHighlighted
                       ? 'bg-emerald-50/50 border-emerald-500 shadow-sm'
@@ -407,29 +425,59 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                       {computedPrice.priceDisplay}
                     </div>
                     {billingCycle === 'annual' && tier.priceAmountUsd > 0 && (
-                      <span
-                        className={`text-xs line-through ${
-                          isLightMode ? 'text-zinc-400' : 'text-[#8B5CF6]/75'
-                        }`}
-                      >
-                        ${tier.priceAmountUsd}/mo
-                      </span>
+                      <>
+                        <span
+                          className={`text-xs line-through ${
+                            isLightMode ? 'text-zinc-600' : 'text-[#C4B5FD]/85'
+                          }`}
+                        >
+                          ${tier.priceAmountUsd}/mo
+                        </span>
+                        <span
+                          data-testid={`pricing-tier-keep-badge-${tier.id}`}
+                          className={`px-1.5 py-0.5 rounded border text-[10px] leading-tight font-extrabold whitespace-nowrap ${
+                            isLightMode
+                              ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
+                              : 'bg-[#00F59B]/15 border-[#00F59B]/45 text-[#00F59B]'
+                          }`}
+                        >
+                          Keep {formatUsdPrice(computedPrice.annualSavingsUsd)}/yr
+                        </span>
+                      </>
                     )}
                   </div>
                   <div
                     data-testid={`pricing-tier-sublabel-${tier.id}`}
-                    className={`text-[10px] font-semibold uppercase tracking-wider ${
+                    className={`text-[10px] font-semibold uppercase tracking-wider break-words ${
                       billingCycle === 'annual' && tier.priceAmountUsd > 0
                         ? isLightMode
                           ? 'text-emerald-700'
                           : 'text-[#00F59B]'
                         : isLightMode
-                          ? 'text-zinc-500'
+                          ? 'text-zinc-600'
                           : 'text-[#C4B5FD]'
                     }`}
                   >
                     {computedPrice.subLabel}
                   </div>
+                  {tier.priceAmountUsd > 0 && annualOption && (
+                    <p
+                      data-testid={`pricing-tier-anchor-note-${tier.id}`}
+                      className={`text-[10px] leading-snug font-medium break-words ${
+                        billingCycle === 'annual'
+                          ? isLightMode
+                            ? 'text-emerald-800'
+                            : 'text-[#A7F3D0]'
+                          : isLightMode
+                            ? 'text-amber-800'
+                            : 'text-[#FDE68A]'
+                      }`}
+                    >
+                      {billingCycle === 'annual'
+                        ? `Overpay ${formatUsdPrice(computedPrice.annualSavingsUsd)}/yr on monthly (${formatUsdPrice(monthlyAnnualizedUsd)}/yr)`
+                        : `Overpay ${formatUsdPrice(annualOption.annualSavingsUsd)}/yr vs Annual (${formatUsdPrice(annualOption.effectiveMonthlyUsd)}/mo)`}
+                    </p>
+                  )}
                   <p
                     className={`text-[11px] leading-snug ${
                       isLightMode ? 'text-zinc-600' : 'text-[#A78BFA]'
@@ -463,7 +511,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                       type="button"
                       disabled={isCurrent}
                       onClick={closePricingModal}
-                      className={`w-full py-2 px-3 rounded-lg border font-bold cursor-pointer disabled:opacity-60 ${
+                      className={`w-full py-2 px-3 rounded-lg border font-bold cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 ${cardFocusOffset} active:scale-[0.98] disabled:active:scale-100 transition-transform duration-75 ${
                         isLightMode
                           ? 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100'
                           : 'border-[#8B5CF6]/40 bg-[#160D2E] text-[#C4B5FD]'
@@ -480,7 +528,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                         onClick={() =>
                           handleCheckout(tier.id as 'pro' | 'quant' | 'desk', false)
                         }
-                        className={`w-full py-2.5 px-3 rounded-lg font-bold uppercase tracking-wide cursor-pointer transition-colors disabled:opacity-50 ${
+                        className={`w-full py-2.5 px-3 rounded-lg font-bold uppercase tracking-wide cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 ${cardFocusOffset} active:scale-[0.98] disabled:active:scale-100 transition-transform duration-75 disabled:opacity-50 ${
                           tier.id === 'quant'
                             ? isLightMode
                               ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -507,7 +555,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                           onClick={() =>
                             handleCheckout(tier.id as 'pro' | 'quant' | 'desk', true)
                           }
-                          className={`w-full py-1 px-2 rounded border text-[10px] font-bold cursor-pointer transition-colors ${
+                          className={`w-full py-1 px-2 rounded border text-[10px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 ${cardFocusOffset} active:scale-[0.98] disabled:active:scale-100 transition-transform duration-75 ${
                             isLightMode
                               ? 'border-zinc-300 bg-white text-zinc-700 hover:border-emerald-600 hover:text-zinc-900'
                               : 'border-[#A855F7]/45 bg-[#080512] text-[#C4B5FD] hover:text-white hover:border-[#00F59B]'
@@ -562,7 +610,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                   }
                   disabled={billingSubmitting || busyPlan === pack.id}
                   onClick={() => handleTopUpCredits(pack.id)}
-                  className={`w-full px-2.5 py-1.5 rounded-lg border font-bold text-[11px] cursor-pointer disabled:opacity-50 transition-colors ${
+                  className={`w-full min-w-0 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] leading-tight break-words cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 ${
+                    isLightMode ? 'focus-visible:ring-offset-zinc-50' : 'focus-visible:ring-offset-[#120926]'
+                  } active:scale-[0.98] disabled:active:scale-100 transition-transform duration-75 ${
                     pack.id === 'credits_1000'
                       ? isLightMode
                         ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700'
@@ -576,6 +626,20 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                 </button>
               ))}
             </div>
+            {starterCreditPack && valueCreditPack && (
+              <p
+                data-testid="pricing-credits-unit-price-note"
+                className={`text-[10px] leading-snug break-words ${
+                  isLightMode ? 'text-zinc-600' : 'text-[#C4B5FD]'
+                }`}
+              >
+                <strong className={isLightMode ? 'text-emerald-800' : 'text-[#00F59B]'}>
+                  ${valueCreditPack.priceUsd} pack: {formatUnitPriceCents(valueCreditPack)}/credit
+                </strong>{' '}
+                vs {formatUnitPriceCents(starterCreditPack)}/credit on ${starterCreditPack.priceUsd}{' '}
+                pack
+              </p>
+            )}
           </div>
 
           <div

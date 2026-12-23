@@ -139,7 +139,7 @@ export const AgentThinkingBadge: React.FC<{
       className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#10B981]/10 border border-[#10B981]/30 text-[11px] font-medium text-[#10B981]"
     >
       <Sparkles className="w-3 h-3 animate-spin" />
-      <span className="bg-gradient-to-r from-[#10B981] via-[#F5F5F3] to-[#10B981] bg-[length:200%_100%] animate-pulse bg-clip-text text-transparent font-semibold">
+      <span className="text-[#10B981] font-semibold">
         {label || `${agentName} thinking`}
       </span>
       <span className="font-mono-num text-[10px] text-[#A1A09A] tabular-nums">
@@ -252,12 +252,17 @@ export const CommandPalette: React.FC<{
   return (
     <div
       data-testid="global-command-palette"
+      role="presentation"
       className="fixed inset-0 z-[999] flex items-start justify-center pt-20 bg-black/70 backdrop-blur-sm p-4"
-      onClick={() => setOpen(false)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setOpen(false);
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         className="w-full max-w-lg rounded-2xl bg-[#141413] border border-[#2E2E2B] shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-[#242422]">
           <Search className="w-4 h-4 text-[#10B981]" />
@@ -282,9 +287,10 @@ export const CommandPalette: React.FC<{
                 setOpen(false);
               }
             }}
+            aria-label="Search commands, markets, views, or modes"
             placeholder="Jump to market (BTC, ETH, SOL, DOGE, XRP), view, or mode..."
             data-testid="command-palette-input"
-            className="w-full bg-transparent text-sm text-[#F5F5F3] placeholder-[#A1A09A] focus:outline-none"
+            className="w-full rounded-md bg-transparent text-sm text-[#F5F5F3] placeholder-[#A1A09A] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)]"
           />
           <button
             type="button"
@@ -367,11 +373,28 @@ export const RowContextMenu: React.FC<{
   onCopyWhale?: (ticker: string) => void;
   onAskQuant: (ticker: string) => void;
 }> = ({ menu, onClose, onBuyYes, onBuyNo, onCopyWhale, onAskQuant }) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!menu) return;
-    const handleOut = () => onClose();
+    const handleOut = (e: MouseEvent) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      onClose();
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
     window.addEventListener('click', handleOut);
-    return () => window.removeEventListener('click', handleOut);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('click', handleOut);
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [menu, onClose]);
 
   if (!menu) return null;
@@ -381,10 +404,13 @@ export const RowContextMenu: React.FC<{
 
   return (
     <div
+      ref={menuRef}
+      role="menu"
+      aria-label={`Actions for ${menu.ticker}`}
+      tabIndex={-1}
       data-testid="row-context-menu"
       style={{ top: clampedY, left: clampedX }}
-      onClick={(e) => e.stopPropagation()}
-      className="fixed z-[990] w-52 rounded-xl bg-[#141413] border border-[#2E2E2B] shadow-2xl p-1.5 text-xs"
+      className="fixed z-[990] w-52 rounded-xl bg-[#141413] border border-[#2E2E2B] shadow-2xl p-1.5 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)]"
     >
       <div className="px-2.5 py-1.5 border-b border-[#242422] font-mono-num font-bold text-[#F5F5F3] flex items-center justify-between">
         <span className="truncate">{menu.ticker}</span>
@@ -632,16 +658,33 @@ export const SlideOverFilterDrawer: React.FC<{
   onReset,
   children,
 }) => {
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div
       data-testid="slide-over-filter-drawer"
+      role="presentation"
       className="fixed inset-0 z-[950] flex justify-end bg-black/60 backdrop-blur-xs"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="w-full max-w-sm bg-[#141413] border-l border-[#2E2E2B] h-full p-6 flex flex-col justify-between shadow-2xl overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="space-y-5">
           <div className="flex items-center justify-between border-b border-[#242422] pb-4">
@@ -969,8 +1012,9 @@ export const ComboBox: React.FC<{
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Filter options"
             placeholder="Filter..."
-            className="w-full px-2.5 py-1.5 mb-1 rounded-lg bg-[#0C0C0B] border border-[#242422] text-xs text-[#F5F5F3] focus:outline-none"
+            className="w-full px-2.5 py-1.5 mb-1 rounded-lg bg-[#0C0C0B] border border-[#242422] text-xs text-[#F5F5F3] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)]"
           />
           <div className="max-h-44 overflow-y-auto space-y-0.5">
             {filtered.map((opt) => (
@@ -1035,3 +1079,140 @@ export const ActionableNotificationCard: React.FC<{
     </div>
   </div>
 );
+
+// ============================================================================
+// 25. Perceived-Speed Skeleton Loaders (Dark & Light Mode, CLS-safe)
+// ============================================================================
+export interface SkeletonBlockProps {
+  className?: string;
+  width?: string | number;
+  height?: string | number;
+  rounded?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+}
+
+export const SkeletonBlock: React.FC<SkeletonBlockProps> = ({
+  className = 'h-4 w-full',
+  width,
+  height,
+  rounded = 'md',
+}) => {
+  const radiusClass =
+    rounded === 'sm'
+      ? 'rounded-sm'
+      : rounded === 'lg'
+      ? 'rounded-lg'
+      : rounded === 'xl'
+      ? 'rounded-xl'
+      : rounded === 'full'
+      ? 'rounded-full'
+      : 'rounded-md';
+  const style: React.CSSProperties = {};
+  if (width !== undefined) style.width = typeof width === 'number' ? `${width}px` : width;
+  if (height !== undefined) style.height = typeof height === 'number' ? `${height}px` : height;
+
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="skeleton-block"
+      style={Object.keys(style).length > 0 ? style : undefined}
+      className={`animate-pulse bg-[var(--border-subtle)] ${radiusClass} ${className}`}
+    />
+  );
+};
+
+export interface SkeletonRowProps {
+  columns?: number;
+  showAvatar?: boolean;
+  height?: string | number;
+  className?: string;
+}
+
+export const SkeletonRow: React.FC<SkeletonRowProps> = ({
+  columns = 3,
+  showAvatar = false,
+  height,
+  className = '',
+}) => {
+  const colCount = Math.max(1, Math.floor(columns));
+  const style: React.CSSProperties | undefined =
+    height !== undefined ? { minHeight: typeof height === 'number' ? `${height}px` : height } : undefined;
+
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="skeleton-row"
+      style={style}
+      className={`flex items-center gap-3 min-h-[44px] px-3 py-2 border-b border-[var(--border-subtle)] last:border-b-0 ${className}`}
+    >
+      {showAvatar && <SkeletonBlock rounded="full" width={32} height={32} className="shrink-0" />}
+      {Array.from({ length: colCount }).map((_, idx) => (
+        <SkeletonBlock
+          key={idx}
+          className={
+            idx === 0
+              ? 'h-3.5 flex-[2] min-w-[64px]'
+              : idx === colCount - 1
+              ? 'h-3.5 w-16 shrink-0'
+              : 'h-3.5 flex-1 min-w-[48px]'
+          }
+        />
+      ))}
+    </div>
+  );
+};
+
+const SKELETON_LINE_WIDTHS = ['w-full', 'w-11/12', 'w-3/4', 'w-5/6', 'w-2/3'] as const;
+
+export interface SkeletonCardProps {
+  lines?: number;
+  showHeader?: boolean;
+  showFooter?: boolean;
+  height?: string | number;
+  className?: string;
+}
+
+export const SkeletonCard: React.FC<SkeletonCardProps> = ({
+  lines = 3,
+  showHeader = true,
+  showFooter = false,
+  height,
+  className = '',
+}) => {
+  const lineCount = Math.max(0, Math.floor(lines));
+  const style: React.CSSProperties | undefined =
+    height !== undefined ? { minHeight: typeof height === 'number' ? `${height}px` : height } : undefined;
+
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      data-testid="skeleton-card"
+      style={style}
+      className={`rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 min-h-[120px] ${className}`}
+    >
+      <span className="sr-only">Loading content...</span>
+      {showHeader && (
+        <div aria-hidden="true" className="flex items-center justify-between gap-3">
+          <SkeletonBlock className="h-4 w-2/5" />
+          <SkeletonBlock rounded="full" className="h-5 w-16 shrink-0" />
+        </div>
+      )}
+      {lineCount > 0 && (
+        <div aria-hidden="true" className="space-y-2">
+          {Array.from({ length: lineCount }).map((_, idx) => (
+            <SkeletonBlock
+              key={idx}
+              className={`h-3 ${SKELETON_LINE_WIDTHS[idx % SKELETON_LINE_WIDTHS.length]}`}
+            />
+          ))}
+        </div>
+      )}
+      {showFooter && (
+        <div aria-hidden="true" className="pt-2 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)]">
+          <SkeletonBlock className="h-7 w-24" rounded="lg" />
+          <SkeletonBlock className="h-7 w-16" rounded="lg" />
+        </div>
+      )}
+    </div>
+  );
+};

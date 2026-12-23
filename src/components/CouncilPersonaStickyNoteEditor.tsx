@@ -398,31 +398,35 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
   };
 
   return (
-    <section
-      role="region"
-      aria-label={`Council Persona Sticky Notes & Incident Labels: ${validPersonaId}`}
-      data-testid={`${testIdPrefix}-panel`}
-      data-active-persona={validPersonaId}
-      data-annotated-count={summary.totalAnnotatedCount}
-      data-expiring-count={summary.expiringCount}
-      data-archived-count={summary.archivedCount}
-      data-roster-filter-query={filteredRoster.normalizedQuery}
-      data-filtered-active-count={filteredRoster.matchedActiveCount}
-      data-filtered-archived-count={filteredRoster.matchedArchivedCount}
-      data-annotated-personas={summary.annotatedPersonaIds.join(',')}
-      data-archived-personas={summary.archivedPersonaIds.join(',')}
-      data-selected-expiration-mins={
-        autoArchiveDurationMinutes !== null
-          ? String(autoArchiveDurationMinutes)
-          : 'never'
-      }
-      data-exported-notes-filename={exportedNotesMeta?.filename || ''}
-      data-exported-notes-count={exportedNotesMeta?.annotatedCount ?? 0}
-      data-imported-notes-filename={importedNotesMeta?.filename || ''}
-      data-imported-notes-count={importedNotesMeta?.importedCount ?? 0}
+    <div
+      role="presentation"
       onClick={(e) => e.stopPropagation()}
-      className="w-full rounded-xl bg-[#070412]/98 border border-[#A855F7]/75 shadow-[0_16px_42px_rgba(0,0,0,0.95),0_0_24px_rgba(168,85,247,0.25)] p-2.5 font-mono-num tabular-nums text-[10px] text-[#E9D5FF] space-y-2 z-40"
+      className="w-full z-40"
     >
+      <section
+        role="region"
+        aria-label={`Council Persona Sticky Notes & Incident Labels: ${validPersonaId}`}
+        data-testid={`${testIdPrefix}-panel`}
+        data-active-persona={validPersonaId}
+        data-annotated-count={summary.totalAnnotatedCount}
+        data-expiring-count={summary.expiringCount}
+        data-archived-count={summary.archivedCount}
+        data-roster-filter-query={filteredRoster.normalizedQuery}
+        data-filtered-active-count={filteredRoster.matchedActiveCount}
+        data-filtered-archived-count={filteredRoster.matchedArchivedCount}
+        data-annotated-personas={summary.annotatedPersonaIds.join(',')}
+        data-archived-personas={summary.archivedPersonaIds.join(',')}
+        data-selected-expiration-mins={
+          autoArchiveDurationMinutes !== null
+            ? String(autoArchiveDurationMinutes)
+            : 'never'
+        }
+        data-exported-notes-filename={exportedNotesMeta?.filename || ''}
+        data-exported-notes-count={exportedNotesMeta?.annotatedCount ?? 0}
+        data-imported-notes-filename={importedNotesMeta?.filename || ''}
+        data-imported-notes-count={importedNotesMeta?.importedCount ?? 0}
+        className="w-full rounded-xl bg-[#080512]/98 ring-1 ring-[var(--border-subtle)] shadow-[0_12px_32px_rgba(0,0,0,0.35)] p-2.5 font-mono-num tabular-nums text-[10px] text-[#E9D5FF] space-y-2"
+      >
       {/* Header Row: Title, Persona Selector Tabs, Import/Export/Reset/Close */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#8B5CF6]/25">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -860,7 +864,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
               if (validationError) setValidationError(null);
             }}
             placeholder='Paste exported krypt-council-sticky-notes-backup JSON or {"THE QUANT": {"labelId": "emerald-verified", "customLabelText": "CLEARED", "noteText": "..."}}'
-            className="w-full px-2 py-1 rounded bg-[#080512] border border-[#22D3EE]/40 text-[10px] leading-tight text-[#E2E8F0] font-mono-num focus:border-[#00F59B] focus:outline-none resize-y"
+            className="w-full px-2 py-1 rounded bg-[#080512] border border-[#22D3EE]/40 text-[10px] leading-tight text-[#E2E8F0] font-mono-num focus:border-[#00F59B] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)] resize-y"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1042,7 +1046,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                   borderColor: activeLabelMeta.colorHex,
                   color: activeLabelMeta.colorHex,
                 }}
-                className="w-full px-2 py-1 rounded bg-[#080512] border text-[10px] leading-tight font-bold focus:outline-none"
+                className="w-full px-2 py-1 rounded bg-[#080512] border text-[10px] leading-tight font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)]"
               />
             </label>
 
@@ -1058,7 +1062,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                 value={authorTag}
                 onChange={(e) => setAuthorTag(e.target.value)}
                 placeholder="OPS-DESK"
-                className="w-full px-2 py-1 rounded bg-[#080512] border border-[#8B5CF6]/45 text-[10px] leading-tight text-white font-bold uppercase focus:border-[#00F59B] focus:outline-none"
+                className="w-full px-2 py-1 rounded bg-[#080512] border border-[#8B5CF6]/45 text-[10px] leading-tight text-white font-bold uppercase focus:border-[#00F59B] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)]"
               />
             </label>
 
@@ -1148,7 +1152,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                   value={customDurationInput}
                   onChange={(e) => handleCustomDurationChange(e.target.value)}
                   placeholder="∞"
-                  className="w-14 px-1.5 py-0.5 rounded bg-[#0D071E] border border-[#8B5CF6]/45 text-[10px] leading-tight text-white font-bold focus:border-[#F59E0B] focus:outline-none tabular-nums"
+                  className="w-14 px-1.5 py-0.5 rounded bg-[#0D071E] border border-[#8B5CF6]/45 text-[10px] leading-tight text-white font-bold focus:border-[#F59E0B] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)] tabular-nums"
                 />
               </label>
             </div>
@@ -1207,7 +1211,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                 if (validationError) setValidationError(null);
               }}
               placeholder={`Document why ${validPersonaId} was muted, throttled, or flagged during this anomaly event...`}
-              className="w-full px-2 py-1 rounded bg-[#080512] border border-[#8B5CF6]/50 text-[10px] leading-tight text-white focus:border-[#00F59B] focus:outline-none resize-none"
+              className="w-full px-2 py-1 rounded bg-[#080512] border border-[#8B5CF6]/50 text-[10px] leading-tight text-white focus:border-[#00F59B] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)] resize-none"
             />
           </label>
 
@@ -1330,7 +1334,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                     value={rosterFilterQuery}
                     onChange={(e) => setRosterFilterQuery(e.target.value)}
                     placeholder="Filter notes by content or author tag (e.g. OPS-DESK, spike)..."
-                    className="w-full bg-transparent py-1 pr-5 text-[10px] leading-tight text-[#F8FAFC] placeholder-[#A78BFA]/55 focus:outline-none tabular-nums"
+                    className="w-full rounded bg-transparent py-1 pr-5 text-[10px] leading-tight text-[#F8FAFC] placeholder-[#A78BFA]/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80 tabular-nums"
                   />
                   {rosterFilterQuery.trim().length > 0 && (
                     <button
@@ -1425,11 +1429,24 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                     return (
                       <div
                         key={pId}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isFocused}
+                        aria-label={`Select sticky note for ${pId}: ${item.customLabelText}`}
                         data-testid={`${testIdPrefix}-roster-item-${pId}`}
                         data-author-tag={item.authorTag}
                         data-has-expiration={String(expStatus.hasExpiration)}
                         data-expiration-badge={expStatus.badgeText}
                         onClick={() => onSelectPersona(pId)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.target === e.currentTarget &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault();
+                            onSelectPersona(pId);
+                          }
+                        }}
                         style={{
                           borderColor: isFocused
                             ? meta.colorHex
@@ -1438,7 +1455,7 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                             ? meta.bgHex
                             : 'rgba(8, 5, 18, 0.9)',
                         }}
-                        className="p-1.5 rounded border cursor-pointer transition-all space-y-0.5"
+                        className="p-1.5 rounded border cursor-pointer transition-all space-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex flex-wrap items-center gap-1 min-w-0">
@@ -1589,10 +1606,23 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
                     return (
                       <div
                         key={pId}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={pId === validPersonaId}
+                        aria-label={`Select archived sticky note for ${pId}: ${item.customLabelText}`}
                         data-testid={`${testIdPrefix}-archived-item-${pId}`}
                         data-author-tag={item.authorTag}
                         onClick={() => onSelectPersona(pId)}
-                        className="p-1.5 rounded bg-[#080512]/80 border border-[#8B5CF6]/30 flex flex-col gap-0.5 opacity-85 hover:opacity-100 cursor-pointer"
+                        onKeyDown={(e) => {
+                          if (
+                            e.target === e.currentTarget &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault();
+                            onSelectPersona(pId);
+                          }
+                        }}
+                        className="p-1.5 rounded bg-[#080512]/80 border border-[#8B5CF6]/30 flex flex-col gap-0.5 opacity-85 hover:opacity-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex items-center gap-1 min-w-0">
@@ -1664,7 +1694,8 @@ export const CouncilPersonaStickyNoteEditor: React.FC<
           </div>
         </div>
       </div>
-    </section>
+      </section>
+    </div>
   );
 };
 

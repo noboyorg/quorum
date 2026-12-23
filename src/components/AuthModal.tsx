@@ -441,11 +441,16 @@ export const AuthModal: React.FC = () => {
         <form onSubmit={handleEmailSubmit} className="space-y-3">
           {tab === 'signup' && (
             <div>
-              <label className="block text-[10px] uppercase text-[#A78BFA] mb-1">
+              <label
+                htmlFor="auth-displayname-input"
+                className="block text-[10px] uppercase text-[#A78BFA] mb-1"
+              >
                 Trader Handle / Display Name
               </label>
               <input
+                id="auth-displayname-input"
                 type="text"
+                aria-label="Trader Handle or Display Name"
                 data-testid="auth-displayname-input"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -456,14 +461,19 @@ export const AuthModal: React.FC = () => {
           )}
 
           <div>
-            <label className="block text-[10px] uppercase text-[#A78BFA] mb-1">
+            <label
+              htmlFor="auth-email-input"
+              className="block text-[10px] uppercase text-[#A78BFA] mb-1"
+            >
               Email Address (OWNER_EMAIL receives Owner role automatically)
             </label>
             <div className="relative">
               <Mail className="w-3.5 h-3.5 text-[#A78BFA] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="auth-email-input"
                 type="email"
                 required
+                aria-label="Email Address"
                 data-testid="auth-email-input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -474,15 +484,20 @@ export const AuthModal: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[10px] uppercase text-[#A78BFA] mb-1">
+            <label
+              htmlFor="auth-password-input"
+              className="block text-[10px] uppercase text-[#A78BFA] mb-1"
+            >
               Password (min 8 chars · scrypt N=16384 hashed)
             </label>
             <div className="relative flex items-center">
               <Lock className="w-3.5 h-3.5 text-[#A78BFA] absolute left-3 pointer-events-none" />
               <input
+                id="auth-password-input"
                 type={showPassword ? 'text' : 'password'}
                 required
                 minLength={8}
+                aria-label="Password (minimum 8 characters)"
                 data-testid="auth-password-input"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -580,23 +595,43 @@ export const AuthModal: React.FC = () => {
 
           {resetMode && tab === 'signin' ? (
             <div className="space-y-2.5 p-3 rounded-lg bg-[#120926] border border-[#8B5CF6]/35">
-              <input
-                type="text"
-                data-testid="auth-reset-token-input"
-                value={resetTokenInput}
-                onChange={(e) => setResetTokenInput(e.target.value)}
-                placeholder="Paste single-use 15m reset token"
-                className="w-full px-3 py-2 rounded-lg bg-[#080512] border border-[#8B5CF6]/40 text-white focus:outline-none focus:border-[#00F59B]"
-              />
-              <input
-                type="password"
-                minLength={8}
-                data-testid="auth-reset-new-password-input"
-                value={newPasswordInput}
-                onChange={(e) => setNewPasswordInput(e.target.value)}
-                placeholder="New password (min 8 chars)"
-                className="w-full px-3 py-2 rounded-lg bg-[#080512] border border-[#8B5CF6]/40 text-white focus:outline-none focus:border-[#00F59B]"
-              />
+              <div className="space-y-1">
+                <label
+                  htmlFor="auth-reset-token-input"
+                  className="block text-[10px] uppercase text-[#A78BFA]"
+                >
+                  Single-Use 15m Reset Token
+                </label>
+                <input
+                  id="auth-reset-token-input"
+                  type="text"
+                  aria-label="Single-use 15-minute reset token"
+                  data-testid="auth-reset-token-input"
+                  value={resetTokenInput}
+                  onChange={(e) => setResetTokenInput(e.target.value)}
+                  placeholder="Paste single-use 15m reset token"
+                  className="w-full px-3 py-2 rounded-lg bg-[#080512] border border-[#8B5CF6]/40 text-white focus:outline-none focus:border-[#00F59B]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="auth-reset-new-password-input"
+                  className="block text-[10px] uppercase text-[#A78BFA]"
+                >
+                  New Password (min 8 chars)
+                </label>
+                <input
+                  id="auth-reset-new-password-input"
+                  type="password"
+                  minLength={8}
+                  aria-label="New password (minimum 8 characters)"
+                  data-testid="auth-reset-new-password-input"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  placeholder="New password (min 8 chars)"
+                  className="w-full px-3 py-2 rounded-lg bg-[#080512] border border-[#8B5CF6]/40 text-white focus:outline-none focus:border-[#00F59B]"
+                />
+              </div>
               <button
                 type="button"
                 data-testid="auth-confirm-reset-btn"
@@ -622,6 +657,13 @@ export const AuthModal: React.FC = () => {
             </button>
           )}
         </form>
+
+        <p
+          data-testid="auth-trust-note"
+          className="text-center text-[10.5px] leading-snug text-[#A78BFA] border-t border-[#8B5CF6]/20 pt-2.5"
+        >
+          Paper Simulator needs zero account · Keys stay server-side only.
+        </p>
       </div>
     </div>
   );

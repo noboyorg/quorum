@@ -725,7 +725,7 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                         minNetEdgeCents: Number(e.target.value) || 3.5,
                       }))
                     }
-                    className="w-full bg-transparent font-mono-num font-bold text-[#10B981] tabular-nums focus:outline-none"
+                    className="w-full bg-transparent font-mono-num font-bold text-[#10B981] tabular-nums rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
                   />
                 </label>
 
@@ -744,7 +744,7 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                         maxSpreadCents: Number(e.target.value) || 3.0,
                       }))
                     }
-                    className="w-full bg-transparent font-mono-num font-bold text-[#F5F5F3] tabular-nums focus:outline-none"
+                    className="w-full bg-transparent font-mono-num font-bold text-[#F5F5F3] tabular-nums rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
                   />
                 </label>
 
@@ -763,7 +763,7 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                         minBookImbalance: Number(e.target.value) || 0.35,
                       }))
                     }
-                    className="w-full bg-transparent font-mono-num font-bold text-[#F5F5F3] tabular-nums focus:outline-none"
+                    className="w-full bg-transparent font-mono-num font-bold text-[#F5F5F3] tabular-nums rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
                   />
                 </label>
 
@@ -826,7 +826,7 @@ export const RuntimeFeatureTogglesBar: React.FC<RuntimeFeatureTogglesBarProps> =
                         postLossCooldownSec: Number(e.target.value) || 900,
                       }))
                     }
-                    className="w-full bg-transparent font-mono-num font-bold text-[#F5F5F3] tabular-nums focus:outline-none"
+                    className="w-full bg-transparent font-mono-num font-bold text-[#F5F5F3] tabular-nums rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
                   />
                 </label>
               </div>
@@ -1621,7 +1621,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                   count: 1,
                 });
               }}
-              className="p-3.5 rounded-lg bg-[#10B981]/15 border border-[#10B981] text-[#10B981] hover:bg-[#10B981]/25 transition-all cursor-pointer text-center disabled:opacity-45 disabled:cursor-not-allowed"
+              className="p-3.5 rounded-lg bg-[#10B981]/15 border border-[#10B981] text-[#10B981] hover:bg-[#10B981]/25 active:scale-[0.98] transition-transform duration-75 disabled:active:scale-100 cursor-pointer text-center disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <div className="text-sm font-bold">
                 {telemetry.executionHalted ? 'HALTED · BET UP (YES)' : '🟢 BET UP (YES)'}
@@ -1644,7 +1644,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                   count: 1,
                 });
               }}
-              className="p-3.5 rounded-lg bg-[#EF4444]/15 border border-[#EF4444] text-[#EF4444] hover:bg-[#EF4444]/25 transition-all cursor-pointer text-center disabled:opacity-45 disabled:cursor-not-allowed"
+              className="p-3.5 rounded-lg bg-[#EF4444]/15 border border-[#EF4444] text-[#EF4444] hover:bg-[#EF4444]/25 active:scale-[0.98] transition-transform duration-75 disabled:active:scale-100 cursor-pointer text-center disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <div className="text-sm font-bold">
                 {telemetry.executionHalted ? 'HALTED · BET DOWN (NO)' : '🔴 BET DOWN (NO)'}
@@ -1675,7 +1675,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               disabled={submitting}
               data-testid={`${testIdPrefix}-action-buy-yes`}
               onClick={() => handleSelectActionMode('BUY_YES')}
-              className={`py-2 px-2 rounded text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`py-2 px-2 rounded text-xs font-medium border active:scale-[0.98] transition-transform duration-75 disabled:active:scale-100 cursor-pointer disabled:opacity-50 ${
                 actionMode === 'BUY_YES'
                   ? 'bg-[#10B981]/10 border-[#10B981] text-[#10B981]'
                   : 'bg-[#0D0D0C] border-[#242422] text-[#A1A09A] hover:text-[#F5F5F3]'
@@ -1689,7 +1689,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               disabled={submitting}
               data-testid={`${testIdPrefix}-action-buy-no`}
               onClick={() => handleSelectActionMode('BUY_NO')}
-              className={`py-2 px-2 rounded text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`py-2 px-2 rounded text-xs font-medium border active:scale-[0.98] transition-transform duration-75 disabled:active:scale-100 cursor-pointer disabled:opacity-50 ${
                 actionMode === 'BUY_NO'
                   ? 'bg-[#1C1C1A] border-[#F5F5F3] text-[#F5F5F3]'
                   : 'bg-[#0D0D0C] border-[#242422] text-[#A1A09A] hover:text-[#F5F5F3]'
@@ -1703,7 +1703,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               disabled={submitting}
               data-testid={`${testIdPrefix}-action-sell`}
               onClick={() => handleSelectActionMode('SELL_CLOSE')}
-              className={`py-2 px-2 rounded text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`py-2 px-2 rounded text-xs font-medium border active:scale-[0.98] transition-transform duration-75 disabled:active:scale-100 cursor-pointer disabled:opacity-50 ${
                 actionMode === 'SELL_CLOSE'
                   ? 'bg-[#1C1C1A] border-[#F5F5F3] text-[#F5F5F3]'
                   : 'bg-[#0D0D0C] border-[#242422] text-[#A1A09A] hover:text-[#F5F5F3]'
@@ -1763,7 +1763,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                 data-testid={`${testIdPrefix}-limit-cents-input`}
                 value={limitCents}
                 onChange={(e) => setLimitCents(e.target.value)}
-                className="w-full bg-transparent text-center font-mono-num tabular-nums text-base md:text-xs font-semibold text-[#F5F5F3] focus:outline-none"
+                className="w-full bg-transparent text-center font-mono-num tabular-nums text-base md:text-xs font-semibold text-[#F5F5F3] rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
               />
             </div>
 
@@ -1790,7 +1790,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
               }
               data-testid={`${testIdPrefix}-submit-btn`}
               title={telemetry.executionHaltReason || undefined}
-              className={`w-full py-2 px-3 rounded font-mono-num text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 ${
+              className={`w-full py-2 px-3 rounded font-mono-num text-xs font-semibold active:scale-[0.98] transition-transform duration-75 disabled:active:scale-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 ${
                 telemetry.executionHalted || (actionMode !== 'SELL_CLOSE' && !affordability.affordable)
                   ? 'bg-[#EF4444]/15 border border-[#EF4444]/50 text-[#FCA5A5]'
                   : permissions.canExecuteManualAndAutoOrders
@@ -2093,7 +2093,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                         takeProfitCents: clampIntegerInput(e.target.value, 55, 98, 82),
                       }))
                     }
-                    className="w-12 text-right bg-transparent font-bold text-[#10B981] focus:outline-none"
+                    className="w-12 text-right bg-transparent font-bold text-[#10B981] rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
                   />
                 </label>
 
@@ -2111,7 +2111,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                         stopLossCents: clampIntegerInput(e.target.value, 1, 95, 22),
                       }))
                     }
-                    className="w-12 text-right bg-transparent font-bold text-[#EF4444] focus:outline-none"
+                    className="w-12 text-right bg-transparent font-bold text-[#EF4444] rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70"
                   />
                 </label>
               </div>
@@ -2139,7 +2139,7 @@ export const ManualTradeTicketCard: React.FC<ManualTradeTicketCardProps> = ({
                   type="button"
                   data-testid={`${testIdPrefix}-apply-kelly-btn`}
                   onClick={() => setContractCount(kellyCalc.recommendedContracts)}
-                  className="px-2 py-1 rounded bg-[#1C1C1A] border border-[#10B981]/40 text-[#10B981] text-[10px] font-semibold cursor-pointer"
+                  className="px-2 py-1 rounded bg-[#1C1C1A] border border-[#10B981]/40 text-[#10B981] text-[10px] font-semibold active:scale-[0.98] transition-transform duration-75 cursor-pointer"
                 >
                   Apply {kellyCalc.recommendedContracts}x
                 </button>

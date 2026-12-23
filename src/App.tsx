@@ -5,7 +5,7 @@ import {
   motion,
   useReducedMotion,
 } from 'framer-motion';
-import { GitCompare } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, GitCompare, X } from 'lucide-react';
 import {
   ManualSpikeEventHistoryMap,
   projectSpikeMarkersToSparklineD3,
@@ -456,10 +456,13 @@ function AppGate() {
   const [showLaunchHero, setShowLaunchHero] = useState<boolean>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      const checkoutParam = params.get('checkout');
       if (
         params.get('autostart') === '1' ||
         params.has('view') ||
-        params.get('standalone') === '1'
+        params.get('standalone') === '1' ||
+        checkoutParam === 'success' ||
+        checkoutParam === 'canceled'
       ) {
         return false;
       }
@@ -2118,13 +2121,52 @@ function KryptDashboardApp({
     }
   };
 
+  const [checkoutBanner, setCheckoutBanner] = useState<{
+    status: 'success' | 'canceled';
+    plan: string | null;
+    planLabel: string | null;
+  } | null>(null);
+
   useEffect(() => {
-    if (cookieConsent !== 'unset') return;
-    const timer = window.setTimeout(() => {
-      handleUpdateCookieConsent('accepted');
-    }, 8000);
-    return () => window.clearTimeout(timer);
-  }, [cookieConsent]);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const status = params.get('checkout');
+      if (status !== 'success' && status !== 'canceled') return;
+
+      const rawPlan = params.get('plan')?.trim() || null;
+      const rawCycle = params.get('cycle')?.trim().toLowerCase() || null;
+      const planLabelMap: Record<string, string> = {
+        pro: 'Pro',
+        quant: 'Quant',
+        desk: 'Desk',
+        credits_250: '+250 AI Credits',
+        credits_1000: '+1,000 AI Credits',
+      };
+      const basePlanLabel = rawPlan
+        ? planLabelMap[rawPlan.toLowerCase()] ?? rawPlan.slice(0, 40)
+        : null;
+      const cycleSuffix =
+        rawCycle === 'annual' || rawCycle === 'monthly'
+          ? ` (${rawCycle})`
+          : '';
+      setCheckoutBanner({
+        status,
+        plan: rawPlan,
+        planLabel: basePlanLabel ? `${basePlanLabel}${cycleSuffix}` : null,
+      });
+
+      params.delete('checkout');
+      params.delete('plan');
+      params.delete('cycle');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${
+        nextSearch ? `?${nextSearch}` : ''
+      }${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', nextUrl);
+    } catch {
+      /* ignore URL/history restrictions in sandboxed environments */
+    }
+  }, []);
 
   useEffect(() => {
     const onNavigateEvent = (ev: Event) => {
@@ -3626,6 +3668,73 @@ function KryptDashboardApp({
           onOpenControlCenter={() => handleSelectView('Control Center')}
           onUnreadChange={setLiveChatUnreadCount}
         />
+
+        {checkoutBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="checkout-status-banner"
+            data-checkout-status={checkoutBanner.status}
+            data-checkout-plan={checkoutBanner.plan || undefined}
+            className={`shrink-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-2 border-b text-xs transition-colors ${
+              checkoutBanner.status === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-950 dark:bg-emerald-950/60 dark:border-emerald-500/35 dark:text-emerald-50'
+                : 'bg-amber-50 border-amber-200 text-amber-950 dark:bg-amber-950/50 dark:border-amber-500/35 dark:text-amber-50'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {checkoutBanner.status === 'success' ? (
+                <CheckCircle2
+                  className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+              ) : (
+                <AlertTriangle
+                  className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+              )}
+              <p className="min-w-0 leading-snug">
+                {checkoutBanner.status === 'success' ? (
+                  <>
+                    <span className="font-semibold">
+                      Thank you — checkout confirmed
+                      {checkoutBanner.planLabel
+                        ? ` for ${checkoutBanner.planLabel}`
+                        : ''}
+                      .
+                    </span>{' '}
+                    <span className="text-emerald-900/80 dark:text-emerald-100/80">
+                      Your plan access updates as soon as payment settles.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-semibold">
+                      Checkout canceled — no charge was made.
+                    </span>{' '}
+                    <span className="text-amber-900/80 dark:text-amber-100/80">
+                      You can upgrade or manage billing anytime.
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="checkout-status-dismiss-btn"
+              aria-label="Dismiss checkout status banner"
+              onClick={() => setCheckoutBanner(null)}
+              className={`shrink-0 inline-flex items-center justify-center rounded-md p-1 transition-colors cursor-pointer ${
+                checkoutBanner.status === 'success'
+                  ? 'text-emerald-800 hover:bg-emerald-200/70 dark:text-emerald-200 dark:hover:bg-emerald-800/60'
+                  : 'text-amber-800 hover:bg-amber-200/70 dark:text-amber-200 dark:hover:bg-amber-800/60'
+              }`}
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         <main
           id="main-content"
@@ -16769,14 +16878,14 @@ function KryptDashboardApp({
 
           {/* Global notifications are rendered by ToastProvider (4s auto-dismiss) and DynamicIsland */}
 
-          {/* Compact, Auto-Hiding Bottom-Right Cookie Consent Toast */}
+          {/* Compact Bottom-Right Cookie Consent Toast (requires explicit user choice) */}
           {cookieConsent === 'unset' && (
             <aside
               aria-label="Cookie Consent Toast"
               data-testid="cookie-consent-banner"
-              className="fixed bottom-3 right-3 z-50 max-w-sm px-3 py-2 rounded-lg bg-[#141413]/95 border border-[#242422] font-mono-num text-[11px] text-[#F5F5F3] flex items-center justify-between gap-2.5 shadow-lg"
+              className="fixed bottom-3 right-3 z-50 max-w-[calc(100vw-1.5rem)] sm:max-w-md px-3 py-2 rounded-lg bg-[#141413]/95 border border-[#242422] font-mono-num text-[11px] text-[#F5F5F3] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shadow-lg"
             >
-              <span className="text-[#A1A09A] truncate">
+              <span className="text-[#A1A09A] min-w-0">
                 Cookies &amp; 18+ notice · Zero 3P ads
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -16790,6 +16899,17 @@ function KryptDashboardApp({
                   className="px-2 py-0.5 rounded bg-[#10B981] text-[#04120a] font-bold hover:bg-[#059669] cursor-pointer transition-colors"
                 >
                   Accept
+                </button>
+                <button
+                  type="button"
+                  data-testid="cookie-consent-reject-btn"
+                  aria-label="Reject non-essential cookies (essential only)"
+                  onClick={() => {
+                    handleUpdateCookieConsent('rejected');
+                  }}
+                  className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-medium hover:bg-[var(--bg-input)] cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  Essential Only
                 </button>
                 <button
                   type="button"

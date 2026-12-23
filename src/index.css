@@ -22,6 +22,12 @@
     --accent-loss: #EF4444;
     --accent-negative: #EF4444;
     --visual-viewport-kb-offset: 0px;
+    /* Refined 2026 luxury palette (non-breaking additive tokens) */
+    --quorum-luxury-gold: #c8a24b;
+    --quorum-luxury-ivory: #f5f1e8;
+    --quorum-luxury-forest: #0f2e26;
+    --quorum-luxury-oxblood: #4a1723;
+    --quorum-luxury-obsidian: #090a0b;
   }
 
   /* Complete contrast-checked token pairs — Light Mode (>= 4.5:1 WCAG AA) */
@@ -161,6 +167,52 @@ html.light [class*="text-[#F8FAFC]"],
 html.light [class*="text-[#E2E8F0]"],
 html.light [class*="text-[#E9D5FF]"] {
   color: var(--text-primary) !important;
+}
+
+/* Preserve white text on solid colored button/badge fills (and nested .text-white spans) in Light Mode */
+:is(:root[data-theme="light"], html.light) :is(
+  .bg-emerald-600, .bg-emerald-700, .bg-emerald-800,
+  .bg-red-600, .bg-red-700, .bg-red-800,
+  .bg-rose-600, .bg-rose-700, .bg-rose-800,
+  .bg-violet-600, .bg-violet-700, .bg-violet-800,
+  .bg-cyan-600, .bg-cyan-700, .bg-cyan-800,
+  .bg-indigo-600, .bg-indigo-700, .bg-indigo-800,
+  .bg-blue-600, .bg-blue-700, .bg-blue-800,
+  .bg-amber-600, .bg-amber-700, .bg-amber-800,
+  .bg-purple-600, .bg-purple-700, .bg-purple-800,
+  .bg-green-600, .bg-green-700, .bg-green-800,
+  .bg-teal-600, .bg-teal-700, .bg-teal-800,
+  .bg-sky-600, .bg-sky-700, .bg-sky-800,
+  .bg-fuchsia-600, .bg-fuchsia-700, .bg-fuchsia-800,
+  .bg-pink-600, .bg-pink-700, .bg-pink-800,
+  .bg-orange-600, .bg-orange-700, .bg-orange-800,
+  [class~="bg-[#EF4444]"],
+  [class~="bg-[#A855F7]"],
+  [class~="bg-[#9333EA]"],
+  [class~="bg-[#8B5CF6]"]
+).text-white,
+:is(:root[data-theme="light"], html.light) :is(
+  .bg-emerald-600, .bg-emerald-700, .bg-emerald-800,
+  .bg-red-600, .bg-red-700, .bg-red-800,
+  .bg-rose-600, .bg-rose-700, .bg-rose-800,
+  .bg-violet-600, .bg-violet-700, .bg-violet-800,
+  .bg-cyan-600, .bg-cyan-700, .bg-cyan-800,
+  .bg-indigo-600, .bg-indigo-700, .bg-indigo-800,
+  .bg-blue-600, .bg-blue-700, .bg-blue-800,
+  .bg-amber-600, .bg-amber-700, .bg-amber-800,
+  .bg-purple-600, .bg-purple-700, .bg-purple-800,
+  .bg-green-600, .bg-green-700, .bg-green-800,
+  .bg-teal-600, .bg-teal-700, .bg-teal-800,
+  .bg-sky-600, .bg-sky-700, .bg-sky-800,
+  .bg-fuchsia-600, .bg-fuchsia-700, .bg-fuchsia-800,
+  .bg-pink-600, .bg-pink-700, .bg-pink-800,
+  .bg-orange-600, .bg-orange-700, .bg-orange-800,
+  [class~="bg-[#EF4444]"],
+  [class~="bg-[#A855F7]"],
+  [class~="bg-[#9333EA]"],
+  [class~="bg-[#8B5CF6]"]
+) .text-white {
+  color: #FFFFFF !important;
 }
 
 :root[data-theme="light"] [class*="text-[#A1A09A]"],
@@ -504,7 +556,11 @@ html.light .krypt-card-hi {
 .tc-regime-legend-item:focus-visible,
 .tc-regime-legend-item[data-hovered="true"] {
   z-index: 2;
-  outline: none;
+}
+
+.tc-regime-legend-item:focus-visible {
+  outline: 2px solid var(--accent-positive, #10B981);
+  outline-offset: 2px;
 }
 
 .tc-regime-legend-swatch {
@@ -1313,7 +1369,7 @@ html.light .topbar-upgrade-pill:hover {
   opacity: var(--oflow-border-opacity, 0.65);
   background: conic-gradient(
     from var(--oflow-border-angle),
-    var(--oflow-gradient-stops, #00F59B 0deg, #22D3EE 120deg, #8B5CF6 240deg, #00F59B 360deg)
+    var(--oflow-gradient-stops, #0f2e26 0deg, #10b981 120deg, #475569 240deg, #0f2e26 360deg)
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -1336,7 +1392,7 @@ html.light .topbar-upgrade-pill:hover {
   padding: calc(var(--oflow-border-width, 1.5px) + 1px);
   background: conic-gradient(
     from var(--oflow-border-angle),
-    var(--oflow-gradient-stops, #00F59B 0deg, #22D3EE 120deg, #8B5CF6 240deg, #00F59B 360deg)
+    var(--oflow-gradient-stops, #0f2e26 0deg, #10b981 120deg, #475569 240deg, #0f2e26 360deg)
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -2540,19 +2596,18 @@ html.light .topbar-upgrade-pill:hover {
 [data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-active[data-preset-gradient-shift="true"] {
   background-image: linear-gradient(
     90deg,
-    rgba(0, 229, 255, 0.48) 0%,
-    rgba(251, 191, 36, 0.56) 36%,
-    rgba(255, 92, 141, 0.66) 68%,
-    rgba(217, 70, 239, 0.58) 86%,
-    rgba(0, 229, 255, 0.48) 100%
+    #090a0b 0%,
+    #0f2e26 32%,
+    #065f46 58%,
+    #334155 82%,
+    #090a0b 100%
   );
   background-size: 240% 100%;
-  border-color: #ff7aa8;
-  color: #fff5f8;
+  border-color: #10b981;
+  color: #f5f1e8;
   box-shadow:
-    0 0 8px rgba(255, 92, 141, 0.85),
-    0 0 4px rgba(251, 191, 36, 0.65),
-    inset 0 0 3px rgba(255, 255, 255, 0.55);
+    0 0 6px rgba(16, 185, 129, 0.42),
+    inset 0 0 3px rgba(245, 241, 232, 0.24);
 }
 
 [data-testid^="council-3d-hud-pill-"] .council-sla-volume-preset-btn-peak-shift {
@@ -3457,6 +3512,65 @@ html.theme-light .quorum-pnl-delta-loss {
   .quorum-pnl-card-glow-win,
   .quorum-pnl-card-glow-loss {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   Quorum Tactile Feedback & Shimmer Skeleton Utilities (Dark & Light Mode)
+   ========================================================================== */
+.quorum-pressable {
+  transition: transform 80ms ease;
+}
+
+.quorum-pressable:active {
+  transform: scale(0.98);
+}
+
+@keyframes quorumSkeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.quorum-skeleton {
+  background-color: var(--bg-elevated, #1C1C1A);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(245, 241, 232, 0.06) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200% 100%;
+  animation: quorumSkeletonShimmer 1.6s ease-in-out infinite;
+}
+
+:root[data-theme="light"] .quorum-skeleton,
+html.light .quorum-skeleton,
+html.theme-light .quorum-skeleton {
+  background-color: var(--bg-elevated, #F3F2EE);
+  background-image: linear-gradient(
+    90deg,
+    rgba(20, 20, 19, 0) 0%,
+    rgba(20, 20, 19, 0.07) 50%,
+    rgba(20, 20, 19, 0) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quorum-pressable {
+    transition: none;
+  }
+
+  .quorum-pressable:active {
+    transform: none;
+  }
+
+  .quorum-skeleton {
+    animation: none;
+    background-image: none;
   }
 }
 

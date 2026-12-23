@@ -804,9 +804,12 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
         >
           {/* YES Segments (Left side, Emerald shades) */}
           {yesCoalitionPersonas.map((p, idx) => (
-            <div
+            <button
               key={`yes-seg-${p.personaId}`}
+              type="button"
               data-testid={`team-sync-tug-segment-${p.personaId}`}
+              aria-pressed={focusedPersonaId === p.personaId}
+              aria-label={`${p.personaId} (YES): ${p.weightedInfluencePct.toFixed(1)}% influence (${p.rawWeight.toFixed(1)}x weight)`}
               title={`${p.personaId} (YES): ${p.weightedInfluencePct.toFixed(1)}% influence (${p.rawWeight.toFixed(1)}x weight)`}
               style={{
                 width: `${p.weightedInfluencePct}%`,
@@ -817,19 +820,22 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                   curr === p.personaId ? null : p.personaId
                 )
               }
-              className="h-full border-r border-[#0D0D0C]/50 flex items-center justify-center px-1.5 text-[10px] font-semibold text-[#04120a] truncate transition-all cursor-pointer hover:opacity-90"
+              className="h-full border-r border-[#0D0D0C]/50 flex items-center justify-center px-1.5 text-[10px] font-semibold text-[#04120a] truncate transition-all cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F5F5F3]"
             >
               {p.weightedInfluencePct >= 9
                 ? `${p.personaId} ${p.weightedInfluencePct.toFixed(0)}%`
                 : ''}
-            </div>
+            </button>
           ))}
 
           {/* NO Segments (Right side, Crimson shades) */}
           {noCoalitionPersonas.map((p, idx) => (
-            <div
+            <button
               key={`no-seg-${p.personaId}`}
+              type="button"
               data-testid={`team-sync-tug-segment-${p.personaId}`}
+              aria-pressed={focusedPersonaId === p.personaId}
+              aria-label={`${p.personaId} (NO VETO): ${p.weightedInfluencePct.toFixed(1)}% influence (${p.rawWeight.toFixed(1)}x weight)`}
               title={`${p.personaId} (NO VETO): ${p.weightedInfluencePct.toFixed(1)}% influence (${p.rawWeight.toFixed(1)}x weight)`}
               style={{
                 width: `${p.weightedInfluencePct}%`,
@@ -840,12 +846,12 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                   curr === p.personaId ? null : p.personaId
                 )
               }
-              className="h-full border-l border-[#0D0D0C]/50 flex items-center justify-center px-1.5 text-[10px] font-semibold text-white truncate transition-all cursor-pointer hover:opacity-90"
+              className="h-full border-l border-[#0D0D0C]/50 flex items-center justify-center px-1.5 text-[10px] font-semibold text-white truncate transition-all cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F5F5F3]"
             >
               {p.weightedInfluencePct >= 9
                 ? `${p.personaId} ${p.weightedInfluencePct.toFixed(0)}%`
                 : ''}
-            </div>
+            </button>
           ))}
 
           {/* 50.0% Quorum Centerline Marker */}
@@ -1183,12 +1189,35 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                     <tr
                       key={item.personaId}
                       data-testid={`team-sync-persona-row-${item.personaId}`}
-                      onClick={() =>
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isFocused}
+                      aria-label={`Focus ${item.personaId} (${item.enabled ? item.vote : 'MUTED'}, ${item.weightedInfluencePct.toFixed(1)}% influence)`}
+                      onClick={(e) => {
+                        const target = e.target as Element | null;
+                        if (
+                          target?.closest?.(
+                            'button, select, input, [data-stop-row-click]'
+                          )
+                        ) {
+                          return;
+                        }
                         setFocusedPersonaId((curr) =>
                           curr === item.personaId ? null : item.personaId
-                        )
-                      }
-                      className={`transition-colors cursor-pointer ${
+                        );
+                      }}
+                      onKeyDown={(e) => {
+                        if (
+                          e.target === e.currentTarget &&
+                          (e.key === 'Enter' || e.key === ' ')
+                        ) {
+                          e.preventDefault();
+                          setFocusedPersonaId((curr) =>
+                            curr === item.personaId ? null : item.personaId
+                          );
+                        }
+                      }}
+                      className={`transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/80 ${
                         isFocused
                           ? 'bg-[var(--bg-elevated)]'
                           : 'hover:bg-[var(--bg-elevated)]/60'
@@ -1229,10 +1258,7 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                       </td>
 
                       {/* Model Selector & Performance Score */}
-                      <td
-                        className="py-2 px-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <td className="py-2 px-1" data-stop-row-click="">
                         <select
                           aria-label={`${item.personaId} assigned model`}
                           data-testid={`team-sync-model-select-${item.personaId}`}
@@ -1292,7 +1318,7 @@ export const TeamSyncView: React.FC<TeamSyncViewProps> = ({
                       {/* Weight Slider */}
                       <td
                         className="py-2 px-1.5 whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
+                        data-stop-row-click=""
                       >
                         <div className="flex items-center gap-1">
                           <input

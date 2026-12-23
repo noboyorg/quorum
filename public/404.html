@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, follow" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0D0D0C" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)" />
+    <title>404 – Page Not Found | QUORUM</title>
+    <meta
+      name="description"
+      content="The requested QUORUM route could not be found. Return to the QUORUM terminal or open the dashboard."
+    />
+    <link rel="canonical" href="https://quorums.ai.studio/404.html" />
+    <link rel="icon" type="image/svg+xml" href="/quorum-icon.svg?v=2" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <style>
+      :root {
+        --bg-canvas: #0d0d0c;
+        --bg-card: #141413;
+        --bg-elevated: #1c1c1a;
+        --border-subtle: #242422;
+        --border-strong: #333330;
+        --text-primary: #f5f5f3;
+        --text-secondary: #a1a09a;
+        --text-muted: #8e8d86;
+        --accent: #10b981;
+        --accent-hover: #34d399;
+        --accent-ink: #04120a;
+        --accent-text: #34d399;
+        --accent-soft: rgba(16, 185, 129, 0.12);
+        --accent-border: rgba(16, 185, 129, 0.32);
+        --focus-ring: #34d399;
+        --grid-line: rgba(245, 245, 243, 0.035);
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg-canvas: #faf9f5;
+          --bg-card: #ffffff;
+          --bg-elevated: #f3f2ee;
+          --border-subtle: #e5e4df;
+          --border-strong: #c9c8c1;
+          --text-primary: #141413;
+          --text-secondary: #575652;
+          --text-muted: #575652;
+          --accent: #047857;
+          --accent-hover: #065f46;
+          --accent-ink: #ffffff;
+          --accent-text: #047857;
+          --accent-soft: rgba(4, 120, 87, 0.08);
+          --accent-border: rgba(4, 120, 87, 0.28);
+          --focus-ring: #047857;
+          --grid-line: rgba(20, 20, 19, 0.04);
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        width: 100%;
+        overflow-x: hidden;
+        background-color: var(--bg-canvas);
+        background-image:
+          linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+        background-size: 40px 40px;
+        color: var(--text-primary);
+        font-family:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          Roboto, "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding:
+          max(1.25rem, env(safe-area-inset-top))
+          max(1rem, env(safe-area-inset-right))
+          max(1.25rem, env(safe-area-inset-bottom))
+          max(1rem, env(safe-area-inset-left));
+      }
+
+      .quorum-shell {
+        width: 100%;
+        max-width: 34rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+
+      .quorum-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0 0.125rem;
+      }
+
+      .quorum-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.625rem;
+        color: var(--text-primary);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 0.9375rem;
+        letter-spacing: 0.14em;
+        border-radius: 6px;
+      }
+
+      .quorum-brand-mark {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+        display: block;
+      }
+
+      .quorum-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.25rem 0.625rem;
+        border-radius: 9999px;
+        background-color: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent-text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      .quorum-card {
+        width: 100%;
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        padding: clamp(1.5rem, 5vw, 2.5rem);
+      }
+
+      .quorum-code {
+        margin: 0 0 0.5rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: clamp(3rem, 11vw, 4.75rem);
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-primary);
+      }
+
+      .quorum-heading {
+        margin: 0 0 0.75rem;
+        font-size: clamp(1.25rem, 4vw, 1.625rem);
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+
+      .quorum-copy {
+        margin: 0 0 1.75rem;
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--text-secondary);
+        max-width: 44ch;
+      }
+
+      .quorum-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+
+      .quorum-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0.6875rem 1.25rem;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.2;
+        text-decoration: none;
+        text-align: center;
+        border: 1px solid transparent;
+        transition:
+          background-color 140ms ease,
+          border-color 140ms ease,
+          color 140ms ease,
+          transform 80ms ease;
+      }
+
+      .quorum-btn:active {
+        transform: scale(0.985);
+      }
+
+      .quorum-btn-primary {
+        background-color: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .quorum-btn-primary:hover {
+        background-color: var(--accent-hover);
+      }
+
+      .quorum-btn-secondary {
+        background-color: var(--bg-elevated);
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+
+      .quorum-btn-secondary:hover {
+        border-color: var(--accent);
+        color: var(--accent-text);
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      .quorum-divider {
+        height: 1px;
+        background-color: var(--border-subtle);
+        margin: 1.75rem 0 1rem;
+        border: 0;
+      }
+
+      .quorum-meta {
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.75rem;
+        line-height: 1.5;
+        color: var(--text-muted);
+      }
+
+      .quorum-meta a {
+        color: var(--text-secondary);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        border-radius: 4px;
+      }
+
+      .quorum-meta a:hover {
+        color: var(--accent-text);
+      }
+
+      @media (max-width: 480px) {
+        .quorum-actions {
+          flex-direction: column;
+        }
+
+        .quorum-btn {
+          width: 100%;
+        }
+
+        .quorum-header {
+          flex-wrap: wrap;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .quorum-btn {
+          transition: none;
+        }
+
+        .quorum-btn:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="quorum-shell" aria-labelledby="quorum-404-title">
+      <header class="quorum-header">
+        <a class="quorum-brand" href="/" aria-label="QUORUM Home">
+          <svg
+            class="quorum-brand-mark"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 64 64"
+            width="28"
+            height="28"
+            aria-hidden="true"
+          >
+            <rect width="64" height="64" rx="14" fill="#0A0A09" stroke="#242422" stroke-width="2" />
+            <circle cx="31" cy="30" r="15.5" fill="none" stroke="#10B981" stroke-width="6" />
+            <path d="M39.5 38.5 L49.5 48.5" stroke="#F5F5F3" stroke-width="6" stroke-linecap="round" />
+          </svg>
+          <span>QUORUM</span>
+        </a>
+        <span class="quorum-status-pill">HTTP 404</span>
+      </header>
+
+      <section class="quorum-card">
+        <p class="quorum-code" aria-hidden="true">404</p>
+        <h1 id="quorum-404-title" class="quorum-heading">Route not found</h1>
+        <p class="quorum-copy">
+          The page or terminal link you opened does not exist or may have moved.
+          Head back to the QUORUM terminal or jump straight into your dashboard.
+        </p>
+
+        <nav class="quorum-actions" aria-label="Recovery navigation">
+          <a class="quorum-btn quorum-btn-primary" href="/">Return to QUORUM Terminal</a>
+          <a class="quorum-btn quorum-btn-secondary" href="/?view=Dashboard">Open Dashboard</a>
+        </nav>
+
+        <hr class="quorum-divider" />
+
+        <p class="quorum-meta">
+          <a href="https://quorums.ai.studio/">quorums.ai.studio</a>
+          <span>Need help? <a href="mailto:support@quorums.ai.studio">support@quorums.ai.studio</a></span>
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
