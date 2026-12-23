@@ -176,14 +176,16 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
           <div>
             <h1 className="text-lg font-semibold text-[#F5F5F3] tracking-tight flex flex-wrap items-center gap-x-1">
               <span>Settled journal ({telemetry.settledTotalTrades} Fills ·</span>
-              <LivePnlTicker
-                value={telemetry.settledRealizedPnlUsd}
-                variant="inline"
-                showFloatingDelta
-                dataTestId="history-settled-pnl-ticker"
-                className="font-semibold"
-              />
-              <span>)</span>
+              <span className="inline-flex items-baseline whitespace-nowrap">
+                <LivePnlTicker
+                  value={telemetry.settledRealizedPnlUsd}
+                  variant="inline"
+                  showFloatingDelta
+                  dataTestId="history-settled-pnl-ticker"
+                  className="font-semibold"
+                />
+                <span>)</span>
+              </span>
             </h1>
             <p className="text-xs text-[#A1A09A]">
               Realized contract settlements ({telemetry.settledWins}W / {telemetry.settledLosses}L ·{' '}

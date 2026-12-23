@@ -1557,12 +1557,12 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     stripeLinkAutopilot: (
       process.env.STRIPE_LINK_AUTOPILOT ||
       process.env.VITE_STRIPE_LINK_AUTOPILOT ||
-      ''
+      DEFAULT_WHOP_CHECKOUT_LINKS.quant
     ).trim(),
     stripeLinkLifetime: (
       process.env.STRIPE_LINK_LIFETIME ||
       process.env.VITE_STRIPE_LINK_LIFETIME ||
-      ''
+      DEFAULT_WHOP_CHECKOUT_LINKS.desk
     ).trim(),
     stripeLinkCredits: (
       process.env.STRIPE_LINK_CREDITS ||
