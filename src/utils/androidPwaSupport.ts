@@ -209,6 +209,35 @@ export function triggerAndroidHapticIfAvailable(
   return false;
 }
 
+export const PLAY_STORE_PACKAGE_ID = 'com.quorum.terminal';
+export const SUGGESTED_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.quorum.terminal';
+
+export type DownloadAppPrimaryAction = 'play-store' | 'app-store' | 'open-modal';
+
+export interface ResolveDownloadAppPrimaryActionInput {
+  readonly platform: MobileInstallPlatform;
+  readonly playStoreUrl?: string | null;
+  readonly appStoreUrl?: string | null;
+}
+
+export function resolveDownloadAppPrimaryAction(
+  input: ResolveDownloadAppPrimaryActionInput
+): DownloadAppPrimaryAction {
+  const isAndroid =
+    input.platform === 'android-native-prompt' ||
+    input.platform === 'android-browser-guide';
+  const isIOS = input.platform === 'ios-safari-guide';
+
+  if (isAndroid && sanitizeHttpsStoreUrl(input.playStoreUrl)) {
+    return 'play-store';
+  }
+  if (isIOS && sanitizeHttpsStoreUrl(input.appStoreUrl)) {
+    return 'app-store';
+  }
+  return 'open-modal';
+}
+
 export interface MobileStoreUrls {
   readonly playStoreUrl: string | null;
   readonly appStoreUrl: string | null;

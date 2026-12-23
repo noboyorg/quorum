@@ -1,14 +1,19 @@
-# QUORUM Mobile Release Guide (Android & iOS)
+# QUORUM Mobile Release Guide (Android First, Then iOS)
 
-Step-by-step instructions to package, sign, and publish **QUORUM v3.4** to Google Play (`.aab`) and the Apple App Store (`.ipa`).
+Step-by-step instructions to ship **QUORUM v3.4** **Google Play Store first** (`.aab`, primary release path), followed by the **Apple App Store** (`.ipa`, Step 2).
 
-> **Important — Package / Bundle ID Alignment**
+> **Package / Bundle ID Alignment — All Aligned to `com.quorum.terminal`**
 >
-> This repository contains **two** Android packaging paths:
-> - **Existing native Kotlin WebView project (`android/`)**: `applicationId = "com.quorum.terminal"`, `namespace = "com.quorum.terminal"`, `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 30400`, `versionName = "3.4.0"`. It loads `https://quorums.ai.studio/` and matches `public/manifest.json` (`related_applications`) and `public/.well-known/assetlinks.json`.
-> - **Capacitor config (`capacitor.config.ts`)**: `appId: 'ai.quorum.terminal'`, `appName: 'QUORUM'`, `webDir: 'dist'`.
+> All repository configs are now aligned to **`com.quorum.terminal`**:
+> - `android/app/build.gradle.kts` (`applicationId = "com.quorum.terminal"`, `namespace = "com.quorum.terminal"`, `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`, `versionCode = 30400`, `versionName = "3.4.0"`)
+> - `capacitor.config.ts` (`appId: 'com.quorum.terminal'`, `appName: 'QUORUM'`, `webDir: 'dist'`)
+> - `public/manifest.json` (`related_applications`)
+> - `public/.well-known/assetlinks.json`
 >
-> Google Play permanently locks an app's `applicationId` after the first upload. Decide on **one canonical ID** (`com.quorum.terminal` or `ai.quorum.terminal`) before your first store submission, and update `capacitor.config.ts`, `android/app/build.gradle.kts`, `public/manifest.json`, and `public/.well-known/assetlinks.json` to match. Do **not** run `npx cap add android` while the standalone Kotlin `android/` directory is still in place unless you move/back it up first.
+> **Reminders before upload:**
+> - Google Play permanently locks an app's `applicationId` (`com.quorum.terminal`) after the first upload.
+> - Replace the placeholder all-zero SHA-256 fingerprint in `public/.well-known/assetlinks.json` with your **Google Play App Signing** SHA-256 after enabling Play App Signing in Play Console.
+> - Do **not** run `npx cap add android` while the standalone Kotlin `android/` directory is still in place unless you move/back it up first.
 
 ---
 
@@ -31,16 +36,37 @@ Verify before packaging:
 
 ---
 
-## 1. Signed Android `.aab` (Google Play Store)
+## 1. Step 1 (Primary) — Google Play Store (`com.quorum.terminal`)
+
+End-to-end Play-Store-first rollout sequence:
+1. Export / open the standalone Google AI Studio Kotlin project (`android/`).
+2. Generate your upload keystore, configure release signing, and build a signed `.aab`.
+3. Upload `app-release.aab` to **Google Play Console** (Internal testing → Production) and copy the Play App Signing SHA-256 into `public/.well-known/assetlinks.json`.
+4. Once the listing is live, set `VITE_PLAY_STORE_URL="https://play.google.com/store/apps/details?id=com.quorum.terminal"` in your production environment.
+5. **Republish `quorums.ai.studio`** so the web app's **Download App** modal opens the live Play Store listing directly on Android.
 
 ### Prerequisites
 - **JDK 17** (`java -version`)
 - **Android Studio** (Ladybug or newer) with **Android SDK 35** and Build-Tools installed
 - **Google Play Console** developer account
 
-### Path A — Capacitor Bundled Build (Recommended for New `ai.quorum.terminal` Packaging)
+### Path A (Primary) — Standalone Google AI Studio Kotlin Android Project (`android/`)
 
-If you want to ship the bundled `dist/` web assets with Capacitor instead of the standalone WebView wrapper, back up/move the existing `android/` folder first:
+The repo already includes a ready-to-build Kotlin Android Studio project (`android/README.md`) with `applicationId = "com.quorum.terminal"` targeting `https://quorums.ai.studio/` with Material 3 dark theme, Android 12+ SplashScreen, WebGL/audio hardware acceleration, Chrome Custom Tabs for Stripe/OAuth, scoped `RECORD_AUDIO` mic bridge for Gemini Live Voice, haptics, and App Links:
+
+```bash
+cd android
+
+# Debug APK for device/emulator testing (macOS/Linux)
+./gradlew assembleDebug
+
+# Debug APK (Windows PowerShell)
+.\gradlew.bat assembleDebug
+```
+
+### Path B (Optional) — Capacitor Bundled Build (`com.quorum.terminal`)
+
+If you later want to ship bundled `dist/` web assets with Capacitor instead of the standalone Kotlin WebView wrapper, back up/move the existing `android/` folder first:
 
 ```bash
 # 1. Preserve the existing standalone Kotlin WebView wrapper
@@ -64,20 +90,6 @@ npx cap sync android
 ```
 
 *(Note: when shipping bundled assets offline, ensure API requests target your HTTPS production backend base URL and CORS is configured — `/api/*` relative paths only resolve against a server origin unless proxied or configured with `VITE_*` API origin.)*
-
-### Path B — Existing Native Kotlin Android Project (`android/`)
-
-The repo already includes a ready-to-build Kotlin Android Studio project (`android/README.md`) targeting `https://quorums.ai.studio/` with Material 3 dark theme, Android 12+ SplashScreen, WebGL/audio hardware acceleration, Chrome Custom Tabs for Stripe/OAuth, scoped `RECORD_AUDIO` mic bridge for Gemini Live Voice, haptics, and App Links:
-
-```bash
-cd android
-
-# Debug APK for device/emulator testing (macOS/Linux)
-./gradlew assembleDebug
-
-# Debug APK (Windows PowerShell)
-.\gradlew.bat assembleDebug
-```
 
 ### Generate & Protect Your Upload Keystore
 
@@ -173,11 +185,11 @@ jarsigner -verify -verbose -certs android/app/build/outputs/bundle/release/app-r
 - Upload `app-release.aab` to **Internal testing** first, then promote to Closed/Open/Production.
 - Enable **Play App Signing** and copy the Play App Signing SHA-256 into `public/.well-known/assetlinks.json`.
 - Complete **App content** forms: Privacy Policy URL, Data Safety (auth/email/audio/non-custodial broker connection), Financial Features declaration (paper simulator + user-connected third-party exchange API), and Content Rating.
-- Set `VITE_PLAY_STORE_URL` in your production web build once the listing is live so the app's **Download App** modal opens Google Play directly on Android.
+- Set `VITE_PLAY_STORE_URL` (e.g. `https://play.google.com/store/apps/details?id=com.quorum.terminal`) in your production environment once the listing is live, then **republish `quorums.ai.studio`** so the app's **Download App** modal opens Google Play directly on Android.
 
 ---
 
-## 2. Signed iOS `.ipa` (Apple App Store)
+## 2. Step 2 — Apple App Store (`.ipa`, iOS)
 
 ### Prerequisites
 - **macOS** with **Xcode 16+** and Command Line Tools (`xcode-select --install`)
@@ -207,7 +219,7 @@ npx cap open ios
 
 ### Configure Signing, Capabilities & Icons in Xcode
 1. Select the **App** target → **Signing & Capabilities**.
-2. Check **Automatically manage signing**, choose your **Team**, and verify **Bundle Identifier** is `ai.quorum.terminal` (must match `capacitor.config.ts`).
+2. Check **Automatically manage signing**, choose your **Team**, and verify **Bundle Identifier** is `com.quorum.terminal` (must match `capacitor.config.ts`).
 3. Verify **Display Name** is `QUORUM`, **Version** is `3.4.0`, and **Build** increments on every upload.
 4. Set App Icon (`AppIcon` asset catalog, 1024×1024 opaque PNG with no alpha) and dark launch background (`#050807`).
 5. In `ios/App/App/Info.plist`:

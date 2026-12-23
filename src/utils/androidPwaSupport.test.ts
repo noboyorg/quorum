@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import {
+  PLAY_STORE_PACKAGE_ID,
   QUORUM_ANDROID_APP_CONFIG,
+  SUGGESTED_PLAY_STORE_URL,
   detectMobileInstallPlatform,
   resolveAndroidBottomNavTabs,
   resolveAndroidInstallButtonCopy,
+  resolveDownloadAppPrimaryAction,
   resolveOfflineBannerState,
   shouldHideInstallTrigger,
 } from './androidPwaSupport';
@@ -115,4 +118,118 @@ test('Android ZIP packager produces valid PKZIP archive with expected CRC-32 and
   );
   assert.ok(fs.existsSync(staticZipPath), 'Prebuilt Android ZIP missing in public/downloads/');
   assert.ok(fs.statSync(staticZipPath).size > 5000);
+});
+
+test('Play Store constants match Android applicationId and canonical listing URL', () => {
+  assert.equal(PLAY_STORE_PACKAGE_ID, 'com.quorum.terminal');
+  assert.equal(PLAY_STORE_PACKAGE_ID, QUORUM_ANDROID_APP_CONFIG.applicationId);
+  assert.equal(
+    SUGGESTED_PLAY_STORE_URL,
+    'https://play.google.com/store/apps/details?id=com.quorum.terminal'
+  );
+});
+
+test('resolveDownloadAppPrimaryAction prioritizes live HTTPS store URLs and falls back to open-modal', () => {
+  const livePlay = SUGGESTED_PLAY_STORE_URL;
+  const liveAppStore = 'https://apps.apple.com/app/quorum-terminal/id1234567890';
+
+  // Android with live Play Store -> play-store (prioritized even if appStoreUrl is also set)
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'android-browser-guide',
+      playStoreUrl: livePlay,
+      appStoreUrl: liveAppStore,
+    }),
+    'play-store'
+  );
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'android-native-prompt',
+      playStoreUrl: livePlay,
+      appStoreUrl: null,
+    }),
+    'play-store'
+  );
+
+  // Android unset -> open-modal
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'android-browser-guide',
+      playStoreUrl: null,
+      appStoreUrl: liveAppStore,
+    }),
+    'open-modal'
+  );
+
+  // iOS with live App Store -> app-store
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'ios-safari-guide',
+      playStoreUrl: livePlay,
+      appStoreUrl: liveAppStore,
+    }),
+    'app-store'
+  );
+
+  // iOS unset -> open-modal
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'ios-safari-guide',
+      playStoreUrl: livePlay,
+      appStoreUrl: undefined,
+    }),
+    'open-modal'
+  );
+
+  // Desktop -> open-modal even when store URLs are configured
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'desktop-android-hub',
+      playStoreUrl: livePlay,
+      appStoreUrl: liveAppStore,
+    }),
+    'open-modal'
+  );
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'desktop-native-prompt',
+      playStoreUrl: livePlay,
+      appStoreUrl: liveAppStore,
+    }),
+    'open-modal'
+  );
+
+  // Non-HTTPS or malformed store URLs rejected -> open-modal
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'android-browser-guide',
+      playStoreUrl: 'http://play.google.com/store/apps/details?id=com.quorum.terminal',
+      appStoreUrl: null,
+    }),
+    'open-modal'
+  );
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'ios-safari-guide',
+      playStoreUrl: null,
+      appStoreUrl: 'http://apps.apple.com/app/id123',
+    }),
+    'open-modal'
+  );
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'android-browser-guide',
+      playStoreUrl: 'javascript:alert(1)',
+      appStoreUrl: null,
+    }),
+    'open-modal'
+  );
+  assert.equal(
+    resolveDownloadAppPrimaryAction({
+      platform: 'android-browser-guide',
+      playStoreUrl: '   ',
+      appStoreUrl: null,
+    }),
+    'open-modal'
+  );
 });

@@ -189,10 +189,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     activeTab === 'download'
       ? `${QUORUM_ANDROID_APP_CONFIG.applicationId} · v${QUORUM_ANDROID_APP_CONFIG.versionName}`
       : isIOS
-        ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · iPhone & iPad`
+        ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · iPhone & iPad (iOS)`
         : isAndroid
-          ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Android App & PWA`
-          : `v${QUORUM_ANDROID_APP_CONFIG.versionName} · iOS, Android & Desktop PWA`;
+          ? `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Google Play (Primary) & PWA`
+          : `v${QUORUM_ANDROID_APP_CONFIG.versionName} · Google Play (Primary) & iOS`;
 
   const displayHost = (() => {
     try {
@@ -280,7 +280,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                       }`}
                     >
-                      {isAndroid ? 'Install on Android' : 'Get App (iOS / Android)'}
+                      {isAndroid ? 'Google Play & Install' : 'Google Play & iOS'}
                     </button>
                     <button
                       type="button"
@@ -304,7 +304,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <div className="p-5 space-y-4">
                 {activeTab === 'instant' || isIOS ? (
                   <>
-                    {/* Primary CTA: Store Link or Native Install Prompt */}
+                    {/* Primary CTA: Store Link or Google Play Rollout Status */}
                     {isAndroid && playStoreUrl && (
                       <a
                         href={playStoreUrl}
@@ -318,6 +318,34 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                         <span>Open on Google Play</span>
                         <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       </a>
+                    )}
+
+                    {isAndroid && !playStoreUrl && (
+                      <div
+                        data-testid="play-store-coming-soon-card"
+                        className="rounded-xl border border-[#10B981]/50 bg-[#10B981]/5 p-4 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                              <Smartphone
+                                className="w-4 h-4 text-[var(--accent-positive)] shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>Google Play Store</span>
+                            </div>
+                            <div className="font-mono-num text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                              {QUORUM_ANDROID_APP_CONFIG.applicationId}
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-mono-num text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#10B981]/45 bg-[#10B981]/10 text-[var(--accent-positive)]">
+                            PRIMARY · COMING SOON
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                          The Google Play listing is preparing for rollout. Install the full-screen QUORUM app right now via Chrome below or download the signed-ready Android APK/AAB package.
+                        </p>
+                      </div>
                     )}
 
                     {isIOS && appStoreUrl && (
@@ -426,59 +454,73 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       </div>
                     )}
 
-                    {/* Android Chrome Install Guide */}
+                    {/* Android Chrome Install Guide + APK/AAB ZIP shortcut */}
                     {isAndroid && (
-                      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--text-primary)]">
-                            {promptDismissed
-                              ? 'Install via Chrome Menu'
-                              : playStoreUrl
-                                ? 'Or install instantly via Chrome'
-                                : '1-Tap Chrome Install Guide'}
-                          </span>
-                          <span className="font-mono-num text-[10px] text-[var(--accent-positive)]">
-                            INSTANT PWA
-                          </span>
+                      <div className="space-y-3">
+                        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text-primary)]">
+                              {promptDismissed
+                                ? 'Install via Chrome Menu'
+                                : playStoreUrl
+                                  ? 'Or install instantly via Chrome'
+                                  : '1-Tap Chrome Install Guide'}
+                            </span>
+                            <span className="font-mono-num text-[10px] text-[var(--accent-positive)]">
+                              INSTANT PWA
+                            </span>
+                          </div>
+                          <ol className="space-y-1.5 text-xs text-[var(--text-secondary)] list-decimal list-inside leading-relaxed">
+                            <li>
+                              Open <strong className="text-[var(--text-primary)]">{displayHost}</strong> in Chrome on Android.
+                            </li>
+                            <li>
+                              Tap <strong className="text-[var(--text-primary)]">Menu (⋮) → Install app</strong> (or{' '}
+                              <strong className="text-[var(--text-primary)]">Add to Home screen</strong>).
+                            </li>
+                            <li>
+                              Runs full-screen with bottom navigation, offline shell caching, and home-screen shortcuts.
+                            </li>
+                          </ol>
                         </div>
-                        <ol className="space-y-1.5 text-xs text-[var(--text-secondary)] list-decimal list-inside leading-relaxed">
-                          <li>
-                            Open <strong className="text-[var(--text-primary)]">{displayHost}</strong> in Chrome on Android.
-                          </li>
-                          <li>
-                            Tap <strong className="text-[var(--text-primary)]">Menu (⋮) → Install app</strong> (or{' '}
-                            <strong className="text-[var(--text-primary)]">Add to Home screen</strong>).
-                          </li>
-                          <li>
-                            Runs full-screen with bottom navigation, offline shell caching, and home-screen shortcuts.
-                          </li>
-                        </ol>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('download')}
+                          className={`w-full min-h-[42px] px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] text-xs font-medium hover:border-[#10B981] flex items-center justify-center gap-2 cursor-pointer transition-colors ${FOCUS_RING_CLASS}`}
+                        >
+                          <Download
+                            className="w-3.5 h-3.5 text-[var(--accent-positive)] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Download Android APK/AAB ZIP</span>
+                        </button>
                       </div>
                     )}
 
-                    {/* Desktop Multi-Platform Hub: Android + iOS Cards + Local QR Code */}
+                    {/* Desktop Multi-Platform Hub: Google Play FIRST + iOS Card + Local QR Code */}
                     {isDesktop && (
                       <>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {/* Android Card */}
-                          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 flex flex-col justify-between gap-3">
+                          {/* Google Play Store Card (Primary) */}
+                          <div className="rounded-xl border border-[#10B981]/50 bg-[#10B981]/5 p-3.5 flex flex-col justify-between gap-3">
                             <div className="space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                                   <Smartphone
-                                    className="w-3.5 h-3.5 text-[var(--accent-positive)]"
+                                    className="w-3.5 h-3.5 text-[var(--accent-positive)] shrink-0"
                                     aria-hidden="true"
                                   />
-                                  Android
+                                  Google Play Store
                                 </span>
-                                <span className="font-mono-num text-[10px] text-[var(--accent-positive)]">
-                                  {playStoreUrl ? 'PLAY' : 'PWA / APK'}
+                                <span className="font-mono-num text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/10 text-[var(--accent-positive)] whitespace-nowrap">
+                                  PRIMARY · PLAY STORE
                                 </span>
                               </div>
                               <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
                                 {playStoreUrl
-                                  ? 'Install directly from Google Play or via Chrome PWA.'
-                                  : 'Open in Chrome to install the PWA, or grab the native Android Studio ZIP.'}
+                                  ? 'Install directly from Google Play or via Chrome PWA on Android.'
+                                  : `Rolling out to Google Play (${QUORUM_ANDROID_APP_CONFIG.applicationId}). Grab the Android Studio APK / AAB ZIP now.`}
                               </p>
                             </div>
                             {playStoreUrl ? (
@@ -487,7 +529,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 data-testid="desktop-play-store-link"
-                                className={`min-h-[38px] px-3 rounded-lg border border-[#10B981]/45 bg-[#10B981]/10 text-[var(--accent-positive)] text-xs font-medium hover:bg-[#10B981]/20 flex items-center justify-center gap-1.5 no-underline transition-colors ${FOCUS_RING_CLASS}`}
+                                className={`min-h-[38px] px-3 rounded-lg bg-[#10B981] text-[#04120a] text-xs font-bold hover:bg-[#34D399] flex items-center justify-center gap-1.5 no-underline transition-colors ${FOCUS_RING_CLASS}`}
                               >
                                 <span>Google Play</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -496,10 +538,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('download')}
-                                className={`min-h-[38px] px-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-medium hover:border-[#10B981] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${FOCUS_RING_CLASS}`}
+                                className={`min-h-[38px] px-3 rounded-lg border border-[#10B981]/45 bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-medium hover:border-[#10B981] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${FOCUS_RING_CLASS}`}
                               >
                                 <Download className="w-3.5 h-3.5 text-[var(--accent-positive)] shrink-0" aria-hidden="true" />
-                                <span>Get Android ZIP</span>
+                                <span>Android Studio APK / AAB</span>
                               </button>
                             )}
                           </div>
@@ -507,16 +549,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                           {/* iOS Card */}
                           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 flex flex-col justify-between gap-3">
                             <div className="space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                                   <Share
-                                    className="w-3.5 h-3.5 text-[var(--accent-positive)]"
+                                    className="w-3.5 h-3.5 text-[var(--accent-positive)] shrink-0"
                                     aria-hidden="true"
                                   />
-                                  iPhone / iPad
+                                  iPhone / iPad (iOS)
                                 </span>
-                                <span className="font-mono-num text-[10px] text-[var(--accent-positive)]">
-                                  {appStoreUrl ? 'STORE' : 'SAFARI'}
+                                <span className="font-mono-num text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--accent-positive)] whitespace-nowrap">
+                                  {appStoreUrl ? 'APP STORE' : 'SAFARI PWA'}
                                 </span>
                               </div>
                               {appStoreUrl ? (

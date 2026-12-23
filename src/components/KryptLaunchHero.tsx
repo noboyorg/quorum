@@ -285,7 +285,13 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
   onEnterApp,
 }) => {
   const telemetry = useTelemetry();
-  const { hideInstallTrigger } = usePWAInstall();
+  const {
+    hideInstallTrigger,
+    isAndroid,
+    isIOS,
+    playStoreUrl,
+    appStoreUrl,
+  } = usePWAInstall();
   const liveSummary = useMemo(() => {
     const reactiveEq = telemetry.equityUsd.toFixed(2);
     const reactiveWL = `${telemetry.settledWins}W/${telemetry.settledLosses}L`;
@@ -1040,9 +1046,14 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
               <button
                 type="button"
                 data-testid="launch-hero-download-btn"
-                title="Download or install QUORUM on Android, iPhone, or Desktop"
+                title="Download QUORUM on Google Play & iOS"
                 onClick={() => {
-                  if (typeof window !== 'undefined') {
+                  if (typeof window === 'undefined') return;
+                  if (isAndroid && playStoreUrl) {
+                    window.open(playStoreUrl, '_blank', 'noopener,noreferrer');
+                  } else if (isIOS && appStoreUrl) {
+                    window.open(appStoreUrl, '_blank', 'noopener,noreferrer');
+                  } else {
                     window.dispatchEvent(new CustomEvent(OPEN_ANDROID_MODAL_EVENT));
                   }
                 }}

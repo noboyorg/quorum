@@ -47,7 +47,7 @@ interface CapacitorConfigShape {
  * See `MOBILE_RELEASE.md` for signing and build steps.
  */
 const config: CapacitorConfigShape = {
-  appId: 'ai.quorum.terminal',
+  appId: 'com.quorum.terminal',
   appName: 'QUORUM',
   webDir: 'dist',
   backgroundColor: '#050807',
