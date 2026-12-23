@@ -49,6 +49,7 @@ import {
   sanitizeUntrustedTextForXss,
   validatePemUploadLimits,
 } from './securityMiddleware.ts';
+import { writeFileAtomically } from './serverHardening.ts';
 
 // ---------------------------------------------------------------------------
 // AES-256-GCM BYOK Encryption at Rest (MASTER_ENCRYPTION_KEY)
@@ -350,10 +351,12 @@ function persistGrowthFunnelToDisk(): void {
   try {
     fs.mkdirSync(SAAS_VAULT_DIR, { recursive: true });
     growthFunnel.updatedAt = new Date().toISOString();
-    fs.writeFileSync(GROWTH_FUNNEL_FILE, JSON.stringify(growthFunnel, null, 2), {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
+    writeFileAtomically(GROWTH_FUNNEL_FILE, JSON.stringify(growthFunnel, null, 2));
+    try {
+      fs.chmodSync(GROWTH_FUNNEL_FILE, 0o600);
+    } catch {
+      // ignore chmod error
+    }
   } catch {
     // ignore disk errors
   }
@@ -555,10 +558,7 @@ function persistTenantsToDisk(): void {
   try {
     fs.mkdirSync(SAAS_VAULT_DIR, { recursive: true });
     const list = Array.from(tenantsById.values());
-    fs.writeFileSync(SAAS_TENANTS_FILE, JSON.stringify(list, null, 2), {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
+    writeFileAtomically(SAAS_TENANTS_FILE, JSON.stringify(list, null, 2));
     try {
       fs.chmodSync(SAAS_TENANTS_FILE, 0o600);
     } catch {
@@ -1622,11 +1622,15 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
   const persistReferralConfigToDisk = () => {
     try {
       fs.mkdirSync(SAAS_VAULT_DIR, { recursive: true });
-      fs.writeFileSync(
+      writeFileAtomically(
         REFERRAL_CONFIG_FILE,
-        JSON.stringify(referralAndBillingConfig, null, 2),
-        { encoding: 'utf8', mode: 0o600 }
+        JSON.stringify(referralAndBillingConfig, null, 2)
       );
+      try {
+        fs.chmodSync(REFERRAL_CONFIG_FILE, 0o600);
+      } catch {
+        // ignore chmod error
+      }
     } catch {
       // ignore
     }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   detectMobileInstallPlatform,
+  readMobileStoreUrls,
+  resolveMobileInstallUrl,
   shouldHideInstallTrigger,
   type MobileInstallPlatform,
   type QuorumAndroidNativeBridge,
@@ -16,10 +18,14 @@ export interface UsePWAInstallState {
   isInstalled: boolean;
   isIOS: boolean;
   isAndroid: boolean;
+  isDesktop: boolean;
   isNativeAndroidShell: boolean;
   platform: MobileInstallPlatform;
   hideInstallTrigger: boolean;
   serviceWorkerReady: boolean;
+  playStoreUrl: string | null;
+  appStoreUrl: string | null;
+  mobileInstallUrl: string;
   install: () => Promise<boolean>;
 }
 
@@ -29,7 +35,11 @@ export function usePWAInstall(): UsePWAInstallState {
   const [isInstalled, setIsInstalled] = useState(false);
   const [serviceWorkerReady, setServiceWorkerReady] = useState(false);
   const [userAgent, setUserAgent] = useState('');
+  const [maxTouchPoints, setMaxTouchPoints] = useState(0);
   const [hasNativeAndroidBridge, setHasNativeAndroidBridge] = useState(false);
+  const [mobileInstallUrl, setMobileInstallUrl] = useState(() =>
+    resolveMobileInstallUrl()
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -37,14 +47,24 @@ export function usePWAInstall(): UsePWAInstallState {
     const win = window as Window & {
       QuorumAndroid?: QuorumAndroidNativeBridge;
     };
-    const isStandalone =
-      window.matchMedia?.('(display-mode: standalone)')?.matches ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-        true;
+    const standaloneQuery = window.matchMedia?.('(display-mode: standalone)');
+    const checkStandalone = () =>
+      Boolean(
+        standaloneQuery?.matches ||
+          (window.navigator as Navigator & { standalone?: boolean })
+            .standalone === true
+      );
 
-    setIsInstalled(Boolean(isStandalone));
+    setIsInstalled(checkStandalone());
     setUserAgent(window.navigator.userAgent || '');
+    setMaxTouchPoints(window.navigator.maxTouchPoints ?? 0);
     setHasNativeAndroidBridge(Boolean(win.QuorumAndroid));
+    setMobileInstallUrl(resolveMobileInstallUrl());
+
+    const onDisplayModeChange = () => {
+      setIsInstalled(checkStandalone());
+    };
+    standaloneQuery?.addEventListener?.('change', onDisplayModeChange);
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
@@ -71,6 +91,7 @@ export function usePWAInstall(): UsePWAInstallState {
     window.addEventListener('appinstalled', onAppInstalled);
 
     return () => {
+      standaloneQuery?.removeEventListener?.('change', onDisplayModeChange);
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
@@ -93,21 +114,32 @@ export function usePWAInstall(): UsePWAInstallState {
     isStandalone: isInstalled,
     hasDeferredPrompt: Boolean(deferredPrompt),
     hasNativeAndroidBridge,
+    maxTouchPoints,
   });
 
   const uaLower = userAgent.toLowerCase();
+  const isIPadOS = uaLower.includes('macintosh') && maxTouchPoints > 1;
+  const isIOS = /iphone|ipad|ipod/.test(uaLower) || isIPadOS;
+  const isAndroid = uaLower.includes('android') || hasNativeAndroidBridge;
+  const isNativeAndroidShell = platform === 'android-native-shell';
+  const isDesktop = !isIOS && !isAndroid && !isNativeAndroidShell;
+  const { playStoreUrl, appStoreUrl } = readMobileStoreUrls();
 
   return {
     isInstallable: Boolean(deferredPrompt),
     isInstalled:
       platform === 'installed-standalone' ||
       platform === 'android-native-shell',
-    isIOS: /iphone|ipad|ipod/.test(uaLower),
-    isAndroid: uaLower.includes('android') || hasNativeAndroidBridge,
-    isNativeAndroidShell: platform === 'android-native-shell',
+    isIOS,
+    isAndroid,
+    isDesktop,
+    isNativeAndroidShell,
     platform,
     hideInstallTrigger: shouldHideInstallTrigger(platform),
     serviceWorkerReady,
+    playStoreUrl,
+    appStoreUrl,
+    mobileInstallUrl,
     install,
   };
 }

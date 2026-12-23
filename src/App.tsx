@@ -16883,7 +16883,7 @@ function KryptDashboardApp({
             <aside
               aria-label="Cookie Consent Toast"
               data-testid="cookie-consent-banner"
-              className="fixed bottom-3 right-3 z-50 max-w-[calc(100vw-1.5rem)] sm:max-w-md px-3 py-2 rounded-lg bg-[#141413]/95 border border-[#242422] font-mono-num text-[11px] text-[#F5F5F3] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shadow-lg"
+              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-3 right-3 z-50 max-w-[calc(100vw-1.5rem)] sm:max-w-md px-3 py-2 rounded-lg bg-[#141413]/95 border border-[#242422] font-mono-num text-[11px] text-[#F5F5F3] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shadow-lg"
             >
               <span className="text-[#A1A09A] min-w-0">
                 Cookies &amp; 18+ notice · Zero 3P ads

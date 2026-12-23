@@ -55,8 +55,8 @@ test('public/manifest.json and index.html provide valid standalone PWA install m
   assert.equal(manifest.name, 'QUORUM');
   assert.equal(manifest.short_name, 'QUORUM');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.background_color, '#0D0D0C');
-  assert.equal(manifest.theme_color, '#0D0D0C');
+  assert.equal(manifest.background_color, '#050807');
+  assert.equal(manifest.theme_color, '#050807');
   assert.ok(manifest.icons.some((i) => i.sizes === '192x192'));
   assert.ok(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
   assert.ok(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
@@ -64,5 +64,5 @@ test('public/manifest.json and index.html provide valid standalone PWA install m
   const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
   assert.ok(indexHtml.includes('<link rel="manifest" href="/manifest.json"'));
   assert.ok(indexHtml.includes('<meta name="apple-mobile-web-app-capable" content="yes"'));
-  assert.ok(indexHtml.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png"'));
+  assert.ok(indexHtml.includes('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'));
 });

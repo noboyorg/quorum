@@ -4104,7 +4104,28 @@ export class ErrorOverlay extends HTMLElement {
     });
   } else {
     const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
+    const NO_CACHE_STATIC_FILES = new Set([
+      'index.html',
+      'sw.js',
+      'manifest.json',
+      '404.html',
+    ]);
+    app.use(
+      '/assets',
+      express.static(path.join(distPath, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (NO_CACHE_STATIC_FILES.has(path.basename(filePath))) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.use((req, res, next) => {
       if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/')) {
         const distStatus = resolveDistIndexStatus(distPath);
@@ -4116,6 +4137,7 @@ export class ErrorOverlay extends HTMLElement {
           });
           return;
         }
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(distStatus.indexPath);
         return;
       }

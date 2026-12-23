@@ -3,13 +3,13 @@
   "name": "QUORUM",
   "short_name": "QUORUM",
   "description": "Autonomous Kalshi prediction-market and 15m crypto trading terminal with real-time edge telemetry, RSA-PSS execution, and interactive 3D Council simulation.",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#0D0D0C",
-  "theme_color": "#0D0D0C",
+  "background_color": "#050807",
+  "theme_color": "#050807",
   "categories": ["finance", "productivity"],
   "prefer_related_applications": false,
   "related_applications": [
@@ -27,7 +27,7 @@
       "url": "/?view=Dashboard",
       "icons": [
         {
-          "src": "/pwa-192x192.png",
+          "src": "/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -40,7 +40,7 @@
       "url": "/?view=Signals",
       "icons": [
         {
-          "src": "/pwa-192x192.png",
+          "src": "/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -53,7 +53,7 @@
       "url": "/?view=My%20Book",
       "icons": [
         {
-          "src": "/pwa-192x192.png",
+          "src": "/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -66,7 +66,7 @@
       "url": "/?view=Agent%20Hub",
       "icons": [
         {
-          "src": "/pwa-192x192.png",
+          "src": "/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -75,19 +75,19 @@
   ],
   "icons": [
     {
-      "src": "/pwa-192x192.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-maskable-512x512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

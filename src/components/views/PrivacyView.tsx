@@ -702,7 +702,13 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
             <li>
               <strong>Limitation of Liability:</strong> Provided &ldquo;AS IS&rdquo; without warranty. Operators assume sole responsibility for API key security, position sizing, and order execution.
             </li>
+            <li>
+              <strong>Intellectual Property &amp; Anti-Scraping:</strong> Copying, reproducing, scraping, crawling, or automated reverse-engineering of QUORUM&rsquo;s proprietary code, UI, analytics, or telemetry feeds is strictly prohibited without prior written authorization.
+            </li>
           </ul>
+          <p className="text-[11px] font-mono-num text-[#C4B5FD] pt-2 border-t border-[#8B5CF6]/20">
+            © 2026 QUORUM. All rights reserved.
+          </p>
         </article>
 
         {/* 3. Refund & Cancellation Policy */}

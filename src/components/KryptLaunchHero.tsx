@@ -22,7 +22,8 @@ import { Download } from 'lucide-react';
 import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { useTelemetry } from '../context/TelemetryContext';
 import { calcKalshiFeeCents } from '../utils/kalshiMath';
-import { QUORUM_ANDROID_APP_CONFIG } from '../utils/androidPwaSupport';
+import { OPEN_ANDROID_MODAL_EVENT, PWAInstallButton } from './PWAInstallButton';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export type { RibbonTickerCard };
 
@@ -193,13 +194,13 @@ const SplineViewerEmbed: React.FC<{
     <div
       ref={hostRef}
       data-testid="krypt-spline-canvas-host"
-      className={`min-h-[300px] min-w-[300px] flex-1 w-full h-full relative flex items-center justify-center ${className || ''}`}
+      className={`min-h-[300px] min-w-[300px] flex-1 w-full h-full relative flex items-center justify-center touch-pan-y ${className || ''}`}
     >
       <canvas
         ref={canvasRef}
         data-testid="krypt-spline-canvas"
         aria-label="Interactive 3D Quorum Sentinel Robot Canvas"
-        className="block w-full h-full"
+        className="block w-full h-full touch-pan-y"
       />
     </div>
   );
@@ -284,6 +285,7 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
   onEnterApp,
 }) => {
   const telemetry = useTelemetry();
+  const { hideInstallTrigger } = usePWAInstall();
   const liveSummary = useMemo(() => {
     const reactiveEq = telemetry.equityUsd.toFixed(2);
     const reactiveWL = `${telemetry.settledWins}W/${telemetry.settledLosses}L`;
@@ -700,7 +702,7 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
       tabIndex={-1}
       onKeyDown={handleHeroKeyDown}
       style={heroExitStyle}
-      className="fixed inset-0 z-[180] h-[100dvh] w-full max-w-[100vw] bg-[#050807] text-[#F5F5F3] overflow-hidden select-none"
+      className="fixed inset-0 z-[180] h-[100dvh] w-full max-w-[100vw] bg-[#050807] text-[#F5F5F3] overflow-hidden select-none touch-pan-y"
     >
       {/* 1. Subtle Top Studio Spotlight Glow */}
       <div
@@ -750,7 +752,8 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
       <div
         aria-hidden="true"
         data-testid="krypt-launch-wordmark-wrap"
-        className="pointer-events-none absolute inset-0 z-[4] flex items-start justify-center pt-16 sm:pt-14 2xl:pt-20 px-3 sm:px-4 overflow-hidden"
+        style={{ top: 'env(safe-area-inset-top, 0px)' }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] flex items-start justify-center pt-16 sm:pt-14 2xl:pt-20 px-3 sm:px-4 overflow-hidden"
       >
         <div
           data-testid="krypt-launch-metallic-title"
@@ -777,13 +780,13 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
         data-idle-choreo-phase="awake"
         aria-label="Interactive 3D Quorum Sentinel Robot"
         style={useLowPowerFallback ? splineRevealStyle : undefined}
-        className="absolute inset-0 z-[10] flex flex-col items-center justify-center opacity-100"
+        className="absolute inset-0 z-[10] flex flex-col items-center justify-center opacity-100 touch-pan-y"
       >
         {useLowPowerFallback ? (
           <div
             ref={robotChoreoWrapRef}
             data-testid="krypt-launch-low-power-fallback"
-            className="krypt-launch-spline-inner flex flex-col items-center justify-center gap-4 px-6 text-center max-w-md"
+            className="krypt-launch-spline-inner flex flex-col items-center justify-center gap-4 px-6 text-center max-w-md touch-pan-y"
           >
             <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-3xl bg-[#10100F] border border-[#242422] flex items-center justify-center shadow-[0_24px_60px_rgba(0,0,0,0.8)]">
               <svg
@@ -826,7 +829,7 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
               transform: 'translate3d(0px, 0px, 0px) rotate(0deg) scale(1)',
               willChange: 'transform',
             }}
-            className="krypt-launch-spline-inner absolute inset-0 min-h-[300px] w-full h-full flex items-center justify-center"
+            className="krypt-launch-spline-inner absolute inset-0 min-h-[300px] w-full h-full flex items-center justify-center touch-pan-y"
           >
             {!entering && (
               <SceneErrorBoundary
@@ -898,7 +901,7 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
       {/* 3a-2. Stage 2+ Translucent Telemetry Whisper Chip (below header on mobile <640px, beside robot on sm+) */}
       <div
         data-testid="launch-hero-idle-whisper-anchor"
-        className="pointer-events-none absolute inset-x-4 top-[106px] flex justify-center sm:inset-x-auto sm:right-8 lg:right-[18%] sm:top-[42%] sm:block z-[18]"
+        className="pointer-events-none absolute inset-x-4 top-[106px] mt-[env(safe-area-inset-top,0px)] sm:mt-0 flex justify-center sm:inset-x-auto sm:right-8 lg:right-[18%] sm:top-[42%] sm:block z-[18]"
       >
         <div
           data-testid="launch-hero-idle-whisper"
@@ -1017,6 +1020,11 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
       {/* 5. Responsive Top Telemetry Strip (Wraps Cleanly at 320px–360px, Overscan-Safe on TV/4K) */}
       <header
         data-testid="krypt-launch-header"
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+        }}
         className="pointer-events-none absolute top-0 inset-x-0 z-20"
       >
         <div className="w-full max-w-[1840px] mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-3 px-3 sm:px-6 2xl:px-10 pt-3 sm:pt-4 2xl:pt-6 text-[10px] sm:text-xs">
@@ -1028,17 +1036,23 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
           </span>
 
           <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0 max-w-full">
-            <a
-              href={QUORUM_ANDROID_APP_CONFIG.zipApiDownloadPath}
-              download={QUORUM_ANDROID_APP_CONFIG.zipDownloadFilename}
-              data-testid="launch-hero-download-btn"
-              title={`Download ${QUORUM_ANDROID_APP_CONFIG.zipDownloadFilename} (Android Studio APK/AAB package)`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-semibold tracking-wide text-[#34D399] hover:text-[#ECFDF5] whitespace-nowrap shrink-0 transition-colors cursor-pointer no-underline"
-            >
-              <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span className="sm:hidden">Download</span>
-              <span className="hidden sm:inline">Download App</span>
-            </a>
+            {!hideInstallTrigger && (
+              <button
+                type="button"
+                data-testid="launch-hero-download-btn"
+                title="Download or install QUORUM on Android, iPhone, or Desktop"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent(OPEN_ANDROID_MODAL_EVENT));
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/45 font-mono-num text-[10px] sm:text-[11px] 2xl:text-xs font-semibold tracking-wide text-[#34D399] hover:text-[#ECFDF5] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Download</span>
+                <span className="hidden sm:inline">Download App</span>
+              </button>
+            )}
 
             {idleStage === 3 ? (
               <span
@@ -1096,7 +1110,7 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
       {/* 6. Responsive Floating Bottom Dock: Tagline + Sliding Pill Mode Selector + Synced CTA */}
       <div
         data-testid="krypt-launch-dock-wrapper"
-        className="pointer-events-none fixed bottom-4 sm:bottom-6 2xl:bottom-10 inset-x-0 z-30 flex flex-col items-center gap-2 px-3 sm:px-4 pb-[env(safe-area-inset-bottom)]"
+        className="pointer-events-none fixed bottom-4 sm:bottom-6 2xl:bottom-10 inset-x-0 z-30 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1rem,env(safe-area-inset-left,0px))] sm:pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)]"
       >
         {/* Mode tagline: wraps/scales cleanly on narrow mobile so it never truncates with "..." */}
         <div
@@ -1234,6 +1248,7 @@ export const KryptLaunchHero: React.FC<KryptLaunchHeroProps> = ({
           );
         })()}
       </div>
+      <PWAInstallButton mode="modal-only" />
     </div>
   );
 };

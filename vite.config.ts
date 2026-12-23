@@ -74,6 +74,9 @@ export default defineConfig(() => {
           'favicon.svg',
           'apple-touch-icon.png',
           'quorum-icon.svg',
+          'icon-192.png',
+          'icon-512.png',
+          'icon-maskable-512.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
@@ -86,6 +89,10 @@ export default defineConfig(() => {
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//, /^\/downloads\//],
           runtimeCaching: [
+            {
+              urlPattern: ({url}: {url: URL}) => /^\/api\//i.test(url.pathname),
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -130,6 +137,10 @@ export default defineConfig(() => {
     },
     optimizeDeps: {
       exclude: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+    },
+    esbuild: {
+      drop: ['console', 'debugger'],
+      legalComments: 'none',
     },
     build: {
       sourcemap: false,

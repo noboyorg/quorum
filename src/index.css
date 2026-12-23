@@ -768,10 +768,23 @@ html.light :is(
   [data-testid="topbar-compact-menu-popover"] [role="menuitem"],
   .quorum-touch-primary {
     min-height: 48px;
+    touch-action: manipulation;
   }
 
   [data-testid="krypt-launch-bottom-dock"] {
     gap: 0.625rem;
+  }
+}
+
+/* Allow smooth vertical touch scroll over 3D/Spline hero layers & mobile fallback on touchscreens */
+@media (pointer: coarse), (max-width: 767px) {
+  [data-testid="krypt-launch-hero"],
+  [data-testid="krypt-launch-spline-stage"],
+  [data-testid="krypt-launch-low-power-fallback"],
+  [data-testid="krypt-launch-spline-fullbleed"],
+  [data-testid="krypt-spline-canvas-host"],
+  [data-testid="krypt-spline-canvas"] {
+    touch-action: pan-y !important;
   }
 }
 
@@ -810,6 +823,7 @@ html.light :is(
   [data-testid="krypt-launch-hero"] {
     overflow-y: auto !important;
     overscroll-behavior: contain;
+    touch-action: pan-y;
   }
 
   [data-testid="krypt-launch-wordmark-wrap"] {
@@ -817,7 +831,7 @@ html.light :is(
   }
 
   [data-testid="krypt-launch-metallic-title"] {
-    font-size: clamp(1.75rem, 6vh, 3rem) !important;
+    font-size: clamp(1.75rem, 6dvh, 3rem) !important;
   }
 
   [data-testid="krypt-launch-spline-stage"] .krypt-launch-spline-inner {
@@ -858,6 +872,24 @@ html.light :is(
 /* Safe-area bottom padding utility */
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Safe-area top & horizontal inset helpers (iPhone notch / Dynamic Island & Android gesture bars) */
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+.pt-safe-inset {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe-inset {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.px-safe {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
