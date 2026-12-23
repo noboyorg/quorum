@@ -118,6 +118,13 @@ import {
   inspectPemCertificateExpiry,
   parseCertExpiryDate,
 } from './src/utils/kalshiCertExpiry.ts';
+import {
+  DEFAULT_LOCAL_OLLAMA_BASE_URL,
+  SAFE_LOCAL_MODEL_PRESETS,
+  probeLocalAiEndpoint,
+  sanitizeLocalModelName,
+  validateLoopbackLocalAiBaseUrl,
+} from './src/utils/localAiEndpoint.ts';
 import { buildAndroidProjectZipFromDirectory } from './server/androidProjectZip.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -284,6 +291,28 @@ function syncEnvLocalFiles(): void {
       if (existingRaw === nextContent) {
         continue;
       }
+      writeChmod600File(targetFile, nextContent);
+    } catch {
+      // Ignore write failures on restricted filesystems
+    }
+  }
+}
+
+function upsertEnvLocalKeys(entries: Record<string, string>): void {
+  const keys = Object.keys(entries);
+  if (keys.length === 0) return;
+  const keySet = new Set(keys);
+  for (const targetFile of [V1_LIVE_ENV_LOCAL_FILE, LOCAL_WORKSPACE_ENV_FILE]) {
+    try {
+      const existingRaw = fs.existsSync(targetFile) ? fs.readFileSync(targetFile, 'utf8') : '';
+      const filteredLines = existingRaw.split(/\r?\n/).filter((line) => {
+        const match = line.match(/^([A-Z0-9_]+)=/);
+        return !(match && keySet.has(match[1]));
+      });
+      while (filteredLines.length > 0 && filteredLines[filteredLines.length - 1] === '') {
+        filteredLines.pop();
+      }
+      const nextContent = `${[...filteredLines, ...keys.map((k) => `${k}=${entries[k]}`)].join('\n')}\n`;
       writeChmod600File(targetFile, nextContent);
     } catch {
       // Ignore write failures on restricted filesystems
@@ -1375,6 +1404,89 @@ async function startServer() {
       );
     }
   });
+
+  // GET /api/keys/local-ai/status — Probe loopback-only local AI engine (Ollama / LM Studio)
+  app.get('/api/keys/local-ai/status', requireAuthenticatedActor, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const configuredBaseUrl = (
+      process.env.LOCAL_OLLAMA_BASE_URL || DEFAULT_LOCAL_OLLAMA_BASE_URL
+    ).trim();
+    const configuredModel = (process.env.LOCAL_OLLAMA_MODEL || '').trim();
+    const probe = await probeLocalAiEndpoint(configuredBaseUrl);
+    const safeBaseUrl = probe.baseUrl || DEFAULT_LOCAL_OLLAMA_BASE_URL;
+    res.json(
+      trimApiResponseAndRedactStack({
+        ok: probe.ok,
+        reachable: probe.reachable,
+        baseUrl: safeBaseUrl,
+        model: configuredModel,
+        presets: [...SAFE_LOCAL_MODEL_PRESETS],
+        models: probe.models,
+        ...(probe.error ? { error: probe.error } : {}),
+      })
+    );
+  });
+
+  // POST /api/keys/local-ai — Owner-locked save of loopback-only LOCAL_OLLAMA_BASE_URL & LOCAL_OLLAMA_MODEL
+  app.post(
+    '/api/keys/local-ai',
+    requireOwnerRoleActor,
+    requireRateLimitBucket('auth_keys'),
+    (req, res) => {
+      try {
+        const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+        const urlCheck = validateLoopbackLocalAiBaseUrl(
+          typeof body.baseUrl === 'string' ? body.baseUrl : ''
+        );
+        if (!urlCheck.ok || !urlCheck.baseUrl) {
+          res.status(400).json(
+            trimApiResponseAndRedactStack({
+              ok: false,
+              error: urlCheck.error || 'Invalid loopback local AI base URL.',
+            })
+          );
+          return;
+        }
+
+        const modelCheck = sanitizeLocalModelName(
+          typeof body.model === 'string' ? body.model : ''
+        );
+        if (!modelCheck.ok || !modelCheck.model) {
+          res.status(400).json(
+            trimApiResponseAndRedactStack({
+              ok: false,
+              error: modelCheck.error || 'Invalid local AI model name.',
+            })
+          );
+          return;
+        }
+
+        process.env.LOCAL_OLLAMA_BASE_URL = urlCheck.baseUrl;
+        process.env.LOCAL_OLLAMA_MODEL = modelCheck.model;
+        syncEnvLocalFiles();
+        upsertEnvLocalKeys({
+          LOCAL_OLLAMA_BASE_URL: urlCheck.baseUrl,
+          LOCAL_OLLAMA_MODEL: modelCheck.model,
+        });
+
+        res.json(
+          trimApiResponseAndRedactStack({
+            ok: true,
+            baseUrl: urlCheck.baseUrl,
+            model: modelCheck.model,
+          })
+        );
+      } catch (err) {
+        console.error('Error in /api/keys/local-ai:', err);
+        res.status(500).json(
+          trimApiResponseAndRedactStack({
+            ok: false,
+            error: 'Failed to save local AI engine configuration.',
+          })
+        );
+      }
+    }
+  );
 
   // 4. POST /api/agent-chat — Live AI Bot Chat wired to Dedicated Keys -> Universal Fallback + Live Kalshi JSON Context
   app.post(

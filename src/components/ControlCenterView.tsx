@@ -1,7 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Copy,
+  ExternalLink,
+  FileCode2,
+  GitCompare,
   KeyRound,
   Lock,
   Moon,
@@ -1043,6 +1047,9 @@ export const ControlCenterView: React.FC<ControlCenterViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Developer Repo Architecture & LLM Context Card (Control Center only) */}
+        <ControlCenterRepoDevToolsCard />
       </div>
 
       {/* 6-Digit OTP Verification Modal for Payout / API Key Gate */}
@@ -1182,5 +1189,155 @@ const ControlCenterKalshiEnvCard: React.FC<{
         }}
       />
     </div>
+  );
+};
+
+const QUORUM_REPO_SLUG = 'noboyorg/quorum';
+const QUORUM_GITDIAGRAM_URL = `https://gitdiagram.com/${QUORUM_REPO_SLUG}`;
+const QUORUM_GITINGEST_URL = `https://gitingest.com/${QUORUM_REPO_SLUG}`;
+
+const ControlCenterRepoDevToolsCard: React.FC = () => {
+  const [copiedGitIngest, setCopiedGitIngest] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyGitIngestUrl = async () => {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(QUORUM_GITINGEST_URL);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = QUORUM_GITINGEST_URL;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedGitIngest(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedGitIngest(false);
+        copyTimerRef.current = null;
+      }, 2200);
+      emitGlobalToast({
+        kind: 'success',
+        title: 'GitIngest URL Copied',
+        message: QUORUM_GITINGEST_URL,
+      });
+    } else {
+      emitGlobalToast({
+        kind: 'warning',
+        title: 'Clipboard Unavailable',
+        message: `Copy manually: ${QUORUM_GITINGEST_URL}`,
+      });
+    }
+  };
+
+  return (
+    <section
+      data-testid="control-center-repo-devtools"
+      aria-label="Repo Architecture and AI Context"
+      className="krypt-card p-4"
+    >
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--accent-positive)]"
+            >
+              <GitCompare className="w-3.5 h-3.5" />
+            </span>
+            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+              Repo Architecture &amp; AI Context
+            </h2>
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-[10px] font-medium text-[var(--text-secondary)]">
+              {QUORUM_REPO_SLUG}
+            </span>
+          </div>
+          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed break-words">
+            Instant architecture diagram and LLM-ready codebase digest for{' '}
+            <code className="font-mono-num text-[var(--text-primary)]">
+              {QUORUM_REPO_SLUG}
+            </code>{' '}
+            (requires public access or GitHub login for private repos).
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 lg:shrink-0">
+          <a
+            href={QUORUM_GITDIAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="control-center-gitdiagram-link"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#10B981] border border-[#10B981] text-[#04120a] hover:bg-[#0ea572] font-mono-num text-xs font-semibold whitespace-nowrap transition-colors"
+          >
+            <GitCompare className="w-3.5 h-3.5 shrink-0" />
+            <span>Open GitDiagram</span>
+            <ExternalLink className="w-3 h-3 shrink-0" />
+          </a>
+
+          <a
+            href={QUORUM_GITINGEST_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="control-center-gitingest-link"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[#10B981] font-mono-num text-xs font-semibold whitespace-nowrap transition-colors"
+          >
+            <FileCode2 className="w-3.5 h-3.5 shrink-0 text-[var(--accent-positive)]" />
+            <span>Open GitIngest</span>
+            <ExternalLink className="w-3 h-3 shrink-0 text-[var(--text-secondary)]" />
+          </a>
+
+          <button
+            type="button"
+            data-testid="control-center-copy-gitingest-btn"
+            onClick={() => void handleCopyGitIngestUrl()}
+            className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-md border font-mono-num text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              copiedGitIngest
+                ? 'bg-[#10B981]/15 border-[#10B981] text-[var(--accent-positive)]'
+                : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[#10B981]'
+            }`}
+          >
+            {copiedGitIngest ? (
+              <>
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span>Copied ✓</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5 shrink-0 text-[var(--accent-positive)]" />
+                <span>Copy GitIngest URL</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </section>
   );
 };

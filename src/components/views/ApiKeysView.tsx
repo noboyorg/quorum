@@ -9,6 +9,7 @@ import {
   Plug,
   Radio,
   RefreshCw,
+  Server,
   Shield,
   Sparkles,
   Terminal,
@@ -122,6 +123,97 @@ const PERSONA_COLORS: Record<string, string> = {
   RISK: '#FBBF24',
   'CHAIR MOGGY': '#00F59B',
 };
+
+const DEFAULT_LOCAL_AI_BASE_URL = 'http://127.0.0.1:11434/v1';
+const DEFAULT_LOCAL_AI_MODEL = 'llama3.2:3b';
+const SAFE_LOCAL_AI_MODEL_PRESETS = [
+  'llama3.2:3b',
+  'qwen2.5:7b',
+  'deepseek-r1:8b',
+  'gemma3:4b',
+] as const;
+const LOCAL_AI_MODEL_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,79}$/;
+
+function isSafeLocalAiModelName(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!LOCAL_AI_MODEL_PATTERN.test(trimmed)) return false;
+  if (trimmed.includes('..') || trimmed.includes('//') || trimmed.endsWith('/')) {
+    return false;
+  }
+  return true;
+}
+
+function validateClientLoopbackBaseUrl(rawUrl: string): {
+  ok: boolean;
+  url: string;
+  error?: string;
+} {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      url: '',
+      error: 'Enter a loopback endpoint such as http://127.0.0.1:11434/v1.',
+    };
+  }
+  if (/[\s\\\u0000-\u001F\u007F]/.test(trimmed)) {
+    return {
+      ok: false,
+      url: '',
+      error: 'Loopback URL must not contain whitespace, backslashes, or control characters.',
+    };
+  }
+  const explicitPortMatch = /^http:\/\/(?:\[::1\]|127\.0\.0\.1|localhost):([1-9][0-9]{0,4})(\/v1)?\/?$/i.exec(
+    trimmed
+  );
+  if (!explicitPortMatch) {
+    return {
+      ok: false,
+      url: '',
+      error:
+        'Loopback only: use http://127.0.0.1:<port>/v1, http://localhost:<port>/v1, or http://[::1]:<port>/v1.',
+    };
+  }
+  const rawPort = explicitPortMatch[1];
+  const portNum = Number(rawPort);
+  if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+    return {
+      ok: false,
+      url: '',
+      error: 'Loopback URL port must be between 1 and 65535.',
+    };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      ok: false,
+      url: '',
+      error: 'Enter a valid HTTP loopback URL (e.g. http://127.0.0.1:11434/v1).',
+    };
+  }
+  if (parsed.protocol !== 'http:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    return {
+      ok: false,
+      url: '',
+      error: 'Loopback URL must use http:// with no credentials, query strings, or hash fragments.',
+    };
+  }
+  const cleanPath = parsed.pathname.replace(/\/+$/, '');
+  if (cleanPath !== '' && cleanPath !== '/v1') {
+    return {
+      ok: false,
+      url: '',
+      error: 'Loopback URL path must be root or lowercase /v1 (OpenAI-compatible endpoint).',
+    };
+  }
+  const normalizedHost =
+    parsed.hostname.includes(':') && !parsed.hostname.startsWith('[')
+      ? `[${parsed.hostname}]`
+      : parsed.hostname;
+  return { ok: true, url: `http://${normalizedHost}:${portNum}${cleanPath}` };
+}
 
 function getConfidenceColor(scorePct: number): string {
   if (scorePct >= 78) return '#00F59B';
@@ -486,6 +578,20 @@ export const ApiKeysView: React.FC<ApiKeysViewProps> = ({
   }, [prefersReducedMotion]);
 
   const [dedicatedStatusBanner, setDedicatedStatusBanner] = useState<string | null>(null);
+  const [localAiBaseUrl, setLocalAiBaseUrl] = useState<string>(DEFAULT_LOCAL_AI_BASE_URL);
+  const [localAiModel, setLocalAiModel] = useState<string>(DEFAULT_LOCAL_AI_MODEL);
+  const [localAiPresets, setLocalAiPresets] = useState<string[]>(() => [
+    ...SAFE_LOCAL_AI_MODEL_PRESETS,
+  ]);
+  const [localAiStatus, setLocalAiStatus] = useState<'offline' | 'testing' | 'connected' | 'error'>(
+    'offline'
+  );
+  const [localAiDetectedModels, setLocalAiDetectedModels] = useState<string[]>([]);
+  const [localAiFeedback, setLocalAiFeedback] = useState<{
+    kind: 'info' | 'success' | 'warning' | 'error';
+    message: string;
+  } | null>(null);
+  const [localAiSaving, setLocalAiSaving] = useState<boolean>(false);
   const [backendHealth, setBackendHealth] = useState<BackendHealthStatus>('checking');
   const [backendHealthReason, setBackendHealthReason] = useState<string>('Checking /api/health…');
   const [checkingBackend, setCheckingBackend] = useState<boolean>(false);
@@ -911,6 +1017,318 @@ export const ApiKeysView: React.FC<ApiKeysViewProps> = ({
       );
     }
   });
+
+  const applyLocalAiStatusPayload = useCallback(
+    (data: Record<string, unknown>, hydrateFields: boolean) => {
+      const probeObj =
+        data.probe && typeof data.probe === 'object'
+          ? (data.probe as Record<string, unknown>)
+          : null;
+      const configuredBaseUrl =
+        typeof data.baseUrl === 'string'
+          ? data.baseUrl
+          : typeof data.LOCAL_OLLAMA_BASE_URL === 'string'
+            ? data.LOCAL_OLLAMA_BASE_URL
+            : typeof probeObj?.baseUrl === 'string'
+              ? probeObj.baseUrl
+              : null;
+      const configuredModel =
+        typeof data.model === 'string'
+          ? data.model
+          : typeof data.LOCAL_OLLAMA_MODEL === 'string'
+            ? data.LOCAL_OLLAMA_MODEL
+            : null;
+
+      if (hydrateFields) {
+        if (configuredBaseUrl) {
+          const check = validateClientLoopbackBaseUrl(configuredBaseUrl);
+          if (check.ok) {
+            setLocalAiBaseUrl(check.url);
+          }
+        }
+        if (configuredModel && isSafeLocalAiModelName(configuredModel)) {
+          setLocalAiModel(configuredModel.trim());
+        }
+      }
+
+      if (Array.isArray(data.presets)) {
+        const safePresets = data.presets.filter(
+          (item): item is string =>
+            typeof item === 'string' && isSafeLocalAiModelName(item)
+        );
+        if (safePresets.length > 0) {
+          setLocalAiPresets(safePresets.map((p) => p.trim()));
+        }
+      }
+
+      const modelsRaw = Array.isArray(data.models)
+        ? data.models
+        : Array.isArray(probeObj?.models)
+          ? probeObj.models
+          : [];
+      const models = modelsRaw
+        .filter(
+          (m): m is string => typeof m === 'string' && isSafeLocalAiModelName(m)
+        )
+        .map((m) => m.trim());
+
+      const reachable =
+        typeof data.reachable === 'boolean'
+          ? data.reachable
+          : typeof probeObj?.reachable === 'boolean'
+            ? probeObj.reachable
+            : data.ok === true && probeObj === null;
+
+      const probeError =
+        typeof data.error === 'string' && data.error.trim()
+          ? data.error.trim()
+          : typeof probeObj?.error === 'string' && probeObj.error.trim()
+            ? probeObj.error.trim()
+            : null;
+
+      setLocalAiDetectedModels(models);
+
+      if (reachable) {
+        setLocalAiStatus('connected');
+        return { status: 'connected' as const, modelsCount: models.length, error: null };
+      }
+      if (probeError && /invalid|ssrf|loopback|rejected|forbidden|unauthor/i.test(probeError)) {
+        setLocalAiStatus('error');
+        return { status: 'error' as const, modelsCount: 0, error: probeError };
+      }
+      setLocalAiStatus('offline');
+      return { status: 'offline' as const, modelsCount: 0, error: probeError };
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!serverAuthenticated || backendHealth !== 'online') return;
+    const controller = new AbortController();
+    let active = true;
+    kryptSecureFetch('/api/keys/local-ai/status', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.toLowerCase().includes('application/json')) return;
+        const data = await res.json().catch(() => null);
+        if (!active || !data || typeof data !== 'object') return;
+        applyLocalAiStatusPayload(data as Record<string, unknown>, true);
+      })
+      .catch(() => {
+        // Keep honest OFFLINE state when backend or local engine is unreachable
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [serverAuthenticated, backendHealth, applyLocalAiStatusPayload]);
+
+  const handleTestLocalEngine = useCallback(async () => {
+    setLocalAiStatus('testing');
+    setLocalAiFeedback(null);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await kryptSecureFetch('/api/keys/local-ai/status', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setLocalAiDetectedModels([]);
+        setLocalAiStatus('offline');
+        setLocalAiFeedback({
+          kind: 'warning',
+          message:
+            'Offline — backend status endpoint is unavailable in this preview. Run locally or on your self-hosted VM to connect to Ollama or LM Studio.',
+        });
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!res.ok || !data) {
+        setLocalAiDetectedModels([]);
+        if (res.status === 401 || res.status === 403) {
+          setLocalAiStatus('error');
+          setLocalAiFeedback({
+            kind: 'error',
+            message:
+              typeof data?.error === 'string' && data.error.trim()
+                ? data.error.trim()
+                : 'Authentication required to inspect local AI engine status.',
+          });
+        } else if (
+          res.status === 404 ||
+          res.status === 502 ||
+          res.status === 503 ||
+          res.status === 504
+        ) {
+          setLocalAiStatus('offline');
+          setLocalAiFeedback({
+            kind: 'warning',
+            message:
+              'Offline — local AI status endpoint is unreachable in this environment.',
+          });
+        } else {
+          setLocalAiStatus('error');
+          setLocalAiFeedback({
+            kind: 'error',
+            message:
+              typeof data?.error === 'string' && data.error.trim()
+                ? data.error.trim()
+                : `Local engine check returned HTTP ${res.status}.`,
+          });
+        }
+        return;
+      }
+
+      const result = applyLocalAiStatusPayload(data, false);
+      if (result.status === 'connected') {
+        const label = `${result.modelsCount} ${result.modelsCount === 1 ? 'model' : 'models'}`;
+        setLocalAiFeedback({
+          kind: 'success',
+          message:
+            result.modelsCount > 0
+              ? `Connected to loopback engine (${label} detected). Click a model chip below to select it.`
+              : 'Connected to loopback engine, but no local models were reported by /models yet.',
+        });
+      } else if (result.status === 'error') {
+        setLocalAiFeedback({
+          kind: 'error',
+          message: result.error || 'Local engine returned a configuration error.',
+        });
+      } else {
+        setLocalAiFeedback({
+          kind: 'warning',
+          message:
+            result.error ||
+            'Offline — no Ollama or LM Studio server responded on loopback (127.0.0.1).',
+        });
+      }
+    } catch {
+      setLocalAiDetectedModels([]);
+      setLocalAiStatus('offline');
+      setLocalAiFeedback({
+        kind: 'warning',
+        message:
+          'Offline — backend or loopback server unreachable (expected on cloud previews like Cloud Run).',
+      });
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }, [applyLocalAiStatusPayload]);
+
+  const handleSaveLocalEngine = useCallback(async () => {
+    const urlCheck = validateClientLoopbackBaseUrl(localAiBaseUrl);
+    if (!urlCheck.ok) {
+      const errMsg = urlCheck.error || 'Enter a valid HTTP loopback URL.';
+      setLocalAiStatus('error');
+      setLocalAiFeedback({ kind: 'error', message: errMsg });
+      emitGlobalToast({
+        kind: 'warning',
+        title: 'Invalid Loopback URL',
+        message: errMsg,
+      });
+      return;
+    }
+    const trimmedModel = localAiModel.trim();
+    if (!isSafeLocalAiModelName(trimmedModel)) {
+      const msg =
+        'Model name must be 1–80 characters using letters, digits, dots, underscores, colons, slashes, or hyphens.';
+      setLocalAiStatus('error');
+      setLocalAiFeedback({ kind: 'error', message: msg });
+      emitGlobalToast({
+        kind: 'warning',
+        title: 'Invalid Local Model Name',
+        message: msg,
+      });
+      return;
+    }
+
+    setLocalAiSaving(true);
+    setLocalAiFeedback(null);
+    try {
+      const res = await kryptSecureFetch('/api/keys/local-ai', {
+        method: 'POST',
+        body: JSON.stringify({
+          baseUrl: urlCheck.url,
+          model: trimmedModel,
+        }),
+      });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        const msg =
+          'Backend unavailable in this preview — run locally or on your self-hosted VM to save loopback engine settings.';
+        setLocalAiFeedback({ kind: 'warning', message: msg });
+        emitGlobalToast({
+          kind: 'warning',
+          title: 'Local Engine Save Unavailable',
+          message: msg,
+        });
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (res.ok && data?.ok === true) {
+        const savedUrl =
+          typeof data.baseUrl === 'string' && data.baseUrl.trim()
+            ? data.baseUrl.trim()
+            : urlCheck.url;
+        const savedModel =
+          typeof data.model === 'string' && data.model.trim()
+            ? data.model.trim()
+            : trimmedModel;
+        setLocalAiBaseUrl(savedUrl);
+        setLocalAiModel(savedModel);
+        const msg = `Saved loopback target (${savedUrl} · ${savedModel}). Click "Test Local Engine" to verify reachability.`;
+        setLocalAiFeedback({ kind: 'success', message: msg });
+        emitGlobalToast({
+          kind: 'success',
+          title: 'Local AI Engine Saved',
+          message: `${savedModel} → ${savedUrl} ($0 API cost).`,
+        });
+      } else if (res.status === 401 || res.status === 403) {
+        const msg =
+          typeof data?.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : 'Owner sign-in is required to save local AI engine settings.';
+        setLocalAiFeedback({ kind: 'error', message: msg });
+        emitGlobalToast({
+          kind: 'warning',
+          title: 'Owner Authorization Required',
+          message: msg,
+        });
+      } else {
+        const msg =
+          typeof data?.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : `Could not save local AI engine settings (HTTP ${res.status}).`;
+        setLocalAiFeedback({ kind: 'error', message: msg });
+        emitGlobalToast({
+          kind: 'error',
+          title: 'Save Local Engine Failed',
+          message: msg,
+        });
+      }
+    } catch {
+      const msg =
+        'Backend unreachable — local AI settings were not saved. Run locally or on your self-hosted VM.';
+      setLocalAiFeedback({ kind: 'warning', message: msg });
+      emitGlobalToast({
+        kind: 'warning',
+        title: 'Local Engine Save Offline',
+        message: msg,
+      });
+    } finally {
+      setLocalAiSaving(false);
+    }
+  }, [localAiBaseUrl, localAiModel]);
 
   const handleVerifyConnection = () => {
     void handleSaveAndTestKalshiKey();
@@ -2221,6 +2639,208 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
               : 'Save & Test Connection — Dedicated AI Bot Override Keys (chmod 600)'}
           </span>
         </button>
+      </div>
+
+      {/* =====================================================================
+          LOCAL / OFFLINE AI ENGINE (OLLAMA / LM STUDIO · $0 API COST)
+         ===================================================================== */}
+      <div
+        data-testid="local-ai-engine-section"
+        className="krypt-card p-4 md:p-5 space-y-4 border border-[#047857]/35 dark:border-[#10B981]/35 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Server className="w-4 h-4 shrink-0 text-[#047857] dark:text-[#34D399]" />
+            <div className="text-xs font-bold uppercase tracking-wide text-white min-w-0 break-words">
+              LOCAL / OFFLINE AI ENGINE (OLLAMA / LM STUDIO · $0 API COST)
+            </div>
+          </div>
+          <span
+            data-testid="local-ai-status-badge"
+            data-status={localAiStatus}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono-num font-bold border ${
+              localAiStatus === 'connected'
+                ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46] dark:bg-[#10B981]/15 dark:border-[#10B981]/60 dark:text-[#34D399]'
+                : localAiStatus === 'error'
+                  ? 'bg-[#FEE2E2] border-[#B91C1C] text-[#991B1B] dark:bg-[#EF4444]/15 dark:border-[#EF4444]/60 dark:text-[#FCA5A5]'
+                  : localAiStatus === 'testing'
+                    ? 'bg-[#F3F2EE] border-[#575652] text-[#141413] dark:bg-[#1C1C1A] dark:border-[#8E8D86]/60 dark:text-[#F5F5F3]'
+                    : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F] dark:bg-amber-500/15 dark:border-amber-500/60 dark:text-amber-200'
+            }`}
+          >
+            {localAiStatus === 'testing' ? (
+              <RefreshCw className="w-3 h-3 animate-spin" />
+            ) : localAiStatus === 'connected' ? (
+              <CheckCircle2 className="w-3 h-3" />
+            ) : localAiStatus === 'error' ? (
+              <AlertTriangle className="w-3 h-3" />
+            ) : (
+              <Radio className="w-3 h-3" />
+            )}
+            <span>
+              {localAiStatus === 'connected'
+                ? `CONNECTED · ${localAiDetectedModels.length} ${
+                    localAiDetectedModels.length === 1 ? 'model' : 'models'
+                  }`
+                : localAiStatus === 'testing'
+                  ? 'TESTING…'
+                  : localAiStatus === 'error'
+                    ? 'ERROR'
+                    : 'OFFLINE'}
+            </span>
+          </span>
+        </div>
+
+        <p className="p-3 rounded-xl bg-[#080512] border border-[#8B5CF6]/30 text-[11px] text-[#C4B5FD] leading-relaxed">
+          Runs against your local Ollama or LM Studio server on loopback (<code className="text-white font-mono-num">127.0.0.1</code>) — zero API cost and no data leaves your machine. On cloud previews (Cloud Run), this reports Offline unless running locally or on your self-hosted VM.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 min-w-0">
+          {/* Loopback Base URL Input */}
+          <div className="p-3 rounded-xl bg-[#080512] border border-[#8B5CF6]/30 space-y-1.5 min-w-0">
+            <label
+              htmlFor="local-ai-base-url-input"
+              className="text-xs font-bold text-white block"
+            >
+              Loopback Base URL (Ollama / LM Studio)
+            </label>
+            <input
+              id="local-ai-base-url-input"
+              data-testid="local-ai-base-url-input"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={localAiBaseUrl}
+              onChange={(e) => setLocalAiBaseUrl(e.target.value)}
+              placeholder={DEFAULT_LOCAL_AI_BASE_URL}
+              className="w-full min-w-0 px-3 py-2 rounded-lg bg-[#120926] border border-[#A855F7]/40 font-mono-num text-xs text-white focus:outline-none focus:border-[#047857] dark:focus:border-[#10B981]"
+            />
+            <div className="text-[10px] text-[#A78BFA] font-mono-num break-words">
+              Strict loopback only: <code className="text-white">http://127.0.0.1:11434/v1</code> (Ollama) or <code className="text-white">http://127.0.0.1:1234/v1</code> (LM Studio).
+            </div>
+          </div>
+
+          {/* Model Selector / Input + Quick-Fill Chips */}
+          <div className="p-3 rounded-xl bg-[#080512] border border-[#8B5CF6]/30 space-y-1.5 min-w-0">
+            <label
+              htmlFor="local-ai-model-input"
+              className="text-xs font-bold text-white block"
+            >
+              Local Open-Source Model
+            </label>
+            <input
+              id="local-ai-model-input"
+              data-testid="local-ai-model-input"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={localAiModel}
+              onChange={(e) => setLocalAiModel(e.target.value)}
+              placeholder={DEFAULT_LOCAL_AI_MODEL}
+              className="w-full min-w-0 px-3 py-2 rounded-lg bg-[#120926] border border-[#A855F7]/40 font-mono-num text-xs text-white focus:outline-none focus:border-[#047857] dark:focus:border-[#10B981]"
+            />
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[10px] text-[#A78BFA] font-mono-num mr-0.5">Quick-fill:</span>
+              {localAiPresets.map((preset) => {
+                const isSelected = localAiModel.trim() === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-testid={`local-ai-preset-${preset}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setLocalAiModel(preset)}
+                    className={`px-2 py-0.5 rounded-lg border font-mono-num text-[10px] font-bold cursor-pointer transition-colors break-all ${
+                      isSelected
+                        ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46] dark:bg-[#10B981]/20 dark:border-[#10B981] dark:text-[#34D399]'
+                        : 'bg-[#120926] border-[#8B5CF6]/35 text-[#E9D5FF] hover:border-[#047857] dark:hover:border-[#10B981]/70'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Detected Local Models (when reachable) */}
+        {localAiDetectedModels.length > 0 && (
+          <div
+            data-testid="local-ai-detected-models"
+            className="p-3 rounded-xl bg-[#080512] border border-[#047857]/35 dark:border-[#10B981]/35 space-y-2 min-w-0"
+          >
+            <div className="text-[10px] font-mono-num font-bold uppercase tracking-wide text-[#065F46] dark:text-[#34D399]">
+              Detected Models on Loopback ({localAiDetectedModels.length})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {localAiDetectedModels.map((modelName) => {
+                const isActive = localAiModel.trim() === modelName;
+                return (
+                  <button
+                    key={modelName}
+                    type="button"
+                    onClick={() => setLocalAiModel(modelName)}
+                    className={`px-2 py-0.5 rounded-lg border font-mono-num text-[10px] font-bold cursor-pointer transition-colors max-w-full break-all ${
+                      isActive
+                        ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46] dark:bg-[#10B981]/25 dark:border-[#10B981] dark:text-[#34D399]'
+                        : 'bg-[#120926] border-[#8B5CF6]/35 text-[#E9D5FF] hover:border-[#047857] dark:hover:border-[#10B981]/70'
+                    }`}
+                  >
+                    {modelName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Inline Status / Feedback Banner */}
+        {localAiFeedback && (
+          <div
+            role="status"
+            data-testid="local-ai-feedback-banner"
+            data-kind={localAiFeedback.kind}
+            className={`px-3.5 py-2.5 rounded-xl border font-mono-num text-xs flex items-start gap-2 min-w-0 ${
+              localAiFeedback.kind === 'success'
+                ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46] dark:bg-[#10B981]/15 dark:border-[#10B981]/60 dark:text-[#D1FAE5]'
+                : localAiFeedback.kind === 'error'
+                  ? 'bg-[#FEE2E2] border-[#B91C1C] text-[#991B1B] dark:bg-[#EF4444]/15 dark:border-[#EF4444]/60 dark:text-[#FEE2E2]'
+                  : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F] dark:bg-amber-500/15 dark:border-amber-500/60 dark:text-amber-200'
+            }`}
+          >
+            {localAiFeedback.kind === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <span className="leading-snug break-words min-w-0">{localAiFeedback.message}</span>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            data-testid="local-ai-test-btn"
+            disabled={localAiStatus === 'testing' || localAiSaving}
+            onClick={() => void handleTestLocalEngine()}
+            className="w-full sm:w-auto sm:flex-1 py-2.5 px-4 rounded-xl font-mono-num text-xs font-bold bg-[#ECFDF5] border border-[#047857] text-[#065F46] hover:bg-[#D1FAE5] dark:bg-[#10B981]/15 dark:border-[#10B981] dark:text-[#34D399] dark:hover:bg-[#10B981]/25 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 shrink-0 ${localAiStatus === 'testing' ? 'animate-spin' : ''}`} />
+            <span>{localAiStatus === 'testing' ? 'Testing Local Engine…' : 'Test Local Engine'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="local-ai-save-btn"
+            disabled={localAiSaving || localAiStatus === 'testing'}
+            onClick={() => void handleSaveLocalEngine()}
+            className="w-full sm:w-auto sm:flex-1 py-2.5 px-4 rounded-xl font-mono-num text-xs font-bold bg-[#F3E8FF] border border-[#7E22CE] text-[#581C87] hover:bg-[#E9D5FF] dark:bg-[#9333EA]/25 dark:border-[#9333EA] dark:text-[#F5F5F3] dark:hover:bg-[#9333EA]/40 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <Plug className="w-4 h-4 shrink-0" />
+            <span>{localAiSaving ? 'Saving Local Engine…' : 'Save Local Engine'}</span>
+          </button>
+        </div>
       </div>
 
       {/* =====================================================================
