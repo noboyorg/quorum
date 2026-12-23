@@ -403,10 +403,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                           <span className="text-xs font-semibold text-[var(--text-primary)]">
                             {appStoreUrl
                               ? 'Or add instant web app in Safari'
-                              : 'Add QUORUM in 2 quick steps'}
+                              : 'Direct iOS Install — No App Store'}
                           </span>
                           <span className="font-mono-num text-[10px] text-[var(--accent-positive)]">
-                            SAFARI PWA
+                            {appStoreUrl ? 'SAFARI PWA' : 'SECURE HTTPS'}
                           </span>
                         </div>
 
@@ -558,12 +558,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                                   iPhone / iPad (iOS)
                                 </span>
                                 <span className="font-mono-num text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--accent-positive)] whitespace-nowrap">
-                                  {appStoreUrl ? 'APP STORE' : 'SAFARI PWA'}
+                                  {appStoreUrl ? 'APP STORE' : 'NO APP STORE'}
                                 </span>
                               </div>
                               {appStoreUrl ? (
                                 <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                                  Install from the Apple App Store or pin via Safari.
+                                  Install from the Apple App Store or pin directly via Safari.
                                 </p>
                               ) : (
                                 <ol className="text-[11px] text-[var(--text-secondary)] space-y-1 list-decimal list-inside leading-relaxed">
@@ -589,7 +589,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                               </a>
                             ) : (
                               <span className="font-mono-num text-[10px] text-[var(--text-secondary)] text-center py-2">
-                                Full-screen Home Screen app
+                                Direct HTTPS install · Zero source exposed
                               </span>
                             )}
                           </div>
