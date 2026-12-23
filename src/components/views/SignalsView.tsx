@@ -544,6 +544,8 @@ export const SignalsView: React.FC<SignalsViewProps> = ({
                   <button
                     type="button"
                     data-testid={`signal-row-menu-btn-${sig.id}`}
+                    aria-label={`More actions for ${sig.ticker}`}
+                    title="More actions"
                     onClick={(e) => {
                       e.stopPropagation();
                       const rect = e.currentTarget.getBoundingClientRect();

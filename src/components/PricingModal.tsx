@@ -610,7 +610,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ themeMode }) => {
                   }
                   disabled={billingSubmitting || busyPlan === pack.id}
                   onClick={() => handleTopUpCredits(pack.id)}
-                  className={`w-full min-w-0 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] leading-tight break-words cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 ${
+                  className={`w-full min-w-0 px-2 py-1.5 rounded-lg border font-bold text-[10.5px] leading-tight whitespace-nowrap cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-1 ${
                     isLightMode ? 'focus-visible:ring-offset-zinc-50' : 'focus-visible:ring-offset-[#120926]'
                   } active:scale-[0.98] disabled:active:scale-100 transition-transform duration-75 ${
                     pack.id === 'credits_1000'

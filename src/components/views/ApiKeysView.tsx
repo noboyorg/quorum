@@ -1818,7 +1818,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 0. MY KALSHI REFERRAL CODE &amp; CHECKOUT LINKS (OWNER MONETIZATION VAULT)
               </div>
               <p className="text-[11px] text-[#C4B5FD] mt-0.5">
-                Configure your exact Kalshi referral link &amp; promo code (auto-copied to clipboard whenever any user clicks &quot;Claim Kalshi Referral Bonus&quot;) and optional direct Stripe Payment Links.
+                Configure your exact Kalshi referral link &amp; promo code (auto-copied to clipboard whenever any user clicks &quot;Claim Kalshi Referral Bonus&quot;) and optional direct Whop or Stripe checkout links.
               </p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full bg-[#00F59B]/15 border border-[#00F59B]/50 font-mono-num text-[10px] font-bold text-[#00F59B]">
@@ -1954,7 +1954,7 @@ OPENAI_API_KEY=<YOUR_OPENAI_KEY>
                 }}
                 className="px-4 py-2 rounded-xl bg-[#00F59B] text-[#04120a] font-mono-num text-xs font-bold hover:bg-[#10B981] cursor-pointer"
               >
-                💾 Save Referral Code &amp; Stripe Links
+                💾 Save Referral &amp; Checkout Links
               </button>
               <button
                 type="button"

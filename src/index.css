@@ -249,6 +249,68 @@ html.light [class*="text-[#FF3B5C]"] {
   color: var(--accent-negative) !important;
 }
 
+/* Wave 2 Light Mode WCAG AA parity: deepen neon/pastel text & map dark sub-card fills */
+:is(:root[data-theme="light"], html.light) :is(
+  [class*="text-[#22D3EE]"],
+  [class*="text-[#67E8F9]"],
+  [class*="text-[#06B6D4]"]
+) {
+  color: #0E7490 !important;
+}
+
+:is(:root[data-theme="light"], html.light) :is(
+  [class*="text-[#FCA5A5]"],
+  [class*="text-[#F87171]"],
+  [class*="text-[#FDA4AF]"]
+) {
+  color: #B91C1C !important;
+}
+
+:is(:root[data-theme="light"], html.light) :is(
+  [class*="text-[#FCD34D]"],
+  [class*="text-[#FBBF24]"],
+  [class*="text-[#F59E0B]"]
+) {
+  color: #92400E !important;
+}
+
+:is(:root[data-theme="light"], html.light) :is(
+  [class*="text-[#C084FC]"],
+  [class*="text-[#D8B4FE]"],
+  [class*="text-[#E9D5FF]"]
+) {
+  color: #6D28D9 !important;
+}
+
+:is(:root[data-theme="light"], html.light) :is(
+  [class*="text-[#34D399]"],
+  [class*="text-[#6EE7B7]"]
+) {
+  color: #047857 !important;
+}
+
+:is(:root[data-theme="light"], html.light) :is(
+  [class*="bg-[#1A1038]"],
+  [class*="bg-[#1A1016]"],
+  [class*="bg-[#1A081C]"],
+  [class*="bg-[#0C071A]"],
+  [class*="bg-[#0c071a]"],
+  [class*="bg-[#0A0518]"],
+  [class*="bg-[#080512]"],
+  [class*="bg-[#120926]"]
+) {
+  background-color: #F3F2EE !important;
+}
+
+:is(:root[data-theme="light"], html.light) :is(
+  [style*="color: rgb(0, 245, 155)"],
+  [style*="color:rgb(0,245,155)"],
+  [style*="color: #00F59B"],
+  [style*="color:#00F59B"]
+) {
+  color: var(--accent-positive) !important;
+}
+
 :root[data-theme="light"] input::placeholder,
 :root[data-theme="light"] textarea::placeholder,
 html.light input::placeholder,
