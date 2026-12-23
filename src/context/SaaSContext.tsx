@@ -598,7 +598,8 @@ export const SaaSProvider: React.FC<{
   // Listen for OAuth popup completion postMessage
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
+      if (event.origin !== window.location.origin) return;
+      if (event.data && typeof event.data === 'object' && event.data.type === 'OAUTH_AUTH_SUCCESS') {
         setAuthModalOpen(false);
         void refreshSessionFromServer();
       }

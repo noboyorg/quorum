@@ -855,12 +855,51 @@ test('tradingBookFirestoreSync sanitizes, converts, and diffs OpenPositionItem a
 
 test('firestore.rules enforces self-upgrade locks on /users/{uid} and server-only /entitlements', () => {
   const rulesSrc = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+  assert.ok(rulesSrc.includes('function isOwnerRoleUser() {\n      return isVerifiedUser()') || rulesSrc.includes('function isOwnerRoleUser() {\r\n      return isVerifiedUser()'));
+  assert.ok(rulesSrc.includes('matchesAuthEmail(incoming().email)'));
+  assert.ok(rulesSrc.includes('isValidEmail(data.email)'));
+  assert.ok(rulesSrc.includes('(incoming().aiCredits == 0 || (isVerifiedUser() && incoming().aiCredits == 25))'));
   assert.ok(rulesSrc.includes("incoming().stripeCustomerId == ''"));
   assert.ok(rulesSrc.includes("incoming().subscriptionStatus == 'free'"));
+  assert.ok(rulesSrc.includes('allow update: if isOwner(uid)'));
+  assert.ok(rulesSrc.includes('allow list: if isOwner(uid) && isValidId(uid) && resource.data.uid == request.auth.uid;'));
   assert.ok(rulesSrc.includes('incoming().role == existing().role'));
   assert.ok(rulesSrc.includes('incoming().aiCredits == existing().aiCredits'));
   assert.ok(rulesSrc.includes('incoming().stripeCustomerId == existing().stripeCustomerId'));
   assert.ok(rulesSrc.includes('incoming().subscriptionStatus == existing().subscriptionStatus'));
+  assert.ok(rulesSrc.includes('allow delete: if false;'));
   assert.ok(rulesSrc.includes('match /entitlements/{entitlementId}'));
+  assert.ok(rulesSrc.includes('allow get: if isOwner(uid) && isValidId(uid) && isValidId(entitlementId);'));
+  assert.ok(rulesSrc.includes('allow list: if isOwner(uid) && isValidId(uid);'));
   assert.ok(rulesSrc.includes('allow create, update, delete: if false;'));
+
+  const usersSection = rulesSrc.slice(
+    rulesSrc.indexOf('match /users/{uid}'),
+    rulesSrc.indexOf('// 2. /user_secrets/{uid}')
+  );
+  assert.ok(usersSection.includes('allow delete: if false;'));
+  assert.ok(!usersSection.includes('allow delete: if isSelfUser(uid)'));
+});
+
+test('firestore.rules enforces strict schema allowlist and length caps on /floor_chat_messages/{msgId}', () => {
+  const rulesSrc = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+  assert.ok(rulesSrc.includes('function isValidFloorChatMessage(data, msgId)'));
+  assert.ok(rulesSrc.includes('isValidFloorChatMessage(incoming(), msgId)'));
+
+  const floorSection = rulesSrc.slice(
+    rulesSrc.indexOf('function isValidFloorChatMessage(data, msgId)'),
+    rulesSrc.indexOf('// Existing /operators/{operatorId}')
+  );
+  assert.ok(floorSection.includes('data.keys().hasAll(['));
+  assert.ok(floorSection.includes('data.keys().hasOnly(['));
+  for (const key of ["'id'", "'uid'", "'displayName'", "'channel'", "'text'", "'tradeSlip'", "'createdAt'"]) {
+    assert.ok(floorSection.includes(key), `Missing allowlisted key ${key}`);
+  }
+  assert.ok(floorSection.includes('data.displayName.size() <= 64'));
+  assert.ok(floorSection.includes('data.text.size() <= 500'));
+  assert.ok(floorSection.includes('data.tradeSlip.size() <= 120'));
+  assert.ok(floorSection.includes('data.id == msgId'));
+  assert.ok(floorSection.includes('data.uid == request.auth.uid'));
+  assert.ok(floorSection.includes('resource != null'));
+  assert.ok(floorSection.includes('allow update: if false;'));
 });

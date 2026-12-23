@@ -127,7 +127,7 @@ test('handshake path matching, CSWSH Origin checks, voice allowlist, and per-act
       forwardedHostHeader: 'preview.run.app',
       allowedOrigins,
     }),
-    true
+    false
   );
   assert.equal(
     isAllowedLiveVoiceWsOrigin({

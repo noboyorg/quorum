@@ -152,6 +152,14 @@ export function verifyPasswordHighCost(password: string, storedHash: string): bo
 const SESSION_COOKIE_NAME = 'krypt_saas_session';
 const OAUTH_STATE_COOKIE_NAME = 'krypt_oauth_state';
 
+function normalizeEmailAddress(raw: unknown): string {
+  return typeof raw === 'string' ? raw.normalize('NFKC').trim().toLowerCase() : '';
+}
+
+function isValidByokAiKeyFormat(rawKey: string): boolean {
+  return rawKey.length >= 20 && !/\s/.test(rawKey) && !rawKey.includes('...');
+}
+
 function getSessionSecret(): string {
   return (
     process.env.SESSION_SECRET ||
@@ -395,7 +403,7 @@ export function applySignupReferralAttribution(input: {
     if (
       inviterCode === cleanCode &&
       candidate.user.id !== input.newUser.id &&
-      candidate.user.email.toLowerCase() !== input.newUser.email.toLowerCase()
+      normalizeEmailAddress(candidate.user.email) !== normalizeEmailAddress(input.newUser.email)
     ) {
       input.newUser.referredByCode = cleanCode;
       input.newUser.topUpAiCreditsRemaining =
@@ -495,7 +503,7 @@ function loadTenantsFromDisk(): void {
           if (item?.user?.id && item?.user?.email) {
             ensureTenantReferralCode(item.user);
             tenantsById.set(item.user.id, item);
-            userIdByEmail.set(item.user.email.toLowerCase(), item.user.id);
+            userIdByEmail.set(normalizeEmailAddress(item.user.email), item.user.id);
           }
         }
       }
@@ -505,7 +513,7 @@ function loadTenantsFromDisk(): void {
   }
 
   // Ensure owner account is always seeded from OWNER_EMAIL
-  const ownerEmail = OWNER_EMAIL;
+  const ownerEmail = normalizeEmailAddress(OWNER_EMAIL);
   if (!userIdByEmail.has(ownerEmail)) {
     const nowIso = new Date().toISOString();
     const ownerUser: SaaSUserRecord = {
@@ -598,13 +606,13 @@ export function getAuthenticatedTenantFromReq(req: Request): StoredTenantEntity 
     const byId = tenantsById.get(kryptActor.uid);
     if (byId) return byId;
     if (kryptActor.email) {
-      const mappedId = userIdByEmail.get(kryptActor.email.toLowerCase());
+      const mappedId = userIdByEmail.get(normalizeEmailAddress(kryptActor.email));
       if (mappedId && tenantsById.get(mappedId)) {
         return tenantsById.get(mappedId)!;
       }
     }
     if (isOwnerEmail(kryptActor.email) || kryptActor.role === 'owner') {
-      const ownerId = userIdByEmail.get(OWNER_EMAIL);
+      const ownerId = userIdByEmail.get(normalizeEmailAddress(OWNER_EMAIL));
       if (ownerId && tenantsById.get(ownerId)) {
         return tenantsById.get(ownerId)!;
       }
@@ -659,11 +667,18 @@ export function resolveSessionCookieActor(req: Request) {
 export function verifyStripeWebhookSignature(
   rawBody: string | Buffer,
   stripeSignatureHeader: string | undefined,
-  webhookSecret?: string
+  webhookSecret?: string,
+  options?: { nowSec?: number; toleranceSec?: number }
 ): { valid: boolean; reason?: string } {
   const secret = (webhookSecret || process.env.STRIPE_WEBHOOK_SECRET || '').trim();
   if (!secret || secret === 'whsec_replace_with_stripe_webhook_secret') {
-    // Allow signed test payloads in local preview if secret is unset/placeholder
+    if (process.env.NODE_ENV === 'production') {
+      return {
+        valid: false,
+        reason: 'STRIPE_WEBHOOK_SECRET must be configured in production.',
+      };
+    }
+    // Allow local preview payloads outside production when secret is unset/placeholder
     return { valid: true };
   }
   if (!stripeSignatureHeader) {
@@ -682,8 +697,25 @@ export function verifyStripeWebhookSignature(
     if (k === 't') timestamp = v;
     if (k === 'v1' && v) v1Sigs.push(v);
   }
-  if (!timestamp || v1Sigs.length === 0) {
+  if (!timestamp || v1Sigs.length === 0 || !/^\d+$/.test(timestamp)) {
     return { valid: false, reason: 'Malformed stripe-signature header' };
+  }
+  const parsedTs = Number(timestamp);
+  const nowSec =
+    typeof options?.nowSec === 'number' && Number.isFinite(options.nowSec)
+      ? Math.floor(options.nowSec)
+      : Math.floor(Date.now() / 1000);
+  const toleranceSec =
+    typeof options?.toleranceSec === 'number' &&
+    Number.isFinite(options.toleranceSec) &&
+    options.toleranceSec >= 0
+      ? options.toleranceSec
+      : 300;
+  if (!Number.isSafeInteger(parsedTs) || Math.abs(nowSec - parsedTs) > toleranceSec) {
+    return {
+      valid: false,
+      reason: 'Stripe webhook timestamp outside allowed replay tolerance window',
+    };
   }
   const signedPayload = `${timestamp}.${rawString}`;
   const expected = crypto
@@ -693,6 +725,7 @@ export function verifyStripeWebhookSignature(
   try {
     const b = Buffer.from(expected, 'hex');
     for (const sigHex of v1Sigs) {
+      if (sigHex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(sigHex)) continue;
       const a = Buffer.from(sigHex, 'hex');
       if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
         return { valid: true };
@@ -919,11 +952,11 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     (req: Request, res: Response) => {
 
     const body = (req.body || {}) as Record<string, unknown>;
-    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const rawEmail = normalizeEmailAddress(body.email);
     const password = typeof body.password === 'string' ? body.password : '';
     const displayName =
-      typeof body.displayName === 'string' && body.displayName.trim()
-        ? body.displayName.trim().slice(0, 60)
+      typeof body.displayName === 'string' && body.displayName.normalize('NFKC').trim()
+        ? body.displayName.normalize('NFKC').trim().slice(0, 60)
         : rawEmail.split('@')[0] || 'Trader';
     const ageVerified18Plus = body.ageVerified18Plus === true;
     const termsAccepted = body.termsAccepted === true;
@@ -1058,7 +1091,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     (req: Request, res: Response) => {
       const ip = getClientIpFromReq(req);
       const body = (req.body || {}) as Record<string, unknown>;
-      const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const rawEmail = normalizeEmailAddress(body.email);
       const password = typeof body.password === 'string' ? body.password : '';
 
       const userId = userIdByEmail.get(rawEmail);
@@ -1115,23 +1148,20 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     requireRateLimitBucket('auth_keys'),
     (req: Request, res: Response) => {
       const body = (req.body || {}) as Record<string, unknown>;
-      const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const rawEmail = normalizeEmailAddress(body.email);
       if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
         res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
         return;
       }
       const userId = userIdByEmail.get(rawEmail);
-      let expiresAtIso: string | undefined;
       if (userId) {
-        const issued = issueSingleUsePasswordResetToken(rawEmail);
-        expiresAtIso = issued.expiresAtIso;
+        issueSingleUsePasswordResetToken(rawEmail);
       }
-      // Generic non-enumerating response; Firebase Auth handles email delivery for Firebase accounts
+      // Generic non-enumerating response; identical shape/status whether or not the account exists
       res.json({
         ok: true,
         ttlMinutes: 15,
         singleUse: true,
-        expiresAtIso,
         message:
           'If an account exists for that email, a single-use 15-minute password reset link has been issued.',
       });
@@ -1160,7 +1190,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         });
         return;
       }
-      const uid = userIdByEmail.get(consumed.email);
+      const uid = userIdByEmail.get(normalizeEmailAddress(consumed.email));
       const entity = uid ? tenantsById.get(uid) : undefined;
       if (entity) {
         entity.passwordHash = hashPasswordHighCost(newPassword);
@@ -1269,26 +1299,57 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
       const cookies = parseCookiesFromHeader(req.headers.cookie);
       const savedState = cookies[OAUTH_STATE_COOKIE_NAME];
 
-      if (savedState && queryState && savedState !== queryState) {
-        res.status(400).send('OAuth state mismatch. Please try signing in again.');
+      const sendOAuthError = (statusCode: number, message: string) => {
+        res.setHeader(
+          'Set-Cookie',
+          buildHardenedCookieHeader(OAUTH_STATE_COOKIE_NAME, '', {
+            maxAgeSeconds: 0,
+            isIframeOrCrossSite: isIframeOrHttpsRequest(req),
+          })
+        );
+        res
+          .status(statusCode)
+          .type('html')
+          .send(`<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8"><title>QUORUM · OAuth Error</title></head>
+  <body style="background:#080512;color:#ff5e7e;font-family:monospace;padding:24px;">
+    <p>${sanitizeUntrustedTextForXss(message, 200)}</p>
+    <script>
+      if (window.opener) {
+        setTimeout(function () { window.close(); }, 1500);
+      }
+    </script>
+  </body>
+</html>`);
+      };
+
+      const savedStateBuf = typeof savedState === 'string' ? Buffer.from(savedState, 'utf8') : null;
+      const queryStateBuf = Buffer.from(queryState, 'utf8');
+      const stateValid =
+        Boolean(savedStateBuf && savedStateBuf.length > 0 && queryStateBuf.length > 0) &&
+        savedStateBuf!.length === queryStateBuf.length &&
+        crypto.timingSafeEqual(savedStateBuf!, queryStateBuf);
+
+      if (!stateValid) {
+        sendOAuthError(401, 'Invalid or missing OAuth state. Please try signing in again.');
         return;
       }
 
       const redirectUri = resolveDynamicRedirectUri(req, req.path.replace(/\/+$/, '') || '/api/auth/callback');
       const clientId = (process.env.OAUTH_CLIENT_ID || '').trim();
       const clientSecret = (process.env.OAUTH_CLIENT_SECRET || '').trim();
-
-      let oauthEmail = OWNER_EMAIL;
-      let oauthName = 'Operator (OAuth Verified)';
-
-      if (
-        code &&
+      const isRealClientConfigured = Boolean(
         clientId &&
-        clientSecret &&
-        !clientId.includes('replace_with') &&
-        !clientId.includes('paste_your') &&
-        !code.startsWith('krypt_oauth_code_')
-      ) {
+          clientSecret &&
+          !clientId.includes('replace_with') &&
+          !clientId.includes('paste_your')
+      );
+
+      let oauthEmail = '';
+      let oauthName = 'Trader';
+
+      if (code && isRealClientConfigured && !code.startsWith('krypt_oauth_code_')) {
         try {
           const isDiscord = req.path.includes('discord');
           const tokenEndpoint = isDiscord
@@ -1305,36 +1366,75 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
               redirect_uri: redirectUri,
             }).toString(),
           });
-          if (tokenRes.ok) {
-            const tokenData = (await tokenRes.json()) as { access_token?: string };
-            if (tokenData.access_token) {
-              const userEndpoint = isDiscord
-                ? 'https://discord.com/api/users/@me'
-                : 'https://www.googleapis.com/oauth2/v2/userinfo';
-              const profileRes = await fetch(userEndpoint, {
-                headers: { Authorization: `Bearer ${tokenData.access_token}` },
-              });
-              if (profileRes.ok) {
-                const profile = (await profileRes.json()) as {
-                  email?: string;
-                  name?: string;
-                  username?: string;
-                };
-                if (profile.email) oauthEmail = profile.email.trim().toLowerCase();
-                if (profile.name || profile.username) {
-                  oauthName = (profile.name || profile.username || oauthName).slice(0, 60);
-                }
-              }
-            }
+          if (!tokenRes.ok) {
+            sendOAuthError(401, 'OAuth token exchange failed. Please try signing in again.');
+            return;
+          }
+          const tokenData = (await tokenRes.json()) as { access_token?: string };
+          if (!tokenData.access_token) {
+            sendOAuthError(401, 'OAuth provider did not return an access token.');
+            return;
+          }
+          const userEndpoint = isDiscord
+            ? 'https://discord.com/api/users/@me'
+            : 'https://www.googleapis.com/oauth2/v2/userinfo';
+          const profileRes = await fetch(userEndpoint, {
+            headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          });
+          if (!profileRes.ok) {
+            sendOAuthError(401, 'Failed to fetch verified OAuth user profile.');
+            return;
+          }
+          const profile = (await profileRes.json()) as {
+            email?: string;
+            verified?: boolean;
+            verified_email?: boolean;
+            email_verified?: boolean;
+            name?: string;
+            username?: string;
+          };
+          const emailVerified = isDiscord
+            ? profile.verified === true
+            : profile.verified_email === true || profile.email_verified === true;
+          const normalizedProfileEmail = normalizeEmailAddress(profile.email);
+          if (
+            !normalizedProfileEmail ||
+            !emailVerified ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedProfileEmail)
+          ) {
+            sendOAuthError(401, 'OAuth account email is missing or unverified.');
+            return;
+          }
+          oauthEmail = normalizedProfileEmail;
+          if (profile.name || profile.username) {
+            oauthName =
+              (profile.name || profile.username || oauthName)
+                .normalize('NFKC')
+                .trim()
+                .slice(0, 60) || 'Trader';
           }
         } catch {
-          // Fall back to default verified user profile
+          sendOAuthError(401, 'OAuth authentication failed. Please try signing in again.');
+          return;
         }
-      } else if (process.env.NODE_ENV === 'production' && code.startsWith('krypt_oauth_code_')) {
-        res.status(401).send('Sandbox OAuth code disabled in production.');
+      } else if (code.startsWith('krypt_oauth_code_')) {
+        if (process.env.NODE_ENV === 'production') {
+          sendOAuthError(401, 'Sandbox OAuth code disabled in production.');
+          return;
+        }
+        if (isRealClientConfigured) {
+          sendOAuthError(401, 'Sandbox OAuth code rejected when OAuth client is configured.');
+          return;
+        }
+        oauthEmail = 'oauth-sandbox@quorums.ai.studio';
+        oauthName = 'Local Sandbox Trader';
+      } else {
+        sendOAuthError(401, 'OAuth authorization code is missing or invalid.');
         return;
-      } else if (code.startsWith('krypt_oauth_code_') && (!savedState || savedState !== queryState)) {
-        res.status(400).send('OAuth CSRF state cookie required.');
+      }
+
+      if (!oauthEmail) {
+        sendOAuthError(401, 'OAuth authentication did not resolve a verified email.');
         return;
       }
 
@@ -1401,8 +1501,8 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
   <head><meta charset="utf-8"><title>QUORUM · OAuth Complete</title></head>
   <body style="background:#080512;color:#00F59B;font-family:monospace;padding:24px;">
     <script>
-      if (window.opener) {
-        window.opener.postMessage({ type: 'OAUTH_AUTH_SUCCESS', sessionToken: ${JSON.stringify(sessionToken)} }, '*');
+      if (window.opener && window.location && window.location.origin) {
+        window.opener.postMessage({ type: 'OAUTH_AUTH_SUCCESS' }, window.location.origin);
         window.close();
       } else {
         window.location.href = '/';
@@ -1756,7 +1856,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
     (req: Request, res: Response) => {
       const tenant = getAuthenticatedTenantFromReq(req);
       if (tenant) {
-        userIdByEmail.delete(tenant.user.email.toLowerCase());
+        userIdByEmail.delete(normalizeEmailAddress(tenant.user.email));
         tenantsById.delete(tenant.user.id);
         persistTenantsToDisk();
       }
@@ -1801,7 +1901,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
 
       let tenant = getAuthenticatedTenantFromReq(req);
       if (!tenant) {
-        const ownerUid = userIdByEmail.get(OWNER_EMAIL);
+        const ownerUid = userIdByEmail.get(normalizeEmailAddress(OWNER_EMAIL));
         tenant = ownerUid ? tenantsById.get(ownerUid) || null : null;
       }
       if (!tenant) {
@@ -2288,6 +2388,18 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
           ? body.openaiKey.trim()
           : '';
 
+    const aiKeysToValidate = [generalAiKey, anthropicKey, deepseekKey, openaiKey];
+    for (const candidateKey of aiKeysToValidate) {
+      if (candidateKey && !candidateKey.includes('...') && !isValidByokAiKeyFormat(candidateKey)) {
+        res.status(400).json({
+          ok: false,
+          error:
+            'Invalid AI API key format. Keys must be at least 20 characters long and contain no whitespace.',
+        });
+        return;
+      }
+    }
+
     if (kalshiKeyId && !kalshiKeyId.includes('...')) {
       tenant.encryptedVault.kalshiKeyId = encryptByokSecretAes256Gcm(kalshiKeyId);
       tenant.user.kalshiByokKeyIdMasked = maskApiKeyPreview(kalshiKeyId);
@@ -2319,19 +2431,19 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
         encryptByokSecretAes256Gcm(kalshiPrivatePem);
       tenant.user.kalshiByokConfigured = true;
     }
-    if (generalAiKey && !generalAiKey.includes('...')) {
+    if (isValidByokAiKeyFormat(generalAiKey)) {
       tenant.encryptedVault.generalAiKey = encryptByokSecretAes256Gcm(generalAiKey);
       tenant.user.byokUnlimited = true;
     }
-    if (anthropicKey && !anthropicKey.includes('...')) {
+    if (isValidByokAiKeyFormat(anthropicKey)) {
       tenant.encryptedVault.anthropicApiKey = encryptByokSecretAes256Gcm(anthropicKey);
       tenant.user.byokUnlimited = true;
     }
-    if (deepseekKey && !deepseekKey.includes('...')) {
+    if (isValidByokAiKeyFormat(deepseekKey)) {
       tenant.encryptedVault.deepseekApiKey = encryptByokSecretAes256Gcm(deepseekKey);
       tenant.user.byokUnlimited = true;
     }
-    if (openaiKey && !openaiKey.includes('...')) {
+    if (isValidByokAiKeyFormat(openaiKey)) {
       tenant.encryptedVault.openaiApiKey = encryptByokSecretAes256Gcm(openaiKey);
       tenant.user.byokUnlimited = true;
     }

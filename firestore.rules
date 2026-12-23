@@ -25,13 +25,26 @@ service cloud.firestore {
     }
 
     function isOwnerRoleUser() {
-      return isSignedIn()
+      return isVerifiedUser()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner';
     }
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 160
+        && email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function matchesAuthEmail(email) {
+      return request.auth.token.email is string
+        && email is string
+        && email.lower() == request.auth.token.email.lower();
     }
 
     function incoming() {
@@ -77,9 +90,7 @@ service cloud.firestore {
         && data.uid is string
         && data.uid == uid
         && data.uid == request.auth.uid
-        && data.email is string
-        && data.email.size() >= 3
-        && data.email.size() <= 160
+        && isValidEmail(data.email)
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 64
@@ -104,21 +115,23 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow get: if isSelfUser(uid) && isValidId(uid);
-      allow list: if isSelfUser(uid) && resource.data.uid == request.auth.uid;
+      allow list: if isOwner(uid) && isValidId(uid) && resource.data.uid == request.auth.uid;
 
       // On first login, allow creating free/explorer profile only; elevated tiers & owner entitlements are written exclusively by the backend Admin SDK.
+      // Email must match the authenticated token email, and initial 25-credit grants require a verified email.
       allow create: if isSelfUser(uid)
         && isValidId(uid)
         && isValidUserAccount(incoming(), uid)
+        && matchesAuthEmail(incoming().email)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (incoming().role == 'free' || incoming().role == 'explorer')
-        && (incoming().aiCredits == 0 || incoming().aiCredits == 25)
+        && (incoming().aiCredits == 0 || (isVerifiedUser() && incoming().aiCredits == 25))
         && incoming().stripeCustomerId == ''
         && incoming().subscriptionStatus == 'free';
 
-      // Block client-side writes from modifying protected billing/role fields (role, aiCredits, stripeCustomerId, subscriptionStatus)
-      allow update: if isSelfUser(uid)
+      // Require verified email for updates and block client-side writes from modifying protected billing/role fields (role, aiCredits, stripeCustomerId, subscriptionStatus)
+      allow update: if isOwner(uid)
         && isValidId(uid)
         && isValidUserAccount(incoming(), uid)
         && incoming().uid == existing().uid
@@ -137,11 +150,14 @@ service cloud.firestore {
           'updatedAt'
         ]);
 
-      allow delete: if isSelfUser(uid) && isValidId(uid);
+      // Block client-side deletion so users cannot delete and recreate /users/{uid} to infinitely reset aiCredits;
+      // account deletion is handled exclusively by the backend Admin SDK (/api/auth/account).
+      allow delete: if false;
 
-      // Server-only Admin SDK entitlements subcollection (clients may read own entitlements only)
+      // Server-only Admin SDK entitlements subcollection (clients may read own entitlements only with verified email)
       match /entitlements/{entitlementId} {
-        allow get, list: if isSelfUser(uid) && isValidId(uid);
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(entitlementId);
+        allow list: if isOwner(uid) && isValidId(uid);
         allow create, update, delete: if false;
       }
     }
@@ -401,24 +417,72 @@ service cloud.firestore {
       allow update: if false;
 
       allow delete: if isValidId(msgId)
+        && resource != null
         && (isSelfUser(existing().uid) || isOwnerRoleUser());
     }
 
     // Canonical floor_chat_messages collection (Volume 6.3)
+    function isValidFloorChatMessage(data, msgId) {
+      return data.keys().hasAll([
+          'uid',
+          'text',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'displayName',
+          'channel',
+          'text',
+          'tradeSlip',
+          'createdAt'
+        ])
+        && (!('id' in data) || (
+          isValidId(data.id)
+          && data.id == msgId
+        ))
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && (!('displayName' in data) || (
+          data.displayName is string
+          && data.displayName.size() >= 1
+          && data.displayName.size() <= 64
+        ))
+        && (!('channel' in data) || (
+          data.channel is string
+          && data.channel.size() >= 3
+          && data.channel.size() <= 4
+          && (
+            data.channel == 'ALL'
+            || data.channel == 'BTC'
+            || data.channel == 'ETH'
+            || data.channel == 'SOL'
+            || data.channel == 'DOGE'
+            || data.channel == 'XRP'
+          )
+        ))
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 500
+        && (!('tradeSlip' in data) || (
+          data.tradeSlip is string
+          && data.tradeSlip.size() <= 120
+        ))
+        && data.createdAt is timestamp;
+    }
+
     match /floor_chat_messages/{msgId} {
       allow get, list: if isSignedIn();
 
       allow create: if isSignedIn()
         && isValidId(msgId)
-        && incoming().uid == request.auth.uid
-        && incoming().text is string
-        && incoming().text.size() >= 1
-        && incoming().text.size() <= 500
+        && isValidFloorChatMessage(incoming(), msgId)
         && incoming().createdAt == request.time;
 
       allow update: if false;
 
       allow delete: if isValidId(msgId)
+        && resource != null
         && (isSelfUser(existing().uid) || isOwnerRoleUser());
     }
 

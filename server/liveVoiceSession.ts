@@ -118,18 +118,14 @@ export function isAllowedLiveVoiceWsOrigin(input: {
     return true;
   }
 
+  // Never trust client-supplied X-Forwarded-Host (forwardedHostHeader) for WS Origin checks
   const rawHost = String(
-    (Array.isArray(input.forwardedHostHeader)
-      ? input.forwardedHostHeader[0]
-      : input.forwardedHostHeader) ||
-      (Array.isArray(input.hostHeader) ? input.hostHeader[0] : input.hostHeader) ||
-      ''
+    (Array.isArray(input.hostHeader) ? input.hostHeader[0] : input.hostHeader) || ''
   )
-    .split(',')[0]
     .trim()
     .toLowerCase();
 
-  if (!rawHost) return false;
+  if (!rawHost || /[\s,@/?#\\]/.test(rawHost)) return false;
   return parsedOrigin.host.toLowerCase() === rawHost;
 }
 

@@ -15,7 +15,7 @@ export function parseOwnerEmailAllowlist(
       : process.env.OWNER_EMAIL || 'owner@quorums.ai.studio';
   return source
     .split(',')
-    .map((entry) => entry.trim().toLowerCase())
+    .map((entry) => entry.normalize('NFKC').trim().toLowerCase())
     .filter(Boolean);
 }
 
@@ -49,7 +49,7 @@ export const MAX_DAILY_AI_CALLS = Math.max(
 export const MAX_AI_OUTPUT_TOKENS = 512;
 
 export function isOwnerEmail(email?: string | null): boolean {
-  const clean = (email || '').trim().toLowerCase();
+  const clean = (email || '').normalize('NFKC').trim().toLowerCase();
   if (!clean) return false;
   return parseOwnerEmailAllowlist().includes(clean);
 }
@@ -84,12 +84,27 @@ const INCIDENT_BUFFER_MAX = 200;
 const securityIncidentLog: SecurityIncidentEntry[] = [];
 let lastDiscordAlertSentMs = 0;
 
-export function getClientIpFromReq(req: Pick<Request, 'headers' | 'ip'>): string {
+export function getClientIpFromReq(
+  req: Pick<Request, 'headers' | 'ip'> & { socket?: { remoteAddress?: string } }
+): string {
+  if (typeof req.ip === 'string' && req.ip.trim()) {
+    return req.ip.trim();
+  }
+  const remoteAddress = req.socket?.remoteAddress;
+  if (typeof remoteAddress === 'string' && remoteAddress.trim()) {
+    return remoteAddress.trim();
+  }
   const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0].trim();
+    const hops = fwd
+      .split(',')
+      .map((hop) => hop.trim())
+      .filter(Boolean);
+    if (hops.length > 0) {
+      return hops[hops.length - 1];
+    }
   }
-  return req.ip || '127.0.0.1';
+  return '127.0.0.1';
 }
 
 export function getRecentSecurityIncidents(limitCount = 50): SecurityIncidentEntry[] {
@@ -711,7 +726,9 @@ export async function verifyFirebaseIdToken(
     return {
       valid: true,
       uid: payload.sub,
-      email: payload.email ? payload.email.trim().toLowerCase() : undefined,
+      email: payload.email
+        ? payload.email.normalize('NFKC').trim().toLowerCase()
+        : undefined,
       emailVerified: Boolean(payload.email_verified),
     };
   } catch {
@@ -725,6 +742,7 @@ export async function verifyFirebaseIdToken(
 export interface AuthenticatedActor {
   uid: string;
   email: string;
+  emailVerified?: boolean;
   role: 'owner' | 'free' | 'pro' | 'quant' | 'desk' | 'explorer' | 'autopilot' | 'lifetime';
   authMethod:
     | 'firebase_id_token'
@@ -780,21 +798,27 @@ export function createSecurityShieldMiddleware(options: {
     }
 
     const isAllowedOriginForRequest = (candidateOrigin: string): boolean => {
-      if (ALLOWED_ORIGINS.has(candidateOrigin)) return true;
-      const rawHost = String(
-        req.headers['x-forwarded-host'] || req.headers.host || ''
-      )
-        .split(',')[0]
-        .trim();
-      if (!rawHost) return false;
-      const rawProto = String(
-        req.headers['x-forwarded-proto'] || req.protocol || 'https'
-      )
-        .split(',')[0]
-        .trim();
+      let parsedOrigin: URL;
+      try {
+        parsedOrigin = new URL(candidateOrigin);
+      } catch {
+        return false;
+      }
+      if (
+        (parsedOrigin.protocol !== 'http:' && parsedOrigin.protocol !== 'https:') ||
+        parsedOrigin.origin !== candidateOrigin
+      ) {
+        return false;
+      }
+      if (ALLOWED_ORIGINS.has(parsedOrigin.origin)) return true;
+
+      // Never trust client-supplied X-Forwarded-Host or X-Forwarded-Proto.
+      const rawHost = String(req.headers.host || '').trim().toLowerCase();
+      if (!rawHost || /[\s,@/?#\\]/.test(rawHost)) return false;
+      const canonicalProto = req.protocol === 'http' ? 'http:' : 'https:';
       return (
-        candidateOrigin === `${rawProto}://${rawHost}` ||
-        candidateOrigin === `https://${rawHost}`
+        parsedOrigin.host.toLowerCase() === rawHost &&
+        (parsedOrigin.protocol === canonicalProto || parsedOrigin.protocol === 'https:')
       );
     };
 
@@ -888,11 +912,14 @@ export function createSecurityShieldMiddleware(options: {
       if (token.split('.').length === 3) {
         const fbVerified = await verifyFirebaseIdToken(token);
         if (fbVerified.valid && fbVerified.uid) {
-          const email = fbVerified.email || '';
+          const isEmailVerified = fbVerified.emailVerified === true;
+          const verifiedEmail = isEmailVerified ? fbVerified.email || '' : '';
           (req as any).kryptAuth = {
             uid: fbVerified.uid,
-            email,
-            role: isOwnerEmail(email) ? 'owner' : 'free',
+            email: verifiedEmail,
+            emailVerified: isEmailVerified,
+            role:
+              isEmailVerified && isOwnerEmail(verifiedEmail) ? 'owner' : 'free',
             authMethod: 'firebase_id_token',
           } satisfies AuthenticatedActor;
         }
@@ -1013,7 +1040,9 @@ export function requireOwnerRoleActor(
     });
     return;
   }
-  if (actor.role !== 'owner' && !isOwnerEmail(actor.email)) {
+  const emailVerifiedForOwner =
+    actor.authMethod !== 'firebase_id_token' || actor.emailVerified === true;
+  if (actor.role !== 'owner' && !(emailVerifiedForOwner && isOwnerEmail(actor.email))) {
     recordSecurityIncident({
       category: 'rbac_owner_violation',
       ip: getClientIpFromReq(req),

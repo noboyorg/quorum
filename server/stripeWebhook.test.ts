@@ -6,7 +6,11 @@ import {
   verifyStripeWebhookSignature,
 } from './saasBackend.ts';
 
-function signStripeRawPayload(rawBody: string, secret: string, ts = '1765680000'): string {
+function signStripeRawPayload(
+  rawBody: string,
+  secret: string,
+  ts = String(Math.floor(Date.now() / 1000))
+): string {
   const sig = crypto
     .createHmac('sha256', secret)
     .update(`${ts}.${rawBody}`, 'utf8')
@@ -34,6 +38,11 @@ describe('Stripe webhook raw-body signature verification and event deduplication
       false
     );
     assert.equal(verifyStripeWebhookSignature(rawJson, undefined, secret).valid, false);
+    const staleHeader = signStripeRawPayload(rawJson, secret, '1700000000');
+    assert.equal(
+      verifyStripeWebhookSignature(Buffer.from(rawJson, 'utf8'), staleHeader, secret).valid,
+      false
+    );
   });
 
   it('deduplicates replayed Stripe webhook event IDs cleanly', () => {
