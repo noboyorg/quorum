@@ -331,6 +331,11 @@ import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { SecondaryView } from './components/SecondaryView';
 import { NotFoundView } from './components/NotFoundView';
+import { TierPaywallGateCard } from './components/TierPaywallGateCard';
+import {
+  evaluateViewEntitlement,
+  type SubscriptionTier,
+} from './utils/tierEntitlements';
 import { AuthModal } from './components/AuthModal';
 import { PricingModal } from './components/PricingModal';
 import { SaaSProvider, useSaaS } from './context/SaaSContext';
@@ -760,6 +765,30 @@ function KryptDashboardApp({
     const parsed = parseViewAndModeFromUrlSearch(window.location.search);
     return parsed.view;
   });
+
+  // Single-source hard tier gate: Experience Mode never unlocks paid views.
+  const renderTierGatedView = (viewName: string, content: React.ReactNode): React.ReactNode => {
+    const decision = evaluateViewEntitlement(
+      viewName,
+      saas.effectiveRole,
+      saas.user?.email,
+      experienceMode
+    );
+    if (!decision.allowed && decision.requiredTier !== 'free') {
+      const targetTier = decision.requiredTier as Exclude<SubscriptionTier, 'free'>;
+      return (
+        <TierPaywallGateCard
+          viewName={viewName}
+          requiredTier={targetTier}
+          currentTier={decision.userTier}
+          reason={decision.reason}
+          onUpgrade={(tier) => saas.openPricingModal(decision.reason, tier)}
+          onBackToDashboard={() => handleSelectView('Dashboard')}
+        />
+      );
+    }
+    return content;
+  };
 
   // Ensure activeView stays valid whenever experienceMode changes (e.g. from URL or mode switcher)
   useEffect(() => {
@@ -3489,30 +3518,34 @@ function KryptDashboardApp({
           </div>
         </header>
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-          {standalonePane === 'council' && (
-            <TeamSyncView
-              simState={simState}
-              config={config}
-              onUpdateConfig={setConfig}
-              onNavigateToHub={() => {
-                window.location.assign('/?autostart=1&view=Agent+Hub');
-              }}
-              onNavigateToAgents={() => {
-                window.location.assign('/?autostart=1&view=AI+Agents');
-              }}
-            />
-          )}
-          {standalonePane === 'mybook' && (
-            <MyBookView
-              simState={simState}
-              restingOrders={restingOrders}
-              onAddRestingOrder={handleAddRestingOrder}
-              onCancelRestingOrder={handleCancelRestingOrder}
-              onBumpRestingOrder={handleBumpRestingOrder}
-              experienceMode={experienceMode}
-              onChangeExperienceMode={handleChangeExperienceMode}
-            />
-          )}
+          {standalonePane === 'council' &&
+            renderTierGatedView(
+              'Team Sync',
+              <TeamSyncView
+                simState={simState}
+                config={config}
+                onUpdateConfig={setConfig}
+                onNavigateToHub={() => {
+                  window.location.assign('/?autostart=1&view=Agent+Hub');
+                }}
+                onNavigateToAgents={() => {
+                  window.location.assign('/?autostart=1&view=AI+Agents');
+                }}
+              />
+            )}
+          {standalonePane === 'mybook' &&
+            renderTierGatedView(
+              'My Book',
+              <MyBookView
+                simState={simState}
+                restingOrders={restingOrders}
+                onAddRestingOrder={handleAddRestingOrder}
+                onCancelRestingOrder={handleCancelRestingOrder}
+                onBumpRestingOrder={handleBumpRestingOrder}
+                experienceMode={experienceMode}
+                onChangeExperienceMode={handleChangeExperienceMode}
+              />
+            )}
           {standalonePane === 'terminal' && (
             <TerminalView
               simState={simState}
@@ -16597,55 +16630,63 @@ function KryptDashboardApp({
             </SceneErrorBoundary>
           )}
 
-          {activeView === 'Multi-Monitor' && (
-            <MultiMonitorView
-              simState={simState}
-              config={config}
-              restingOrders={restingOrders}
-              experienceMode={experienceMode}
-              onUpdateSimState={setSimState}
-              onUpdateConfig={setConfig}
-              onAddRestingOrder={handleAddRestingOrder}
-              onCancelRestingOrder={handleCancelRestingOrder}
-              onBumpRestingOrder={handleBumpRestingOrder}
-              onChangeExperienceMode={handleChangeExperienceMode}
-              onNavigateToView={handleSelectView}
-              onOpen3DCouncilHub={() => {
-                setHubMode('council');
-                handleSelectView('Agent Hub');
-              }}
-            />
-          )}
+          {activeView === 'Multi-Monitor' &&
+            renderTierGatedView(
+              'Multi-Monitor',
+              <MultiMonitorView
+                simState={simState}
+                config={config}
+                restingOrders={restingOrders}
+                experienceMode={experienceMode}
+                onUpdateSimState={setSimState}
+                onUpdateConfig={setConfig}
+                onAddRestingOrder={handleAddRestingOrder}
+                onCancelRestingOrder={handleCancelRestingOrder}
+                onBumpRestingOrder={handleBumpRestingOrder}
+                onChangeExperienceMode={handleChangeExperienceMode}
+                onNavigateToView={handleSelectView}
+                onOpen3DCouncilHub={() => {
+                  setHubMode('council');
+                  handleSelectView('Agent Hub');
+                }}
+              />
+            )}
 
-          {activeView === 'Terminal' && (
-            <TerminalView
-              simState={simState}
-              onUpdateSimState={setSimState}
-              onAddRestingOrder={handleAddRestingOrder}
-              onNavigateToHub={() => {
-                handleSelectView('Agent Hub');
-              }}
-            />
-          )}
+          {activeView === 'Terminal' &&
+            renderTierGatedView(
+              'Terminal',
+              <TerminalView
+                simState={simState}
+                onUpdateSimState={setSimState}
+                onAddRestingOrder={handleAddRestingOrder}
+                onNavigateToHub={() => {
+                  handleSelectView('Agent Hub');
+                }}
+              />
+            )}
 
-          {activeView === 'My Book' && (
-            <MyBookView
-              simState={simState}
-              restingOrders={restingOrders}
-              onAddRestingOrder={handleAddRestingOrder}
-              onCancelRestingOrder={handleCancelRestingOrder}
-              onBumpRestingOrder={handleBumpRestingOrder}
-              experienceMode={experienceMode}
-              onChangeExperienceMode={handleChangeExperienceMode}
-            />
-          )}
+          {activeView === 'My Book' &&
+            renderTierGatedView(
+              'My Book',
+              <MyBookView
+                simState={simState}
+                restingOrders={restingOrders}
+                onAddRestingOrder={handleAddRestingOrder}
+                onCancelRestingOrder={handleCancelRestingOrder}
+                onBumpRestingOrder={handleBumpRestingOrder}
+                experienceMode={experienceMode}
+                onChangeExperienceMode={handleChangeExperienceMode}
+              />
+            )}
 
-          {activeView === 'Remote' && (
-            <RemoteView
-              simState={simState}
-              onUpdateSimState={setSimState}
-            />
-          )}
+          {activeView === 'Remote' &&
+            renderTierGatedView(
+              'Remote',
+              <RemoteView
+                simState={simState}
+                onUpdateSimState={setSimState}
+              />
+            )}
 
           {activeView === 'AI Agents' && (
             <AIAgentsView
@@ -16659,18 +16700,20 @@ function KryptDashboardApp({
             />
           )}
 
-          {activeView === 'Team Sync' && (
-            <TeamSyncView
-              simState={simState}
-              config={config}
-              onUpdateConfig={setConfig}
-              onNavigateToHub={() => {
-                setHubMode('council');
-                handleSelectView('Agent Hub');
-              }}
-              onNavigateToAgents={() => handleSelectView('AI Agents')}
-            />
-          )}
+          {activeView === 'Team Sync' &&
+            renderTierGatedView(
+              'Team Sync',
+              <TeamSyncView
+                simState={simState}
+                config={config}
+                onUpdateConfig={setConfig}
+                onNavigateToHub={() => {
+                  setHubMode('council');
+                  handleSelectView('Agent Hub');
+                }}
+                onNavigateToAgents={() => handleSelectView('AI Agents')}
+              />
+            )}
 
           {activeView === 'Strategies' && (
             <StrategiesView
@@ -16700,24 +16743,28 @@ function KryptDashboardApp({
             />
           )}
 
-          {activeView === 'Whale Alert' && (
-            <WhaleAlertView
-              simState={simState}
-              onAddRestingOrder={handleAddRestingOrder}
-              onUpdateSimState={setSimState}
-              experienceMode={experienceMode}
-            />
-          )}
+          {activeView === 'Whale Alert' &&
+            renderTierGatedView(
+              'Whale Alert',
+              <WhaleAlertView
+                simState={simState}
+                onAddRestingOrder={handleAddRestingOrder}
+                onUpdateSimState={setSimState}
+                experienceMode={experienceMode}
+              />
+            )}
 
-          {activeView === 'Perpetuals' && (
-            <PerpetualsView
-              onAddRestingOrder={handleAddRestingOrder}
-            />
-          )}
+          {activeView === 'Perpetuals' &&
+            renderTierGatedView(
+              'Perpetuals',
+              <PerpetualsView
+                onAddRestingOrder={handleAddRestingOrder}
+              />
+            )}
 
-          {activeView === 'Scripts' && <ScriptsView />}
+          {activeView === 'Scripts' && renderTierGatedView('Scripts', <ScriptsView />)}
 
-          {activeView === 'Backtest' && <BacktestView />}
+          {activeView === 'Backtest' && renderTierGatedView('Backtest', <BacktestView />)}
 
           {activeView === 'History' && <HistoryView simState={simState} />}
 
@@ -16766,14 +16813,16 @@ function KryptDashboardApp({
             />
           )}
 
-          {activeView === 'API Keys' && (
-            <ApiKeysView
-              simState={simState}
-              config={config}
-              onUpdateConfig={setConfig}
-              onUpdateSimState={setSimState}
-            />
-          )}
+          {activeView === 'API Keys' &&
+            renderTierGatedView(
+              'API Keys',
+              <ApiKeysView
+                simState={simState}
+                config={config}
+                onUpdateConfig={setConfig}
+                onUpdateSimState={setSimState}
+              />
+            )}
 
           {activeView === 'Logs' && <LogsView />}
 
@@ -16850,7 +16899,7 @@ function KryptDashboardApp({
 
           {activeView === 'Guide' && <GuideView />}
 
-          {activeView === 'Discord' && <DiscordView />}
+          {activeView === 'Discord' && renderTierGatedView('Discord', <DiscordView />)}
 
           {!KNOWN_APPLICATION_VIEWS.includes(activeView) && (
             <NotFoundView onNavigateHome={() => handleSelectView('Dashboard')} />

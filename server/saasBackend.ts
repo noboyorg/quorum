@@ -44,6 +44,7 @@ import {
   issueSingleUsePasswordResetToken,
   recordSecurityIncident,
   requireAuthenticatedActor,
+  requireMinimumTier,
   requireOwnerRoleActor,
   requireRateLimitBucket,
   sanitizeUntrustedTextForXss,
@@ -2733,6 +2734,7 @@ export function registerSaaSMultiTenantRoutes(app: Express): void {
   app.post(
     '/api/kalshi/wallet-sync',
     requireAuthenticatedActor,
+    requireMinimumTier('quant'),
     async (req: Request, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       try {

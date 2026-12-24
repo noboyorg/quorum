@@ -31,7 +31,10 @@ import {
   Lock,
 } from 'lucide-react';
 import { useSaaS } from '../context/SaaSContext';
-import type { SaaSGatedFeature } from '../simulation/saasEngine';
+import {
+  evaluateViewEntitlement,
+  type SubscriptionTier,
+} from '../utils/tierEntitlements';
 import {
   EXPERIENCE_MODE_OPTIONS,
   ExperienceMode,
@@ -130,17 +133,7 @@ const MEDIUM_CORE_VIEWS: {
   { canonicalView: 'Control Center', displayLabel: 'Control Center', Icon: Settings },
 ];
 
-const VIEW_REQUIRED_FEATURE: Partial<Record<string, SaaSGatedFeature>> = {
-  'Whale Alert': 'unblurred_whale_tape',
-  Backtest: 'backtest_replay',
-  Discord: 'discord_webhook_alerts',
-  'Multi-Monitor': 'multi_monitor_terminal',
-  'Team Sync': 'team_sync',
-  Remote: 'remote_node_setup',
-  Scripts: 'self_hosted_bot_scripts_download',
-};
-
-const TIER_PILL_STYLES: Record<'pro' | 'quant' | 'desk', string> = {
+const TIER_PILL_STYLES: Record<Exclude<SubscriptionTier, 'free'>, string> = {
   pro: 'bg-[#10B981]/15 text-[#34D399] border-[#10B981]/30',
   quant: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/30',
   desk: 'bg-[#A78BFA]/15 text-[#C4B5FD] border-[#A78BFA]/30',
@@ -164,7 +157,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   walletSourceLabel = 'Snapshot mode',
 }) => {
   const telemetry = useTelemetry();
-  const { checkFeatureAccess } = useSaaS();
+  const { effectiveRole, user } = useSaaS();
   const navRef = useRef<HTMLElement | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const pinActiveToSectionTop = false;
@@ -411,22 +404,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           experienceMode
                         );
                         const formattedBadge = formatSidebarBadgeText(item.label, item.badgeText);
-                        const requiredFeature = VIEW_REQUIRED_FEATURE[item.label];
-                        const access = requiredFeature ? checkFeatureAccess(requiredFeature) : null;
-                        const isTierLocked = Boolean(access && !access.allowed);
+                        const decision = evaluateViewEntitlement(
+                          item.label,
+                          effectiveRole,
+                          user?.email,
+                          experienceMode
+                        );
+                        const isTierLocked = !decision.allowed && decision.requiredTier !== 'free';
+                        const lockedTier = isTierLocked
+                          ? (decision.requiredTier as Exclude<SubscriptionTier, 'free'>)
+                          : null;
                         return (
                           <button
                             key={item.label}
                             type="button"
                             aria-label={
-                              isTierLocked && access
-                                ? `${item.label} (${access.requiredTierLabel} required)`
+                              lockedTier
+                                ? `${item.label} (${decision.requiredTierMeta.label} required)`
                                 : item.label
                             }
                             aria-current={item.isActive ? 'page' : undefined}
                             data-testid={`sidebar-nav-item-${itemSlug}`}
                             data-active={item.isActive ? 'true' : 'false'}
                             data-tier-locked={isTierLocked ? 'true' : 'false'}
+                            data-required-tier={decision.requiredTier}
                             data-rendered-index={item.renderedIndex}
                             data-canonical-index={item.canonicalIndex}
                             onClick={() => onSelectView(item.label)}
@@ -451,15 +452,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               </span>
                             </span>
 
-                            {isTierLocked && access ? (
+                            {lockedTier ? (
                               <span
                                 data-testid={`sidebar-item-lock-${itemSlug}`}
                                 className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border font-mono-num text-[9px] font-semibold uppercase leading-none shrink-0 ${
-                                  TIER_PILL_STYLES[access.requiredTier]
+                                  TIER_PILL_STYLES[lockedTier]
                                 }`}
                               >
                                 <Lock className="w-2.5 h-2.5" />
-                                {access.requiredTier}
+                                {decision.requiredTierMeta.badgeLabel}
                               </span>
                             ) : (
                               formattedBadge && (

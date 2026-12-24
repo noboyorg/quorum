@@ -8211,7 +8211,7 @@ test('Agent Hub HUD Visibility, Experience Modes, 3D Camera/Articulated Poses & 
     'My Book',
     'Signals',
     'AI Agents',
-    'API Keys',
+    'Positions',
   ]);
   assert.equal(getDisplayLabelForSidebarView('My Book', 'beginner'), 'Simple Trade');
   assert.equal(getDisplayLabelForSidebarView('Signals', 'beginner'), 'Market Preview');

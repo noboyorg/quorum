@@ -29849,10 +29849,10 @@ const BEGINNER_SIDEBAR_ITEMS: ExperienceModeSidebarItem[] = [
     beginnerDescription: 'Ask questions & manage your AI trading bots',
   },
   {
-    canonicalView: 'API Keys',
-    displayLabel: 'My Wallet & Keys',
+    canonicalView: 'Positions',
+    displayLabel: 'Positions',
     sectionTitle: 'SYSTEM',
-    beginnerDescription: 'Connect Kalshi, claim referral bonus & manage billing',
+    beginnerDescription: 'Track your open and settled Paper Sim trades',
   },
 ];
 

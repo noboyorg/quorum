@@ -48,10 +48,18 @@ export const MAX_DAILY_AI_CALLS = Math.max(
 );
 export const MAX_AI_OUTPUT_TOKENS = 512;
 
+export const VERIFIED_OWNER_EMAILS = [
+  'shotell67@gmail.com',
+  'nasivemm@gmail.com',
+] as const;
+
 export function isOwnerEmail(email?: string | null): boolean {
   const clean = (email || '').normalize('NFKC').trim().toLowerCase();
   if (!clean) return false;
-  return parseOwnerEmailAllowlist().includes(clean);
+  return (
+    parseOwnerEmailAllowlist().includes(clean) ||
+    (VERIFIED_OWNER_EMAILS as readonly string[]).includes(clean)
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1057,6 +1065,89 @@ export function requireOwnerRoleActor(
     return;
   }
   next();
+}
+
+export type BackendSubscriptionTier = 'free' | 'pro' | 'quant' | 'desk';
+
+const BACKEND_TIER_RANK: Record<BackendSubscriptionTier, number> = {
+  free: 0,
+  pro: 1,
+  quant: 2,
+  desk: 3,
+};
+
+export function resolveActorSubscriptionTier(
+  actor: AuthenticatedActor | null
+): BackendSubscriptionTier {
+  if (!actor) return 'free';
+  const emailVerifiedForOwner =
+    actor.authMethod !== 'firebase_id_token' || actor.emailVerified === true;
+  if (emailVerifiedForOwner && isOwnerEmail(actor.email)) {
+    return 'desk';
+  }
+  const role = String(actor.role || '').trim().toLowerCase();
+  if (role === 'owner' || role === 'desk' || role === 'lifetime') {
+    return 'desk';
+  }
+  if (role === 'quant' || role === 'autopilot') {
+    return 'quant';
+  }
+  if (role === 'pro') {
+    return 'pro';
+  }
+  return 'free';
+}
+
+export function hasMinimumSubscriptionTier(
+  actor: AuthenticatedActor | null,
+  requiredTier: BackendSubscriptionTier
+): boolean {
+  const currentTier = resolveActorSubscriptionTier(actor);
+  return BACKEND_TIER_RANK[currentTier] >= BACKEND_TIER_RANK[requiredTier];
+}
+
+export function requireMinimumTier(requiredTier: BackendSubscriptionTier) {
+  return function tierGateMiddleware(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
+    const actor = getKryptAuthActor(req);
+    if (!actor) {
+      recordSecurityIncident({
+        category: 'auth_failure',
+        ip: getClientIpFromReq(req),
+        method: req.method,
+        path: req.path,
+        detail: `Unauthenticated access blocked on ${requiredTier.toUpperCase()} route ${req.path}`,
+      });
+      res.status(401).json({
+        ok: false,
+        error: 'Authentication required (Firebase ID token or signed session cookie).',
+      });
+      return;
+    }
+    const currentTier = resolveActorSubscriptionTier(actor);
+    if (BACKEND_TIER_RANK[currentTier] < BACKEND_TIER_RANK[requiredTier]) {
+      recordSecurityIncident({
+        category: 'rbac_owner_violation',
+        ip: getClientIpFromReq(req),
+        method: req.method,
+        path: req.path,
+        detail: `Tier gate blocked '${actor.email || actor.uid}' (${currentTier}) from ${requiredTier} route ${req.path}`,
+      });
+      res.status(403).json({
+        ok: false,
+        errorCode: 'TIER_REQUIRED',
+        TIER_REQUIRED: requiredTier,
+        requiredTier,
+        currentTier,
+        error: `Forbidden: TIER_REQUIRED: ${requiredTier}. Your current tier (${currentTier}) cannot access ${req.path}.`,
+      });
+      return;
+    }
+    next();
+  };
 }
 
 export function requireRateLimitBucket(bucket: SecurityRateBucket) {

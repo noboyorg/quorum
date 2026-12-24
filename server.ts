@@ -78,6 +78,7 @@ import {
   getKryptAuthActor,
   recordSecurityIncident,
   requireAuthenticatedActor,
+  requireMinimumTier,
   requireOwnerRoleActor,
   requireRateLimitBucket,
   runLive27PointSecurityAudit,
@@ -1010,6 +1011,7 @@ async function startServer() {
   // 1. POST /api/keys/kalshi & /api/kalshi/verify — Save Kalshi Key ID + PEM (chmod 600) & run HONEST signed GET /trade-api/v2/portfolio/balance test
   app.post(
     ['/api/keys/kalshi', '/api/kalshi/verify'],
+    requireMinimumTier('quant'),
     requireOwnerRoleActor,
     requireRateLimitBucket('auth_keys'),
     async (req, res) => {
@@ -2501,7 +2503,7 @@ async function startServer() {
     return clean.length <= 4 ? '••••' : `••••${clean.slice(-4)}`;
   };
 
-  app.get('/api/remote/notifications/config', requireOwnerRoleActor, (_req, res) => {
+  app.get('/api/remote/notifications/config', requireMinimumTier('desk'), requireOwnerRoleActor, (_req, res) => {
     const tgRaw = process.env.TELEGRAM_CHAT_ID || '';
     const dcRaw = process.env.DISCORD_WEBHOOK_URL || '';
     res.json(
@@ -2515,7 +2517,7 @@ async function startServer() {
     );
   });
 
-  app.post('/api/remote/notifications/config', requireOwnerRoleActor, (req, res) => {
+  app.post('/api/remote/notifications/config', requireMinimumTier('desk'), requireOwnerRoleActor, (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const rawTg = typeof body.telegramChatId === 'string' ? body.telegramChatId.trim() : '';
     const rawDc = typeof body.discordWebhookUrl === 'string' ? body.discordWebhookUrl.trim() : '';
@@ -2807,6 +2809,7 @@ async function startServer() {
   app.get(
     '/api/kalshi/portfolio',
     requireAuthenticatedActor,
+    requireMinimumTier('quant'),
     async (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');
       try {
@@ -3003,6 +3006,7 @@ async function startServer() {
   app.post(
     ['/api/orders', '/api/kalshi/orders', '/api/kalshi/order'],
     requireAuthenticatedActor,
+    requireMinimumTier('quant'),
     requireRateLimitBucket('orders'),
     async (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');
@@ -3204,6 +3208,7 @@ async function startServer() {
   app.delete(
     ['/api/kalshi/orders/:orderId', '/api/kalshi/order/:orderId'],
     requireAuthenticatedActor,
+    requireMinimumTier('quant'),
     requireRateLimitBucket('orders'),
     async (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');
@@ -3763,6 +3768,7 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
   app.get(
     ['/api/live-voice/session', '/api/voice/session'],
     requireAuthenticatedActor,
+    requireMinimumTier('quant'),
     requireRateLimitBucket('ai_chat'),
     (req, res) => {
       const actor = getKryptAuthActor(req);
@@ -3794,6 +3800,7 @@ Provide a concise, high-signal autonomous trader briefing formatted in clean sec
   app.post(
     ['/api/live-voice/session', '/api/voice/session'],
     requireAuthenticatedActor,
+    requireMinimumTier('quant'),
     requireRateLimitBucket('ai_chat'),
     (req, res) => {
       try {
