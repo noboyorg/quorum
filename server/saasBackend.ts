@@ -919,6 +919,29 @@ export function handleStripeWebhookRequest(req: Request, res: Response): void {
         tenant.user.updatedAt = new Date().toISOString();
         persistTenantsToDisk();
       }
+    } else if (
+      event.type === 'charge.dispute.created' ||
+      event.type === 'dispute.created' ||
+      event.type === 'membership.went_invalid' ||
+      event.type === 'payment.refunded' ||
+      (event.type === 'charge.dispute.closed' && String(obj.status || '').toLowerCase() === 'lost') ||
+      (event.type === 'charge.refunded' &&
+        (obj.refunded === true || Number(obj.amount_refunded || 0) >= Number(obj.amount || 0)))
+    ) {
+      // Anti-chargeback / dispute / refund revocation: immediately revoke paid tier & credits
+      if (normalizeSaaSRole(tenant.user.role) !== 'owner') {
+        tenant.user.role = 'free';
+        tenant.user.subscriptionStatus = 'canceled';
+        tenant.user.currentPeriodEnd = undefined;
+        tenant.user.stripeSubscriptionId = undefined;
+        tenant.user.byokUnlimited = false;
+        tenant.user.aiCreditsMonthlyQuota = getMonthlyAiCreditsForRole('free');
+        tenant.user.monthlyAiCreditsRemaining = 0;
+        tenant.user.topUpAiCreditsRemaining = 0;
+        tenant.user.aiCreditsRemaining = 0;
+        tenant.user.updatedAt = new Date().toISOString();
+        persistTenantsToDisk();
+      }
     }
   }
 
