@@ -28,7 +28,10 @@ import {
   ArrowUpDown,
   RefreshCw,
   GitMerge,
+  Lock,
 } from 'lucide-react';
+import { useSaaS } from '../context/SaaSContext';
+import type { SaaSGatedFeature } from '../simulation/saasEngine';
 import {
   EXPERIENCE_MODE_OPTIONS,
   ExperienceMode,
@@ -127,17 +130,41 @@ const MEDIUM_CORE_VIEWS: {
   { canonicalView: 'Control Center', displayLabel: 'Control Center', Icon: Settings },
 ];
 
+const VIEW_REQUIRED_FEATURE: Partial<Record<string, SaaSGatedFeature>> = {
+  'Whale Alert': 'unblurred_whale_tape',
+  Backtest: 'backtest_replay',
+  Discord: 'discord_webhook_alerts',
+  'Multi-Monitor': 'multi_monitor_terminal',
+  'Team Sync': 'team_sync',
+  Remote: 'remote_node_setup',
+  Scripts: 'self_hosted_bot_scripts_download',
+};
+
+const TIER_PILL_STYLES: Record<'pro' | 'quant' | 'desk', string> = {
+  pro: 'bg-[#10B981]/15 text-[#34D399] border-[#10B981]/30',
+  quant: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/30',
+  desk: 'bg-[#A78BFA]/15 text-[#C4B5FD] border-[#A78BFA]/30',
+};
+
+const EXPERIENCE_MODE_META: Record<ExperienceMode, { label: string; subtitle: string }> = {
+  beginner: { label: 'Easy', subtitle: '6 core views · Plain English' },
+  medium: { label: 'Trader', subtitle: '14 views · Spreads & Backtest' },
+  advanced: { label: 'Quant', subtitle: 'All 20+ views · Full Desk' },
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   onSelectView,
   simState,
   streamerMode = false,
   experienceMode = 'advanced',
+  onChangeExperienceMode,
   onSyncKalshiWallet,
   walletSyncing = false,
   walletSourceLabel = 'Snapshot mode',
 }) => {
   const telemetry = useTelemetry();
+  const { checkFeatureAccess } = useSaaS();
   const navRef = useRef<HTMLElement | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const pinActiveToSectionTop = false;
@@ -281,6 +308,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
       data-visible-items-count={sidebarLayout.totalVisibleItemsCount}
       className="w-[220px] h-full bg-[#0D0D0C] border-r border-[#242422] flex flex-col min-h-0 shrink-0 select-none overflow-hidden"
     >
+      {/* Compact Experience Mode Switcher — makes Easy / Trader / Quant visibly distinct */}
+      <div className="shrink-0 px-2 pt-2 pb-1.5 border-b border-[#242422] bg-[#0D0D0C]">
+        <div
+          className="grid grid-cols-3 gap-0.5 p-0.5 rounded-md bg-[#141413] border border-[#242422]"
+          role="group"
+          aria-label="Experience Mode"
+        >
+          {(['beginner', 'medium', 'advanced'] as ExperienceMode[]).map((modeKey) => {
+            const isSelected = experienceMode === modeKey;
+            return (
+              <button
+                key={modeKey}
+                type="button"
+                data-testid={`sidebar-mode-${modeKey}`}
+                aria-pressed={isSelected}
+                onClick={() => onChangeExperienceMode?.(modeKey)}
+                className={`px-1 py-1 rounded text-[10px] font-semibold tracking-wide transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#10B981]/20 text-[#34D399] border border-[#10B981]/40'
+                    : 'text-[#6E6D68] hover:text-[#A1A09A] border border-transparent'
+                }`}
+              >
+                {EXPERIENCE_MODE_META[modeKey].label}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          data-testid="sidebar-mode-subtitle"
+          className="mt-1 px-0.5 text-[10px] text-[#6E6D68] font-mono-num truncate text-center"
+        >
+          {EXPERIENCE_MODE_META[experienceMode].subtitle}
+        </div>
+      </div>
+
       {/* Dedicated Scrollable Navigation Viewport with subtle bottom fade mask so overflowing items fade cleanly */}
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div
@@ -349,14 +411,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           experienceMode
                         );
                         const formattedBadge = formatSidebarBadgeText(item.label, item.badgeText);
+                        const requiredFeature = VIEW_REQUIRED_FEATURE[item.label];
+                        const access = requiredFeature ? checkFeatureAccess(requiredFeature) : null;
+                        const isTierLocked = Boolean(access && !access.allowed);
                         return (
                           <button
                             key={item.label}
                             type="button"
-                            aria-label={item.label}
+                            aria-label={
+                              isTierLocked && access
+                                ? `${item.label} (${access.requiredTierLabel} required)`
+                                : item.label
+                            }
                             aria-current={item.isActive ? 'page' : undefined}
                             data-testid={`sidebar-nav-item-${itemSlug}`}
                             data-active={item.isActive ? 'true' : 'false'}
+                            data-tier-locked={isTierLocked ? 'true' : 'false'}
                             data-rendered-index={item.renderedIndex}
                             data-canonical-index={item.canonicalIndex}
                             onClick={() => onSelectView(item.label)}
@@ -369,21 +439,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <span className="flex items-center gap-2.5 min-w-0 flex-1">
                               <Icon
                                 className={`w-3.5 h-3.5 shrink-0 ${
-                                  item.isActive ? 'text-[#F5F5F3]' : 'text-[#6E6D68]'
+                                  item.isActive
+                                    ? 'text-[#F5F5F3]'
+                                    : isTierLocked
+                                      ? 'text-[#52524E]'
+                                      : 'text-[#6E6D68]'
                                 }`}
                               />
-                              <span className="truncate">{displayLabel}</span>
+                              <span className={`truncate ${isTierLocked ? 'opacity-80' : ''}`}>
+                                {displayLabel}
+                              </span>
                             </span>
 
-                            {formattedBadge && (
+                            {isTierLocked && access ? (
                               <span
-                                data-testid={`sidebar-item-badge-${itemSlug}`}
-                                className={`font-mono-num text-[11px] tabular-nums shrink-0 text-right ${getBadgeToneClasses(
-                                  item.badgeTone
-                                )}`}
+                                data-testid={`sidebar-item-lock-${itemSlug}`}
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border font-mono-num text-[9px] font-semibold uppercase leading-none shrink-0 ${
+                                  TIER_PILL_STYLES[access.requiredTier]
+                                }`}
                               >
-                                {formattedBadge}
+                                <Lock className="w-2.5 h-2.5" />
+                                {access.requiredTier}
                               </span>
+                            ) : (
+                              formattedBadge && (
+                                <span
+                                  data-testid={`sidebar-item-badge-${itemSlug}`}
+                                  className={`font-mono-num text-[11px] tabular-nums shrink-0 text-right ${getBadgeToneClasses(
+                                    item.badgeTone
+                                  )}`}
+                                >
+                                  {formattedBadge}
+                                </span>
+                              )
                             )}
                           </button>
                         );

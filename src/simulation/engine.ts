@@ -29837,10 +29837,10 @@ const BEGINNER_SIDEBAR_ITEMS: ExperienceModeSidebarItem[] = [
     beginnerDescription: 'Pick YES or NO on 15m crypto contracts ($1.00 payout)',
   },
   {
-    canonicalView: 'Whale Alert',
-    displayLabel: 'Whale Copy',
+    canonicalView: 'Signals',
+    displayLabel: 'Market Preview',
     sectionTitle: 'TRADING ENGINE',
-    beginnerDescription: 'See big traders ($100+ sweeps) and copy in 1 click',
+    beginnerDescription: 'See top 15m crypto opportunities & settled accuracy',
   },
   {
     canonicalView: 'AI Agents',

@@ -8209,12 +8209,12 @@ test('Agent Hub HUD Visibility, Experience Modes, 3D Camera/Articulated Poses & 
     'Dashboard',
     'Agent Hub',
     'My Book',
-    'Whale Alert',
+    'Signals',
     'AI Agents',
     'API Keys',
   ]);
   assert.equal(getDisplayLabelForSidebarView('My Book', 'beginner'), 'Simple Trade');
-  assert.equal(getDisplayLabelForSidebarView('Whale Alert', 'beginner'), 'Whale Copy');
+  assert.equal(getDisplayLabelForSidebarView('Signals', 'beginner'), 'Market Preview');
   assert.equal(getDisplayLabelForSidebarView('My Book', 'advanced'), 'My Book');
 
   assert.equal(
@@ -8919,7 +8919,7 @@ test('progressive 3-tier Experience Mode engine helpers (Beginner -> Medium -> A
   assert.ok(medViews.length >= 12);
   assert.ok(advViews.length >= 20);
   assert.equal(getDisplayLabelForSidebarView('My Book', 'beginner'), 'Simple Trade');
-  assert.equal(getDisplayLabelForSidebarView('Whale Alert', 'beginner'), 'Whale Copy');
+  assert.equal(getDisplayLabelForSidebarView('Signals', 'beginner'), 'Market Preview');
 
   // 3. Plain-English market titles & Beginner payout summary with exact Kalshi fee math
   assert.equal(
